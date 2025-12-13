@@ -1,0 +1,69 @@
+from __future__ import annotations
+from functools import total_ordering
+from decimal import Decimal, getcontext
+from dataclasses import dataclass
+from typing import Any
+
+# sensible default precision for money
+getcontext().prec = 28
+
+
+@total_ordering
+@dataclass(frozen=True)
+class Money:
+    amount: Decimal
+
+    def __post_init__(self):
+        if isinstance(self.amount, bool):
+            raise TypeError("Money cannot be constructed from bool")
+
+        if isinstance(self.amount, Decimal):
+            value = self.amount
+        elif isinstance(self.amount, float):
+            value = Decimal(str(self.amount))
+        else:
+            value = Decimal(self.amount)
+        object.__setattr__(self, "amount", value)
+
+        if self.amount.is_nan():
+            raise ValueError("Money amount cannot be NaN")
+        if self.amount.is_infinite():
+            raise ValueError("Money amount must be finite")
+
+    def __eq__(self, other: Any) -> bool:
+        if isinstance(other, Money):
+            return self.amount == other.amount
+        return NotImplemented
+
+    def __lt__(self, other: Money) -> bool:
+        if isinstance(other, Money):
+            return self.amount < other.amount
+        return NotImplemented
+
+    def __add__(self, other: Money) -> Money:
+        if isinstance(other, Money):
+            return Money(self.amount + other.amount)
+        return NotImplemented
+
+    def __sub__(self, other: Money) -> Money:
+        if isinstance(other, Money):
+            return Money(self.amount - other.amount)
+        return NotImplemented
+
+    def __mul__(self, other: int) -> Money:
+        if isinstance(other, int) and not isinstance(other, bool):
+            return Money(self.amount * other)
+        return NotImplemented
+
+    def __rmul__(self, other: int) -> Money:
+        if isinstance(other, int) and not isinstance(other, bool):
+            return self.__mul__(other)
+        return NotImplemented
+
+    # TODO: __truediv__ and __rtruediv__ implementations
+
+    def __str__(self) -> str:
+        return f"{self.amount}"
+
+    def __repr__(self) -> str:
+        return f"Money({self.amount})"
