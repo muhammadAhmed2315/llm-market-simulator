@@ -3,6 +3,8 @@ from classes import Money, Side
 
 
 class Order:
+    __slots__ = ("_id", "_volume", "_price", "_side")
+
     def __init__(self, volume: int, price: Money, side: Side):
         self._id = str(uuid.uuid4())
         self._volume = volume
