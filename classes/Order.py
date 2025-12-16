@@ -1,0 +1,42 @@
+import uuid
+from classes import Money, Side
+
+
+class Order:
+    def __init__(self, volume: int, price: Money, side: Side):
+        self._id = str(uuid.uuid4())
+        self._volume = volume
+        self._price = price
+        self._side = side
+
+    @property
+    def id(self) -> str:
+        return self._id
+
+    @property
+    def volume(self) -> int:
+        return self._volume
+
+    @property
+    def price(self) -> Money:
+        return self._price
+
+    @property
+    def side(self) -> Side:
+        return self._side
+
+    def fill(self, qty: int) -> None:
+        """
+        Fills part (or all) of the order by reducing the remaining volume by `qty`.
+
+        Raises a ValueError if `qty` is non-positive or exceed the current order volume.
+        """
+        if qty <= 0:
+            raise ValueError(
+                f"order fill quantity cannot be less than or equal to 0: {qty}"
+            )
+        elif qty > self._volume:
+            raise ValueError(
+                f"order fill quantity cannot be greater than order volume: {qty}"
+            )
+        self._volume -= qty
