@@ -10,7 +10,7 @@ class Order:
 
     __slots__ = ("_id", "_volume", "_price", "_side")
 
-    def __init__(self, price: Money, volume: int, side: Side):
+    def __init__(self, volume: int, price: Money, side: Side):
         if volume <= 0:
             raise ValueError(f"order volume must be positive: {volume}")
         elif price.amount <= 0:
@@ -52,3 +52,6 @@ class Order:
                 f"order fill quantity cannot be greater than order volume: {qty}"
             )
         self._volume -= qty
+
+    def __str__(self) -> str:
+        return f"{self._side} Order: {self._volume} @ ${self._price} ({self.id[:8]})"

@@ -24,7 +24,7 @@ class TimePriorityQueue:
     def __len__(self) -> int:
         return self._length
 
-    def enqueue(self, order: Order) -> None:
+    def enqueue(self, order: Order) -> DLLNode:
         """
         Adds an order to the end of the queue.
 
@@ -43,6 +43,8 @@ class TimePriorityQueue:
         node.prev = self._tail
         self._tail = node
         self._length += 1
+
+        return node
 
     def dequeue(self) -> DLLNode | None:
         """
@@ -66,7 +68,7 @@ class TimePriorityQueue:
 
         return node
 
-    def peek(self) -> DLLNode | None:
+    def peek_node(self) -> DLLNode | None:
         """
         Returns the oldest order node (i.e., the node at the front of the queue)
         without removing it.
@@ -76,3 +78,28 @@ class TimePriorityQueue:
         if self._length == 0:
             return None
         return self._head.next
+
+    def peek_order(self) -> Order | None:
+        """
+        Returns the oldest order (i.e., the value of the order at the front of the
+        queue) without removing it.
+
+        :return: The head Order, or None if the queue is empty.
+        """
+        if self._length == 0:
+            return None
+        return self._head.next.value
+
+    def remove_node(self, order_node: DLLNode) -> None:
+        order_node.prev.next = order_node.next
+        if order_node.next:
+            order_node.next.prev = order_node.prev
+        self._length -= 1
+
+    def __str__(self) -> str:
+        orders = []
+        current = self._head.next
+        while current:
+            orders.append(str(current.value))
+            current = current.next
+        return f"TPQ({self._side}, size={self._length}): [" + ", ".join(orders) + "]"
