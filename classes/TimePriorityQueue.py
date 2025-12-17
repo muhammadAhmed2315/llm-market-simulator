@@ -1,10 +1,21 @@
-from classes.DLLNode import DLLNode
-from classes.Order import Order
-from classes import Side
+from DLLNode import DLLNode
+from Order import Order
+from Side import Side
 
 
 class TimePriorityQueue:
+    """
+    A FIFO queue used to maintain the time prioroity for orders on a single side.
+
+    Internally implemented as a doubly linked list with a sentinel head node.
+    """
+
     def __init__(self, side: Side):
+        """
+        Initialise an empty time-priority queue for a given side.
+
+        :param side: The trading side this queue is bound to; only orders of this side may be enqueued.
+        """
         self._head = DLLNode()
         self._tail = self._head
         self._length = 0
@@ -14,11 +25,19 @@ class TimePriorityQueue:
         return self._length
 
     def enqueue(self, order: Order) -> None:
+        """
+        Adds an order to the end of the queue.
+
+        Orders must match the queue's side; otherwise, a ValueError is raised.
+        """
+        # Validate that the order matches the queue's side, else raise a ValueError
         if order.side != self._side:
             raise ValueError(
                 f"order side ({order.side}) does not match queue side ({self._side})"
             )
 
+        # Create a DLLNode from the order, and add this node to the end of the doubly
+        # linked list
         node = DLLNode(order)
         self._tail.next = node
         node.prev = self._tail
@@ -26,6 +45,12 @@ class TimePriorityQueue:
         self._length += 1
 
     def dequeue(self) -> DLLNode | None:
+        """
+        Remove and return the oldest order node from the queue (i.e., the node at the
+        front of the queue).
+
+        :return: The dequeued DLLNode, or None if the queue is empty.
+        """
         if self._length == 0:
             return None
 
@@ -42,6 +67,12 @@ class TimePriorityQueue:
         return node
 
     def peek(self) -> DLLNode | None:
+        """
+        Returns the oldest order node (i.e., the node at the front of the queue)
+        without removing it.
+
+        :return: The head DLLNode, or None if the queue is empty.
+        """
         if self._length == 0:
             return None
         return self._head.next

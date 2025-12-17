@@ -1,8 +1,15 @@
 from __future__ import annotations
-from classes.Order import Order
+from Order import Order
 
 
 class DLLNode:
+    """
+    A node in a doubly linked list.
+
+    Each node holds a reference to an Order value and pointers to the previous and next
+    nodes in the list.
+    """
+
     __slots__ = ("value", "next", "prev")
 
     def __init__(

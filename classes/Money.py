@@ -11,6 +11,13 @@ getcontext().prec = 28
 @total_ordering
 @dataclass(frozen=True)
 class Money:
+    """
+    Immutable value object used to represent a monetary amount.
+
+    Internally uses Decimal for exact arithmetic and predictable behaviour.
+    Supports comparison, addition, subtraction, and multiplication (by integers).
+    """
+
     amount: Decimal
 
     def __post_init__(self):
