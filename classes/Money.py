@@ -70,7 +70,4 @@ class Money:
     # TODO: __truediv__ and __rtruediv__ implementations
 
     def __str__(self) -> str:
-        return f"{self.amount}"
-
-    def __repr__(self) -> str:
         return f"Money({self.amount})"

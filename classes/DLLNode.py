@@ -1,5 +1,5 @@
 from __future__ import annotations
-from Order import Order
+from .Order import Order
 
 
 class DLLNode:
@@ -21,5 +21,11 @@ class DLLNode:
         self.value = value
         self.prev = prev
         self.next = next
+
+    def __str__(self) -> str:
+        if self.value is None:
+            return "DLLNode(Empty)"
+
+        return f"DLLNode({str(self.value)})"
 
     # TODO: might have to implement more functions depending on the TimePriorityQueue class

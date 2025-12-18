@@ -1,6 +1,6 @@
 import uuid
-from Money import Money
-from Side import Side
+from .Money import Money
+from .Side import Side
 
 
 class Order:
@@ -54,4 +54,4 @@ class Order:
         self._volume -= qty
 
     def __str__(self) -> str:
-        return f"{self._side} Order: {self._volume} @ ${self._price} ({self.id[:8]})"
+        return f"{self._side} Order: {self._volume} @ {self._price} ({self.id[:8]})"

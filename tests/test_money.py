@@ -126,3 +126,9 @@ def test_mul_money_and_others():
         Money(20) * 10.05
     with pytest.raises(TypeError):
         10.05 * Money(20)
+
+
+def test_str():
+    """Verify that Money objects return the correct string representation."""
+    money = Money(10)
+    assert str(money) == "Money(10)"

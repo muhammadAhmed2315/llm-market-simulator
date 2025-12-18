@@ -1,13 +1,15 @@
-from DLLNode import DLLNode
-from Order import Order
-from Side import Side
+from .DLLNode import DLLNode
+from .Order import Order
+from .Side import Side
 
 
 class TimePriorityQueue:
     """
     A FIFO queue used to maintain the time prioroity for orders on a single side.
 
-    Internally implemented as a doubly linked list with a sentinel head node.
+    Internally implemented as a doubly linked list with a sentinel head node. The
+    sentinel head remains static to simplify boundary conditions, while the tail
+    pointer is updated dynamicalyl to track the most recently added node.
     """
 
     def __init__(self, side: Side):
@@ -66,6 +68,10 @@ class TimePriorityQueue:
         if self._length == 0:
             self._tail = self._head
 
+        # Clear the removed node's pointers
+        node.prev = None
+        node.next = None
+
         return node
 
     def peek_node(self) -> DLLNode | None:
@@ -90,11 +96,23 @@ class TimePriorityQueue:
             return None
         return self._head.next.value
 
-    def remove_node(self, order_node: DLLNode) -> None:
+    def remove_node(self, order_node: DLLNode) -> DLLNode:
+        # Remove previous and next node's pointers to order_node
         order_node.prev.next = order_node.next
         if order_node.next:
             order_node.next.prev = order_node.prev
+
+        # Update tail if necessary
+        if self._tail == order_node:
+            self._tail = order_node.prev
+
+        # Clear the node's pointers
+        order_node.prev = None
+        order_node.next = None
+
         self._length -= 1
+
+        return order_node
 
     def __str__(self) -> str:
         orders = []
