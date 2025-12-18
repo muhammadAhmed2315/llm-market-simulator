@@ -1,10 +1,14 @@
 from sortedcontainers import SortedDict
 from collections import defaultdict
+import logging
+
 from Money import Money
 from TimePriorityQueue import TimePriorityQueue
 from DLLNode import DLLNode
 from Side import Side
 from Order import Order
+
+logger = logging.getLogger(__name__)
 
 
 # NOTE:
