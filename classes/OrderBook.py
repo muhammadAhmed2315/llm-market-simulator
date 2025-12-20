@@ -1,5 +1,4 @@
 from sortedcontainers import SortedDict
-from collections import defaultdict
 import logging
 
 from .Money import Money
@@ -38,7 +37,7 @@ class OrderBook:
             lambda x: -x.amount
         )
         self._order_map: dict[str, tuple[DLLNode, TimePriorityQueue]] = {}
-        self._volume_map: dict[tuple[Money, Side], int] = defaultdict(int)
+        self._volume_map: dict[tuple[Money, Side], int] = {}
         logger.info("Initialised new OrderBook")
 
     def place_order(self, order: Order) -> None:
@@ -79,7 +78,12 @@ class OrderBook:
             trade_volume = min(order.volume, best_order.volume)
             order.fill(trade_volume)
             best_order.fill(trade_volume)
-            self._volume_map[(trade_price, best_order.side)] -= trade_volume
+
+            key = (trade_price, best_order.side)
+            self._volume_map[key] -= trade_volume
+            if self._volume_map[key] == 0:
+                del self._volume_map[key]
+
             logger.info(
                 "Executing order: %s for %d @ %s",
                 best_order.short_id,
@@ -124,7 +128,9 @@ class OrderBook:
         self._order_map[order.id] = [node, book[order.price]]
 
         # Update the volume_map
-        self._volume_map[(order.price, order.side)] += order.volume
+        key = (order.price, order.side)
+        self._volume_map[key] = self._volume_map.get(key, 0) + order.volume
+
         logger.debug(
             "Updated volume: %d @ %s (%s)",
             self._volume_map[(order.price, order.side)],
@@ -141,7 +147,10 @@ class OrderBook:
         order_queue.remove_node(order_node)
 
         # Remove volume
-        self._volume_map[(order.price, order.side)] -= order.volume
+        key = (order.price, order.side)
+        self._volume_map[key] -= order.volume
+        if self._volume_map[key] == 0:
+            del self._volume_map[key]
 
         # Delete the queue if its length == 0
         book = self._bid_side if order.side == Side.BUY else self._ask_side
