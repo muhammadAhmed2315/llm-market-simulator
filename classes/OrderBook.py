@@ -6,6 +6,7 @@ from .TimePriorityQueue import TimePriorityQueue
 from .DLLNode import DLLNode
 from .Side import Side
 from .Order import Order
+from .Trade import Trade
 
 logger = logging.getLogger(__name__)
 
@@ -40,7 +41,7 @@ class OrderBook:
         self._volume_map: dict[tuple[Money, Side], int] = {}
         logger.info("Initialised new OrderBook")
 
-    def place_order(self, order: Order) -> None:
+    def place_order(self, order: Order) -> Trade:
         """
         Place an order into the order book.
 
@@ -53,6 +54,8 @@ class OrderBook:
         logger.info(
             "Placing order: %s (%d @ %s)", order.short_id, order.volume, order.price
         )
+        trades_executed: list[Trade] = []
+
         # Simplifies logic
         same_book = self._bid_side if order.side == Side.BUY else self._ask_side
         opposite_book = self._ask_side if order.side == Side.BUY else self._bid_side
@@ -84,6 +87,10 @@ class OrderBook:
             if self._volume_map[key] == 0:
                 del self._volume_map[key]
 
+            trades_executed.append(
+                Trade(trade_price, trade_volume, best_order.id, order.id)
+            )
+
             logger.info(
                 "Executing order: %s for %d @ %s",
                 best_order.short_id,
@@ -103,6 +110,8 @@ class OrderBook:
             self._add_order_to_book(order, same_book)
         else:
             logger.info("Order filled: %s", order.short_id)
+
+        return trades_executed
 
     def _add_order_to_book(
         self, order: Order, book: SortedDict[Money, TimePriorityQueue]
