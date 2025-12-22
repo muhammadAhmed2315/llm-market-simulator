@@ -7,6 +7,8 @@ from .DLLNode import DLLNode
 from .Side import Side
 from .Order import Order
 from .Trade import Trade
+from .EventBus import EventBus
+from .EventTypes import TradeExecuted
 
 logger = logging.getLogger(__name__)
 
@@ -24,7 +26,7 @@ class OrderBook:
     tracks active orders, and aggregates volume per price level and side.
     """
 
-    def __init__(self):
+    def __init__(self, event_bus: EventBus):
         """
         Initialise empty bid and ask books along with supporting lookup maps.
 
@@ -39,9 +41,10 @@ class OrderBook:
         )
         self._order_map: dict[str, tuple[DLLNode, TimePriorityQueue]] = {}
         self._volume_map: dict[tuple[Money, Side], int] = {}
+        self._event_bus = event_bus
         logger.info("Initialised new OrderBook")
 
-    def place_order(self, order: Order) -> Trade:
+    def place_order(self, order: Order) -> list[Trade]:
         """
         Place an order into the order book.
 
@@ -54,7 +57,7 @@ class OrderBook:
         logger.info(
             "Placing order: %s (%d @ %s)", order.short_id, order.volume, order.price
         )
-        trades_executed: list[Trade] = []
+        fills: list[Trade] = []
 
         # Simplifies logic
         same_book = self._bid_side if order.side == Side.BUY else self._ask_side
@@ -84,12 +87,9 @@ class OrderBook:
 
             key = (trade_price, best_order.side)
             self._volume_map[key] -= trade_volume
-            if self._volume_map[key] == 0:
-                del self._volume_map[key]
-
-            trades_executed.append(
-                Trade(trade_price, trade_volume, best_order.id, order.id)
-            )
+            new_trade = Trade(trade_price, trade_volume, best_order.id, order.id)
+            fills.append(new_trade)
+            self._event_bus.publish(TradeExecuted(new_trade))
 
             logger.info(
                 "Executing order: %s for %d @ %s",
@@ -102,7 +102,7 @@ class OrderBook:
             # book
             if best_order.volume == 0:
                 logger.info("Order filled: %s", best_order.short_id)
-                self._cancel(best_order.id)
+                self.cancel_order(best_order.id)
 
         # If the current order has not been fully filled, then add it as a partial
         # order onto the order book
@@ -111,7 +111,7 @@ class OrderBook:
         else:
             logger.info("Order filled: %s", order.short_id)
 
-        return trades_executed
+        return fills
 
     def _add_order_to_book(
         self, order: Order, book: SortedDict[Money, TimePriorityQueue]
@@ -147,7 +147,7 @@ class OrderBook:
             order.side,
         )
 
-    def cancel(self, order_id: str) -> None:
+    def cancel_order(self, order_id: str) -> None:
         order_node, order_queue = self._order_map[order_id]
         order = order_node.value
         logger.info("Cancelling order: %s", order.short_id)
