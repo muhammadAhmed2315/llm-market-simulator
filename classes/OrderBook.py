@@ -8,7 +8,7 @@ from .Side import Side
 from .Order import Order
 from .Trade import Trade
 from .EventBus import EventBus
-from .EventTypes import TradeExecuted
+from .EventTypes import TradeExecuted, BBOUpdated, VolumeUpdated
 from .VolumeMap import VolumeMap
 
 logger = logging.getLogger(__name__)
@@ -34,14 +34,16 @@ class OrderBook:
         - _ask_side: ascending price order
         - _bid_side: descending price order
         - _order_map: maps order ID to its node and queue
-        - _volume_map: tracks total volume at each (price, side)
+        - _bid_volume: tracks total volume at each price at the bid side
+        - _ask_volume: tracks total volume at each price at the ask side
         """
         self._ask_side: SortedDict[Money, TimePriorityQueue] = SortedDict()
         self._bid_side: SortedDict[Money, TimePriorityQueue] = SortedDict(
             lambda x: -x.amount
         )
         self._order_map: dict[str, tuple[DLLNode, TimePriorityQueue]] = {}
-        self._volume_map: VolumeMap = VolumeMap()
+        self._bid_volume: VolumeMap = VolumeMap(Side.BUY)
+        self._ask_volume: VolumeMap = VolumeMap(Side.SELL)
         self._event_bus = event_bus
         logger.info("Initialised new OrderBook")
 
@@ -90,10 +92,16 @@ class OrderBook:
             best_order.fill(trade_volume)
 
             key = (trade_price, best_order.side)
-            self._volume_map.decrement(*key, trade_volume, order_decrement)
+
+            if best_order.side == Side.BUY:
+                self._bid_volume.decrement(trade_price, trade_volume, order_decrement)
+            else:
+                self._ask_volume.decrement(trade_price, trade_volume, order_decrement)
 
             new_trade = Trade(trade_price, trade_volume, best_order.id, order.id)
             fills.append(new_trade)
+
+            # Emit an event to the MarketData class
             self._event_bus.publish(TradeExecuted(new_trade))
 
             logger.info(
@@ -115,6 +123,10 @@ class OrderBook:
             self._add_order_to_book(order, same_book)
         else:
             logger.info("Order filled: %s", order.short_id)
+
+        # Emit an event to the MarketData class
+        self._event_bus.publish(BBOUpdated(self._get_best_bid(), self._get_best_ask()))
+        self._event_bus.publish(VolumeUpdated(self._bid_volume, self._ask_volume))
 
         return fills
 
@@ -141,17 +153,28 @@ class OrderBook:
         # Add the order to order_map
         self._order_map[order.id] = [node, book[order.price]]
 
+        volume_map = self._bid_volume if order.side == Side.BUY else self._ask_volume
+
         # Update the volume_map
-        key = (order.price, order.side)
-        self._volume_map.increment(*key, order.volume, 1)
+        volume_map.increment(order.price, order.volume, 1)
 
         logger.debug(
             "Updated volume: %s | orders: %d @ %s (%s)",
-            self._volume_map.get_volume(order.price, order.side),
-            self._volume_map.get_order_count(order.price, order.side),
+            volume_map.get_volume(order.price),
+            volume_map.get_order_count(order.price),
             order.price,
             order.side,
         )
+
+    def _get_best_bid(self) -> Order | None:
+        if len(self._bid_side) == 0:
+            return None
+        return self._bid_side.peekitem(0)[1].peek_order()
+
+    def _get_best_ask(self) -> Order | None:
+        if len(self._ask_side) == 0:
+            return None
+        return self._ask_side.peekitem(0)[1].peek_order()
 
     def cancel_order(self, order_id: str) -> None:
         order_node, order_queue = self._order_map[order_id]
@@ -162,8 +185,10 @@ class OrderBook:
         order_queue.remove_node(order_node)
 
         # Remove volume
-        key = (order.price, order.side)
-        self._volume_map.decrement(*key, order.volume, 1)
+        if order.side == Side.BUY:
+            self._bid_volume.decrement(order.price, order.volume, 1)
+        else:
+            self._ask_volume.decrement(order.price, order.volume, 1)
 
         # Delete the queue if its length == 0
         book = self._bid_side if order.side == Side.BUY else self._ask_side
@@ -172,6 +197,10 @@ class OrderBook:
 
         # Delete from the order_map
         del self._order_map[order_id]
+
+        # Emit an event to the MarketData class
+        self._event_bus.publish(BBOUpdated(self._get_best_bid(), self._get_best_ask()))
+        self._event_bus.publish(VolumeUpdated(self._bid_volume, self._ask_volume))
 
     def __str__(self) -> str:
         COL_WIDTH = 35

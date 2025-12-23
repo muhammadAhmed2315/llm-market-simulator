@@ -22,7 +22,8 @@ def main():
     print(market_api.trades)
     print(market_api.best_bid)
     print(market_api.best_ask)
-    print(market_api.volume_map)
+    print(market_api.bid_volume)
+    print(market_api.ask_volume)
 
 
 if __name__ == "__main__":

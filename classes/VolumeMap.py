@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-from collections import defaultdict
+from sortedcontainers import SortedDict
 from .Money import Money
 from .Side import Side
 
@@ -11,36 +11,45 @@ class VolumeStats:
 
 
 class VolumeMap:
-    def __init__(self) -> None:
-        self._volume_map: dict[tuple[Money, Side], VolumeStats] = defaultdict(
-            VolumeStats
-        )
+    def __init__(self, side: Side) -> None:
+        self._volume_map: SortedDict[Money, VolumeStats] = SortedDict()
+        self.side = side
 
-    def get_volume(self, money: Money, side: Side) -> int:
-        return self._volume_map[(money, side)].total_volume
+    def get_volume(self, money: Money) -> int:
+        return self._volume_map[money].total_volume if money in self._volume_map else 0
 
-    def get_order_count(self, money: Money, side: Side) -> int:
-        return self._volume_map[(money, side)].order_count
+    def get_order_count(self, money: Money) -> int:
+        return self._volume_map[money].order_count if money in self._volume_map else 0
 
-    def increment(
-        self, money: Money, side: Side, volume: int, order_count: int
-    ) -> None:
-        key = (money, side)
-        self._volume_map[key].total_volume += volume
-        self._volume_map[key].order_count += order_count
+    def increment(self, money: Money, volume: int, order_count: int) -> None:
+        if money not in self._volume_map:
+            self._volume_map[money] = VolumeStats()
 
-    def decrement(
-        self, money: Money, side: Side, volume: int, order_count: int
-    ) -> None:
-        key = (money, side)
-        if key not in self._volume_map:
+        self._volume_map[money].total_volume += volume
+        self._volume_map[money].order_count += order_count
+
+    def decrement(self, money: Money, volume: int, order_count: int) -> None:
+        if money not in self._volume_map:
             return
 
-        self._volume_map[key].total_volume -= volume
-        self._volume_map[key].order_count -= order_count
+        self._volume_map[money].total_volume -= volume
+        self._volume_map[money].order_count -= order_count
 
         if (
-            self._volume_map[key].total_volume == 0
-            and self._volume_map[key].order_count == 0
+            self._volume_map[money].total_volume == 0
+            and self._volume_map[money].order_count == 0
         ):
-            del self._volume_map[key]
+            del self._volume_map[money]
+
+    def __str__(self) -> str:
+        if not self._volume_map:
+            return f"VolumeMap(side={self.side})"
+
+        lines = [f"VolumeMap(side={self.side},"]
+        for money, stats in self._volume_map.items():
+            lines.append(
+                f"  {money}: volume={stats.total_volume}, orders={stats.order_count}"
+            )
+        lines.append(")")
+
+        return "\n".join(lines)
