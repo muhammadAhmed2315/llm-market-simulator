@@ -9,6 +9,7 @@ from .Order import Order
 from .Trade import Trade
 from .EventBus import EventBus
 from .EventTypes import TradeExecuted
+from .VolumeMap import VolumeMap
 
 logger = logging.getLogger(__name__)
 
@@ -40,7 +41,7 @@ class OrderBook:
             lambda x: -x.amount
         )
         self._order_map: dict[str, tuple[DLLNode, TimePriorityQueue]] = {}
-        self._volume_map: dict[tuple[Money, Side], int] = {}
+        self._volume_map: VolumeMap = VolumeMap()
         self._event_bus = event_bus
         logger.info("Initialised new OrderBook")
 
@@ -67,7 +68,9 @@ class OrderBook:
         # the order book
         while order.volume > 0 and len(opposite_book) > 0:
             # Find out if there is a matching price on the other side of the book
-            best_order = opposite_book.peekitem(0)[1].peek_order()
+            best_order = (
+                self._get_best_ask() if order.side == Side.BUY else self._get_best_bid()
+            )
             price_match = (
                 best_order.price <= order.price
                 if order.side == Side.BUY
@@ -82,11 +85,13 @@ class OrderBook:
             # Otherwise execute the trade
             trade_price = best_order.price
             trade_volume = min(order.volume, best_order.volume)
+            order_decrement = 1 if trade_volume == order.volume else 0
             order.fill(trade_volume)
             best_order.fill(trade_volume)
 
             key = (trade_price, best_order.side)
-            self._volume_map[key] -= trade_volume
+            self._volume_map.decrement(*key, trade_volume, order_decrement)
+
             new_trade = Trade(trade_price, trade_volume, best_order.id, order.id)
             fills.append(new_trade)
             self._event_bus.publish(TradeExecuted(new_trade))
@@ -138,11 +143,12 @@ class OrderBook:
 
         # Update the volume_map
         key = (order.price, order.side)
-        self._volume_map[key] = self._volume_map.get(key, 0) + order.volume
+        self._volume_map.increment(*key, order.volume, 1)
 
         logger.debug(
-            "Updated volume: %d @ %s (%s)",
-            self._volume_map[(order.price, order.side)],
+            "Updated volume: %s | orders: %d @ %s (%s)",
+            self._volume_map.get_volume(order.price, order.side),
+            self._volume_map.get_order_count(order.price, order.side),
             order.price,
             order.side,
         )
@@ -157,9 +163,7 @@ class OrderBook:
 
         # Remove volume
         key = (order.price, order.side)
-        self._volume_map[key] -= order.volume
-        if self._volume_map[key] == 0:
-            del self._volume_map[key]
+        self._volume_map.decrement(*key, order.volume, 1)
 
         # Delete the queue if its length == 0
         book = self._bid_side if order.side == Side.BUY else self._ask_side
