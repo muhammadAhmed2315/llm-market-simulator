@@ -1,19 +1,35 @@
 from dataclasses import dataclass
+from typing import Mapping
+from types import MappingProxyType
 from sortedcontainers import SortedDict
 from .Money import Money
 from .Side import Side
 
+type VolumeMapView = Mapping[Money, VolumeStats]
 
+
+# -----------------------------
+# Internal (mutable) stats
+# -----------------------------
 @dataclass
-class VolumeStats:
+class _MutableVolumeStats:
     total_volume: int = 0
     order_count: int = 0
 
 
+# -----------------------------
+# External (immutable) stats
+# -----------------------------
+@dataclass(frozen=True)
+class VolumeStats:
+    total_volume: int
+    order_count: int
+
+
 class VolumeMap:
     def __init__(self, side: Side) -> None:
-        self._volume_map: SortedDict[Money, VolumeStats] = SortedDict()
-        self.side = side
+        self._volume_map: SortedDict[Money, _MutableVolumeStats] = SortedDict()
+        self._side = side
 
     def get_volume(self, money: Money) -> int:
         return self._volume_map[money].total_volume if money in self._volume_map else 0
@@ -23,33 +39,43 @@ class VolumeMap:
 
     def increment(self, money: Money, volume: int, order_count: int) -> None:
         if money not in self._volume_map:
-            self._volume_map[money] = VolumeStats()
+            self._volume_map[money] = _MutableVolumeStats()
 
-        self._volume_map[money].total_volume += volume
-        self._volume_map[money].order_count += order_count
+        stats = self._volume_map[money]
+        stats.total_volume += volume
+        stats.order_count += order_count
 
     def decrement(self, money: Money, volume: int, order_count: int) -> None:
         if money not in self._volume_map:
             return
 
-        self._volume_map[money].total_volume -= volume
-        self._volume_map[money].order_count -= order_count
+        stats = self._volume_map[money]
+        stats.total_volume -= volume
+        stats.order_count -= order_count
 
-        if (
-            self._volume_map[money].total_volume == 0
-            and self._volume_map[money].order_count == 0
-        ):
+        if stats.total_volume == 0 and stats.order_count == 0:
             del self._volume_map[money]
+
+    def as_read_only(self) -> VolumeMapView:
+        """
+        Returns a read-only, immutable snapshot:
+        - mapping cannot be mutated
+        - values are immutable VolumeStats
+        """
+        snapshot = SortedDict(
+            (money, VolumeStats(stats.total_volume, stats.order_count))
+            for money, stats in self._volume_map.items()
+        )
+        return MappingProxyType(snapshot)
 
     def __str__(self) -> str:
         if not self._volume_map:
-            return f"VolumeMap(side={self.side})"
+            return f"VolumeMap(side={self._side})"
 
-        lines = [f"VolumeMap(side={self.side},"]
+        lines = [f"VolumeMap(side={self._side},"]
         for money, stats in self._volume_map.items():
             lines.append(
                 f"  {money}: volume={stats.total_volume}, orders={stats.order_count}"
             )
         lines.append(")")
-
         return "\n".join(lines)

@@ -5,22 +5,10 @@ from classes.Order import Order
 from classes.Money import Money
 from classes.Side import Side
 
-# TODO:
-# - Finish testing the OrderBook and MarketData classes
-#  - OrderBook = place_order() and cancel_order()
-#  - MarketData = ?? Should I just stick with properties or add getters?
-# - Refactor whole program structure, all files should not be in classes
-# - Typehint all test functions in the /tests folder
-
 
 @pytest.fixture
 def market() -> OrderBook:
-    """
-    Create a fresh OrderBook instance for each test.
-
-    Returns:
-        OrderBook: A new order book backed by a fresh EventBus.
-    """
+    """Creates a fresh OrderBook instance for each test."""
     event_bus = EventBus()
     return OrderBook(event_bus)
 

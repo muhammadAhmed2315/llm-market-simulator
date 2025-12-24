@@ -2,7 +2,7 @@ from .EventBus import EventBus
 from .Trade import Trade
 from .EventTypes import BBOUpdated, TradeExecuted, VolumeUpdated
 from .Order import Order
-from .VolumeMap import VolumeMap
+from .VolumeMap import VolumeMapView
 from .Side import Side
 
 
@@ -11,8 +11,8 @@ class MarketData:
         self.trades: list[Trade] = []
         self.best_bid: Order | None = None
         self.best_ask: Order | None = None
-        self.bid_volume = VolumeMap(Side.BUY)
-        self.ask_volume = VolumeMap(Side.SELL)
+        self.bid_volume: VolumeMapView | None = None
+        self.ask_volume: VolumeMapView | None = None
 
         event_bus.subscribe(TradeExecuted, self._on_trade)
         event_bus.subscribe(BBOUpdated, self._on_order_placed)
@@ -26,5 +26,5 @@ class MarketData:
         self.best_ask = event.best_ask
 
     def _on_volume_updated(self, event: VolumeUpdated) -> None:
-        self.bid_volume = event.bid_volume
-        self.ask_volume = event.ask_volume
+        self.bid_volume = event.bid_volume.as_read_only()
+        self.ask_volume = event.ask_volume.as_read_only()
