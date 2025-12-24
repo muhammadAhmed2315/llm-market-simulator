@@ -140,8 +140,6 @@ class OrderBook:
         time-priority queue, and updates lookup maps.
         """
         logger.info("Adding order to OrderBook: %s (%s)", order.short_id, order.side)
-        if order.volume == 0:
-            return
 
         # Initialise dictionary key-value if necessary
         if order.price not in book:
