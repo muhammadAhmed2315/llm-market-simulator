@@ -26,5 +26,5 @@ class MarketData:
         self.best_ask = event.best_ask
 
     def _on_volume_updated(self, event: VolumeUpdated) -> None:
-        self.bid_volume = event.bid_volume.as_read_only()
-        self.ask_volume = event.ask_volume.as_read_only()
+        self.bid_volume = event.bid_volume
+        self.ask_volume = event.ask_volume

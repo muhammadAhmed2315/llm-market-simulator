@@ -126,7 +126,9 @@ class OrderBook:
 
         # Emit an event to the MarketData class
         self._event_bus.publish(BBOUpdated(self._get_best_bid(), self._get_best_ask()))
-        self._event_bus.publish(VolumeUpdated(self._bid_volume, self._ask_volume))
+        self._event_bus.publish(
+            VolumeUpdated(self._bid_volume.snapshot(), self._ask_volume.snapshot())
+        )
 
         return fills
 
@@ -198,7 +200,9 @@ class OrderBook:
 
         # Emit an event to the MarketData class
         self._event_bus.publish(BBOUpdated(self._get_best_bid(), self._get_best_ask()))
-        self._event_bus.publish(VolumeUpdated(self._bid_volume, self._ask_volume))
+        self._event_bus.publish(
+            VolumeUpdated(self._bid_volume.snapshot(), self._ask_volume.snapshot())
+        )
 
     def __str__(self) -> str:
         COL_WIDTH = 35

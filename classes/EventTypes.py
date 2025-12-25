@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 from .Trade import Trade
 from .Order import Order
-from .VolumeMap import VolumeMap
+from .VolumeMap import VolumeMapView
 
 
 @dataclass(frozen=True)
@@ -27,5 +27,5 @@ class BBOUpdated:  # BBO = Best Bid and Offer
 
 @dataclass(frozen=True)
 class VolumeUpdated:
-    bid_volume: VolumeMap
-    ask_volume: VolumeMap
+    bid_volume: VolumeMapView
+    ask_volume: VolumeMapView
