@@ -125,7 +125,9 @@ class OrderBook:
             logger.info("Order filled: %s", order.short_id)
 
         # Emit an event to the MarketData class
-        self._event_bus.publish(BBOUpdated(self._get_best_bid(), self._get_best_ask()))
+        self._event_bus.publish(
+            BBOUpdated(self._get_best_bid().snapshot(), self._get_best_ask().snapshot())
+        )
         self._event_bus.publish(
             VolumeUpdated(self._bid_volume.snapshot(), self._ask_volume.snapshot())
         )
@@ -199,7 +201,9 @@ class OrderBook:
         del self._order_map[order_id]
 
         # Emit an event to the MarketData class
-        self._event_bus.publish(BBOUpdated(self._get_best_bid(), self._get_best_ask()))
+        self._event_bus.publish(
+            BBOUpdated(self._get_best_bid().snapshot(), self._get_best_ask().snapshot())
+        )
         self._event_bus.publish(
             VolumeUpdated(self._bid_volume.snapshot(), self._ask_volume.snapshot())
         )

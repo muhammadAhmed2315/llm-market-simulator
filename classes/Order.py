@@ -1,6 +1,15 @@
 import uuid
+from dataclasses import dataclass
 from .Money import Money
 from .Side import Side
+
+
+@dataclass(frozen=True)
+class OrderView:
+    id: str
+    volume: int
+    price: Money
+    side: Side
 
 
 class Order:
@@ -40,6 +49,10 @@ class Order:
     @property
     def side(self) -> Side:
         return self._side
+
+    def snapshot(self) -> OrderView:
+        """Returns a read-only, immutable snapshot of the Order object."""
+        return OrderView(self.id, self.volume, self.price, self.side)
 
     def fill(self, qty: int) -> None:
         """

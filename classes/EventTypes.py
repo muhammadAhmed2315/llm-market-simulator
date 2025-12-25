@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 from .Trade import Trade
-from .Order import Order
+from .Order import OrderView
 from .VolumeMap import VolumeMapView
 
 
@@ -11,18 +11,18 @@ class TradeExecuted:
 
 @dataclass(frozen=True)
 class OrderPlaced:
-    order: Order
+    order: OrderView | None
 
 
 @dataclass(frozen=True)
 class OrderCancelled:
-    order: Order
+    order: OrderView | None
 
 
 @dataclass(frozen=True)
 class BBOUpdated:  # BBO = Best Bid and Offer
-    best_bid: Order | None
-    best_ask: Order | None
+    best_bid: OrderView | None
+    best_ask: OrderView | None
 
 
 @dataclass(frozen=True)
