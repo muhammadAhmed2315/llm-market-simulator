@@ -5,7 +5,7 @@ from .Money import Money
 from .TimePriorityQueue import TimePriorityQueue
 from .DLLNode import DLLNode
 from .Side import Side
-from .Order import Order
+from .Order import Order, OrderView
 from .Trade import Trade
 from .EventBus import EventBus
 from .EventTypes import TradeExecuted, BBOUpdated, VolumeUpdated
@@ -126,7 +126,7 @@ class OrderBook:
 
         # Emit an event to the MarketData class
         self._event_bus.publish(
-            BBOUpdated(self._get_best_bid().snapshot(), self._get_best_ask().snapshot())
+            BBOUpdated(self._get_best_bid_snapshot(), self._get_best_ask_snapshot())
         )
         self._event_bus.publish(
             VolumeUpdated(self._bid_volume.snapshot(), self._ask_volume.snapshot())
@@ -178,6 +178,14 @@ class OrderBook:
             return None
         return self._ask_side.peekitem(0)[1].peek_order()
 
+    def _get_best_bid_snapshot(self) -> OrderView | None:
+        best_bid = self._get_best_bid()
+        return None if best_bid is None else best_bid.snapshot()
+
+    def _get_best_ask_snapshot(self) -> OrderView | None:
+        best_ask = self._get_best_ask()
+        return None if best_ask is None else best_ask.snapshot()
+
     def cancel_order(self, order_id: str) -> None:
         order_node, order_queue = self._order_map[order_id]
         order = order_node.value
@@ -202,7 +210,7 @@ class OrderBook:
 
         # Emit an event to the MarketData class
         self._event_bus.publish(
-            BBOUpdated(self._get_best_bid().snapshot(), self._get_best_ask().snapshot())
+            BBOUpdated(self._get_best_bid_snapshot(), self._get_best_ask_snapshot())
         )
         self._event_bus.publish(
             VolumeUpdated(self._bid_volume.snapshot(), self._ask_volume.snapshot())
