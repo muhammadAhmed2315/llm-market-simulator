@@ -10,16 +10,6 @@ class TradeExecuted:
 
 
 @dataclass(frozen=True)
-class OrderPlaced:
-    order: OrderView | None
-
-
-@dataclass(frozen=True)
-class OrderCancelled:
-    order: OrderView | None
-
-
-@dataclass(frozen=True)
 class BBOUpdated:  # BBO = Best Bid and Offer
     best_bid: OrderView | None
     best_ask: OrderView | None

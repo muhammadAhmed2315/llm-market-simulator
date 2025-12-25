@@ -1,16 +1,15 @@
 from .EventBus import EventBus
 from .Trade import Trade
 from .EventTypes import BBOUpdated, TradeExecuted, VolumeUpdated
-from .Order import Order
+from .Order import OrderView
 from .VolumeMap import VolumeMapView
-from .Side import Side
 
 
 class MarketData:
     def __init__(self, event_bus: EventBus):
         self.trades: list[Trade] = []
-        self.best_bid: Order | None = None
-        self.best_ask: Order | None = None
+        self.best_bid: OrderView | None = None
+        self.best_ask: OrderView | None = None
         self.bid_volume: VolumeMapView | None = None
         self.ask_volume: VolumeMapView | None = None
 
