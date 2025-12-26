@@ -20,7 +20,7 @@ class MarketData:
 
     def _on_trade(self, event: TradeExecuted) -> None:
         self.trades.append(event.trade)
-r
+
     def _on_order_placed(self, event: BBOUpdated) -> None:
         self.best_bid = event.best_bid
         self.best_ask = event.best_ask

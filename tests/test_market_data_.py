@@ -12,6 +12,7 @@ type MarketContext = tuple[OrderBook, MarketData]
 
 @pytest.fixture
 def market_context() -> MarketContext:
+    """Creates a fresh OrderBook and MarketData instance for each test."""
     event_bus = EventBus()
     market = OrderBook(event_bus)
     market_data = MarketData(event_bus)
@@ -19,6 +20,9 @@ def market_context() -> MarketContext:
 
 
 def test_cancel_single_orders(market_context: MarketContext) -> None:
+    """
+    Verify that cancelling a single order from the order book updates the depth map.
+    """
     market, market_data = market_context
     buy_order = Order(100, Money(50), Side.BUY)
     sell_order = Order(100, Money(50), Side.SELL)
@@ -48,6 +52,9 @@ def test_cancel_single_orders(market_context: MarketContext) -> None:
 def test_cancel_multiple_orders(
     market_context: MarketContext, side: Side, depth_attr: str
 ) -> None:
+    """
+    Verify that cancelling multiple orders from the order book updates the depth map.
+    """
     market, market_data = market_context
     depth = getattr(market_data, depth_attr)
     assert len(depth) == 0
@@ -88,6 +95,9 @@ def test_cancel_multiple_orders(
 def test_single_order_depth(
     market_context: MarketContext, side: Side, price: int, depth_attr: str
 ) -> None:
+    """
+    Verify that placing a single order on the order book updates the depth map.
+    """
     market, market_data = market_context
 
     order = Order(100, Money(price), side)
@@ -101,6 +111,9 @@ def test_single_order_depth(
 
 
 def test_trades_history(market_context: MarketContext) -> None:
+    """
+    Verify that the trades history is updated when a trade is executed.
+    """
     market, market_data = market_context
     assert len(market_data.trades) == 0
 
@@ -120,6 +133,9 @@ def test_trades_history(market_context: MarketContext) -> None:
 
 
 def test_best_bids(market_context: MarketContext) -> None:
+    """
+    Verify that the best bid is updated when a new buy order is placed.
+    """
     market, market_data = market_context
     assert market_data.best_bid is None
     assert market_data.best_ask is None
@@ -141,6 +157,9 @@ def test_best_bids(market_context: MarketContext) -> None:
 
 
 def test_best_asks(market_context: MarketContext) -> None:
+    """
+    Verify that the best ask is updated when a new sell order is placed.
+    """
     market, market_data = market_context
     assert market_data.best_bid is None
     assert market_data.best_ask is None
