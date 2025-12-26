@@ -1,3 +1,4 @@
+from sortedcontainers import SortedDict
 from .EventBus import EventBus
 from .Trade import Trade
 from .EventTypes import BBOUpdated, TradeExecuted, VolumeUpdated
@@ -10,8 +11,8 @@ class MarketData:
         self.trades: list[Trade] = []
         self.best_bid: OrderView | None = None
         self.best_ask: OrderView | None = None
-        self.bid_depth: VolumeMapView | None = None
-        self.ask_depth: VolumeMapView | None = None
+        self.bid_depth: VolumeMapView = SortedDict()
+        self.ask_depth: VolumeMapView = SortedDict()
 
         event_bus.subscribe(TradeExecuted, self._on_trade)
         event_bus.subscribe(BBOUpdated, self._on_order_placed)
@@ -19,7 +20,7 @@ class MarketData:
 
     def _on_trade(self, event: TradeExecuted) -> None:
         self.trades.append(event.trade)
-
+r
     def _on_order_placed(self, event: BBOUpdated) -> None:
         self.best_bid = event.best_bid
         self.best_ask = event.best_ask
