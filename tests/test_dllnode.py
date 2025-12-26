@@ -1,7 +1,7 @@
-from classes.DLLNode import DLLNode
-from classes.Order import Order
-from classes.Money import Money
-from classes.Side import Side
+from market_engine.datastructures.DLLNode import DLLNode
+from market_engine.models.Order import Order
+from market_engine.models.Money import Money
+from market_engine.models.Side import Side
 
 
 def test_str_valid_order() -> None:

@@ -1,5 +1,5 @@
 from __future__ import annotations
-from .Order import Order
+from ..models.Order import Order
 
 
 class DLLNode:

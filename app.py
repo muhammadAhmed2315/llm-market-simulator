@@ -1,11 +1,11 @@
 import logging
 from logging_config import setup_logging
-from classes.OrderBook import OrderBook
-from classes.EventBus import EventBus
-from classes.MarketData import MarketData
-from classes.Order import Order
-from classes.Money import Money
-from classes.Side import Side
+from market_engine.api.OrderBook import OrderBook
+from market_engine.events.EventBus import EventBus
+from market_engine.api.MarketData import MarketData
+from market_engine.models.Order import Order
+from market_engine.models.Money import Money
+from market_engine.models.Side import Side
 
 
 def main():

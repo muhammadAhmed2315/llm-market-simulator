@@ -1,9 +1,9 @@
 from sortedcontainers import SortedDict
-from .EventBus import EventBus
-from .Trade import Trade
-from .EventTypes import BBOUpdated, TradeExecuted, VolumeUpdated
-from .Order import OrderView
-from .VolumeMap import VolumeMapView
+from ..events.EventBus import EventBus
+from ..models.Trade import Trade
+from ..events.EventTypes import BBOUpdated, TradeExecuted, VolumeUpdated
+from ..models.Order import OrderView
+from ..datastructures.VolumeMap import VolumeMapView
 
 
 class MarketData:

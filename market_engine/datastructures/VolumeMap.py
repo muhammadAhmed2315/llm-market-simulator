@@ -2,8 +2,8 @@ from dataclasses import dataclass
 from typing import Mapping
 from types import MappingProxyType
 from sortedcontainers import SortedDict
-from .Money import Money
-from .Side import Side
+from ..models.Money import Money
+from ..models.Side import Side
 
 type VolumeMapView = Mapping[Money, VolumeStats]
 

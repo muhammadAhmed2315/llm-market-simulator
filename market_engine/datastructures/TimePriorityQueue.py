@@ -1,6 +1,6 @@
 from .DLLNode import DLLNode
-from .Order import Order
-from .Side import Side
+from ..models.Order import Order
+from ..models.Side import Side
 
 
 class TimePriorityQueue:
