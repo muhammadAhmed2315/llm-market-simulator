@@ -6,6 +6,16 @@ from .Side import Side
 
 @dataclass(frozen=True)
 class OrderView:
+    """
+    Immutable, read-only snapshot of an Order.
+
+    Attributes:
+        id (str): Unique identifier of the order.
+        volume (int): Remaining order volume.
+        price (Money): Limit price of the order.
+        side (Side): Order side (e.g., BUY or SELL).
+    """
+
     id: str
     volume: int
     price: Money

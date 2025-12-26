@@ -169,24 +169,47 @@ class OrderBook:
         )
 
     def _get_best_bid(self) -> Order | None:
+        """
+        Retrieve the highest-price buy order currently in the book, or None if the buy
+        side of the book is currently empty.
+        """
         if len(self._bid_side) == 0:
             return None
         return self._bid_side.peekitem(0)[1].peek_order()
 
     def _get_best_ask(self) -> Order | None:
+        """
+        Retrieve the lowest-price sell order currently in the book, or None if the sell
+        side of the book is currently empty.
+        """
         if len(self._ask_side) == 0:
             return None
         return self._ask_side.peekitem(0)[1].peek_order()
 
     def _get_best_bid_snapshot(self) -> OrderView | None:
+        """
+        Retrieve a read-only snapshot of the highest-price buy order currently in the
+        book (for external use), or None if the buy side of the book is currently empty.
+        """
         best_bid = self._get_best_bid()
         return None if best_bid is None else best_bid.snapshot()
 
     def _get_best_ask_snapshot(self) -> OrderView | None:
+        """
+        Retrieve a read-only snapshot of the lowest-price sell order currently in the
+        book (for external use), or None if the sell side of the book is currently
+        empty.
+        """
         best_ask = self._get_best_ask()
         return None if best_ask is None else best_ask.snapshot()
 
     def cancel_order(self, order_id: str) -> None:
+        """
+        Cancel an existing order in the book using its ID.
+
+        Removes the order from the queue, updates volume maps, deletes empty price
+        levels in the volume ma, and emits market data events.
+        """
         order_node, order_queue = self._order_map[order_id]
         order = order_node.value
         logger.info("Cancelling order: %s", order.short_id)

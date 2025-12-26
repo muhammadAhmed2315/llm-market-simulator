@@ -51,9 +51,7 @@ class TimePriorityQueue:
     def dequeue(self) -> DLLNode | None:
         """
         Remove and return the oldest order node from the queue (i.e., the node at the
-        front of the queue).
-
-        :return: The dequeued DLLNode, or None if the queue is empty.
+        front of the queue), or None if the queue is empty.
         """
         if self._length == 0:
             return None
@@ -77,9 +75,7 @@ class TimePriorityQueue:
     def peek_node(self) -> DLLNode | None:
         """
         Returns the oldest order node (i.e., the node at the front of the queue)
-        without removing it.
-
-        :return: The head DLLNode, or None if the queue is empty.
+        without removing it, or None if the queue is empty.
         """
         if self._length == 0:
             return None
@@ -88,15 +84,19 @@ class TimePriorityQueue:
     def peek_order(self) -> Order | None:
         """
         Returns the oldest order (i.e., the value of the order at the front of the
-        queue) without removing it.
-
-        :return: The head Order, or None if the queue is empty.
+        queue) without removing it, or None if the queue is empty.
         """
         if self._length == 0:
             return None
         return self._head.next.value
 
     def remove_node(self, order_node: DLLNode) -> DLLNode:
+        """
+        Remove a specific node from the queue.
+
+        Handles all internal pointer updates, decrements queue length, and returns the
+        removed node with its pointers cleared.
+        """
         # Remove previous and next node's pointers to order_node
         order_node.prev.next = order_node.next
         if order_node.next:

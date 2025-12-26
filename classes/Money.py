@@ -16,11 +16,20 @@ class Money:
 
     Internally uses Decimal for exact arithmetic and predictable behaviour.
     Supports comparison, addition, subtraction, and multiplication (by integers).
+
+    Attributes:
+        amount (Decimal): The monetary value represented by this object.
     """
 
     amount: Decimal
 
     def __post_init__(self):
+        """
+        Normalises and validates the monetary amount after initialisation.
+
+        Ensures the provided value is a `Decimal` instance, and ensures the value is
+        not a NaN or infinite value.
+        """
         if isinstance(self.amount, bool):
             raise TypeError("Money cannot be constructed from bool")
 

@@ -13,6 +13,16 @@ type VolumeMapView = Mapping[Money, VolumeStats]
 # -----------------------------
 @dataclass
 class _MutableVolumeStats:
+    """
+    Internal mutable volume details for a single price level.
+
+    Used by VolumeMap to store and update volume and order counts.
+
+    Attributes:
+        total_volume (int): Cumulative volume at this price level.
+        order_count (int): Number of orders at this price level.
+    """
+
     total_volume: int = 0
     order_count: int = 0
 
@@ -22,6 +32,16 @@ class _MutableVolumeStats:
 # -----------------------------
 @dataclass(frozen=True)
 class VolumeStats:
+    """
+    Immutable volume details for a single price level.
+
+    Used in read-only snapshots of VolumeMap.
+
+    Attributes:
+        total_volume (int): Cumulative volume at this price level.
+        order_count (int): Number of orders at this price level.
+    """
+
     total_volume: int
     order_count: int
 
