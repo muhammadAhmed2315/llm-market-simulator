@@ -10,8 +10,8 @@ class MarketData:
         self.trades: list[Trade] = []
         self.best_bid: OrderView | None = None
         self.best_ask: OrderView | None = None
-        self.bid_volume: VolumeMapView | None = None
-        self.ask_volume: VolumeMapView | None = None
+        self.bid_depth: VolumeMapView | None = None
+        self.ask_depth: VolumeMapView | None = None
 
         event_bus.subscribe(TradeExecuted, self._on_trade)
         event_bus.subscribe(BBOUpdated, self._on_order_placed)
@@ -25,5 +25,5 @@ class MarketData:
         self.best_ask = event.best_ask
 
     def _on_volume_updated(self, event: VolumeUpdated) -> None:
-        self.bid_volume = event.bid_volume
-        self.ask_volume = event.ask_volume
+        self.bid_depth = event.bid_depth
+        self.ask_depth = event.ask_depth

@@ -34,16 +34,16 @@ class OrderBook:
         - _ask_side: ascending price order
         - _bid_side: descending price order
         - _order_map: maps order ID to its node and queue
-        - _bid_volume: tracks total volume at each price at the bid side
-        - _ask_volume: tracks total volume at each price at the ask side
+        - _bid_depth: tracks total volume at each price at the bid side
+        - _ask_depth: tracks total volume at each price at the ask side
         """
         self._ask_side: SortedDict[Money, TimePriorityQueue] = SortedDict()
         self._bid_side: SortedDict[Money, TimePriorityQueue] = SortedDict(
             lambda x: -x.amount
         )
         self._order_map: dict[str, tuple[DLLNode, TimePriorityQueue]] = {}
-        self._bid_volume: VolumeMap = VolumeMap(Side.BUY)
-        self._ask_volume: VolumeMap = VolumeMap(Side.SELL)
+        self._bid_depth: VolumeMap = VolumeMap(Side.BUY)
+        self._ask_depth: VolumeMap = VolumeMap(Side.SELL)
         self._event_bus = event_bus
         logger.info("Initialised new OrderBook")
 
@@ -94,9 +94,9 @@ class OrderBook:
             key = (trade_price, best_order.side)
 
             if best_order.side == Side.BUY:
-                self._bid_volume.decrement(trade_price, trade_volume, order_decrement)
+                self._bid_depth.decrement(trade_price, trade_volume, order_decrement)
             else:
-                self._ask_volume.decrement(trade_price, trade_volume, order_decrement)
+                self._ask_depth.decrement(trade_price, trade_volume, order_decrement)
 
             new_trade = Trade(trade_price, trade_volume, best_order.id, order.id)
             fills.append(new_trade)
@@ -129,7 +129,7 @@ class OrderBook:
             BBOUpdated(self._get_best_bid_snapshot(), self._get_best_ask_snapshot())
         )
         self._event_bus.publish(
-            VolumeUpdated(self._bid_volume.snapshot(), self._ask_volume.snapshot())
+            VolumeUpdated(self._bid_depth.snapshot(), self._ask_depth.snapshot())
         )
 
         return fills
@@ -155,7 +155,7 @@ class OrderBook:
         # Add the order to order_map
         self._order_map[order.id] = [node, book[order.price]]
 
-        volume_map = self._bid_volume if order.side == Side.BUY else self._ask_volume
+        volume_map = self._bid_depth if order.side == Side.BUY else self._ask_depth
 
         # Update the volume_map
         volume_map.increment(order.price, order.volume, 1)
@@ -196,9 +196,9 @@ class OrderBook:
 
         # Remove volume
         if order.side == Side.BUY:
-            self._bid_volume.decrement(order.price, order.volume, 1)
+            self._bid_depth.decrement(order.price, order.volume, 1)
         else:
-            self._ask_volume.decrement(order.price, order.volume, 1)
+            self._ask_depth.decrement(order.price, order.volume, 1)
 
         # Delete the queue if its length == 0
         book = self._bid_side if order.side == Side.BUY else self._ask_side
@@ -213,7 +213,7 @@ class OrderBook:
             BBOUpdated(self._get_best_bid_snapshot(), self._get_best_ask_snapshot())
         )
         self._event_bus.publish(
-            VolumeUpdated(self._bid_volume.snapshot(), self._ask_volume.snapshot())
+            VolumeUpdated(self._bid_depth.snapshot(), self._ask_depth.snapshot())
         )
 
     def __str__(self) -> str:

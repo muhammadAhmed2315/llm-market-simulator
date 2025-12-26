@@ -17,5 +17,5 @@ class BBOUpdated:  # BBO = Best Bid and Offer
 
 @dataclass(frozen=True)
 class VolumeUpdated:
-    bid_volume: VolumeMapView
-    ask_volume: VolumeMapView
+    bid_depth: VolumeMapView
+    ask_depth: VolumeMapView
