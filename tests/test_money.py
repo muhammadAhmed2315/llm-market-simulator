@@ -3,7 +3,7 @@ from classes.Money import Money
 from decimal import Decimal
 
 
-def test_money_constructor_invalid():
+def test_money_constructor_invalid() -> None:
     """Money rejects invalid constructor inputs and non-finite numbers."""
     with pytest.raises(TypeError):
         Money(True)
@@ -17,13 +17,13 @@ def test_money_constructor_invalid():
         Money(float("nan"))
 
 
-def test_money_equality():
+def test_money_equality() -> None:
     """Money instances compare equal only when values are equivalent."""
     assert Money(10) == Money(10)
     assert Money(10.05) == Money(Decimal("10.05"))
 
 
-def test_money_inequality():
+def test_money_inequality() -> None:
     """Money is not equal to non-Money types or mismatched numeric values."""
     assert Money(10) != 10
     assert Money(10) != "string"
@@ -32,7 +32,7 @@ def test_money_inequality():
     assert Money(10.05) != Decimal("10.05")
 
 
-def test_money_and_money_comparison():
+def test_money_and_money_comparison() -> None:
     """Money supports rich comparisons with other Money instances."""
     assert Money(10) < Money(20)
     assert Money(-20) < Money(-10)
@@ -47,7 +47,7 @@ def test_money_and_money_comparison():
     assert Money(-10) >= Money(-10)
 
 
-def test_money_and_other_comparison():
+def test_money_and_other_comparison() -> None:
     """Comparisons between Money and non-Money types raise TypeError."""
     with pytest.raises(TypeError):
         Money(10) < 10.05
@@ -68,13 +68,13 @@ def test_money_and_other_comparison():
         Money(15) >= 15
 
 
-def test_add_money_and_money():
+def test_add_money_and_money() -> None:
     """Addition is supported only between Money instances."""
     assert Money(10) + Money(10) == Money(20)
     assert Money(-20) + Money(-10) == Money(-30)
 
 
-def test_add_money_and_other():
+def test_add_money_and_other() -> None:
     """Addition between Money and non-Money types raises TypeError."""
     with pytest.raises(TypeError):
         10 + Money(10)
@@ -86,13 +86,13 @@ def test_add_money_and_other():
         Money(10) + Decimal("10")
 
 
-def test_sub_money_and_money():
+def test_sub_money_and_money() -> None:
     """Subtraction is supported only between Money instances."""
     assert Money(20) - Money(10) == Money(10)
     assert Money(-20) - Money(-20) == Money(0)
 
 
-def test_sub_money_and_other():
+def test_sub_money_and_other() -> None:
     """Subtraction involving non-Money types raises TypeError."""
     with pytest.raises(TypeError):
         Money(10) - 5
@@ -108,13 +108,13 @@ def test_sub_money_and_other():
         Money(20) - Decimal("10.05")
 
 
-def test_mul_money_and_int():
+def test_mul_money_and_int() -> None:
     """Money can be multiplied by integers from either side."""
     assert Money(20) * 10 == Money(200)
     assert 10 * Money(20) == Money(200)
 
 
-def test_mul_money_and_others():
+def test_mul_money_and_others() -> None:
     """Multiplication with non-integer or Money operands raises TypeError."""
     with pytest.raises(TypeError):
         Money(10) * Money(10)
@@ -128,7 +128,7 @@ def test_mul_money_and_others():
         10.05 * Money(20)
 
 
-def test_str():
+def test_str() -> None:
     """Verify that Money objects return the correct string representation."""
     money = Money(10)
     assert str(money) == "Money(10)"

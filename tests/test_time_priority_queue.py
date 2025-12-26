@@ -8,7 +8,7 @@ from classes.Money import Money
 from classes.Side import Side
 
 
-def test_time_priority_queue_valid_constructor():
+def test_time_priority_queue_valid_constructor() -> None:
     """The constructor creates a valid TimePriorityQueue."""
     new_list = TimePriorityQueue(Side.BUY)
     assert len(new_list) == 0
@@ -16,7 +16,7 @@ def test_time_priority_queue_valid_constructor():
     assert isinstance(new_list._head, DLLNode)
 
 
-def test_single_enqueue_dequeue():
+def test_single_enqueue_dequeue() -> None:
     """The TimePriorityQueue class can handle a single enqueue and dequeue."""
     new_list = TimePriorityQueue(Side.BUY)
     order = Order(1, Money(1), Side.BUY)
@@ -47,7 +47,7 @@ def test_single_enqueue_dequeue():
     assert new_list.peek_node() is None
 
 
-def test_invalid_enqueue():
+def test_invalid_enqueue() -> None:
     """
     The TimePriorityQueue class only stores orders from the same side of the order book.
     """
@@ -64,7 +64,7 @@ def test_invalid_enqueue():
         new_list.enqueue(invalid_order)
 
 
-def test_multiple_enqueue_dequeue():
+def test_multiple_enqueue_dequeue() -> None:
     """The TimePriorityQueue class can handle multiple enqueues and dequeues."""
     new_list = TimePriorityQueue(Side.SELL)
     valid_order_one = Order(1, Money(1), Side.SELL)
@@ -92,7 +92,7 @@ def test_multiple_enqueue_dequeue():
     assert new_list._head == new_list._tail
 
 
-def test_remove_node():
+def test_remove_node() -> None:
     """The TimePriorityQueue class can handle the removal of specific nodes."""
     new_list = TimePriorityQueue(Side.BUY)
     order_one = Order(1, Money(1), Side.BUY)
@@ -138,7 +138,7 @@ def test_remove_node():
     assert new_list._tail == original_tail
 
 
-def test_str():
+def test_str() -> None:
     """Verify that TimePriorityQueue objects return the correct string representation."""
     new_list = TimePriorityQueue(Side.SELL)
     order_one = Order(1, Money(1), Side.SELL)

@@ -4,7 +4,7 @@ from classes.Money import Money
 from classes.Side import Side
 
 
-def test_invalid_volume():
+def test_invalid_volume() -> None:
     """Ensure Order raises ValueError for non-positive volumes."""
     with pytest.raises(ValueError):
         Order(-100, Money(100), Side.BUY)
@@ -13,7 +13,7 @@ def test_invalid_volume():
         Order(0, Money(100), Side.SELL)
 
 
-def test_invalid_price():
+def test_invalid_price() -> None:
     """Ensure Order raises ValueError for negative or zero price values."""
     with pytest.raises(ValueError):
         Order(100, Money(-100), Side.BUY)
@@ -22,7 +22,7 @@ def test_invalid_price():
         Order(100, Money(0), Side.BUY)
 
 
-def test_properties():
+def test_properties() -> None:
     """Verify that Order properties are correctly initialized and accessible."""
     order = Order(100, Money(100), Side.BUY)
 
@@ -31,7 +31,7 @@ def test_properties():
     assert order.side == Side.BUY
 
 
-def test_valid_fills():
+def test_valid_fills() -> None:
     """Verify that partial and full fills correctly decrement the remaining volume."""
     order = Order(100, Money(100), Side.BUY)
 
@@ -42,7 +42,7 @@ def test_valid_fills():
     assert order.volume == 0
 
 
-def test_invalid_fills():
+def test_invalid_fills() -> None:
     """Ensure fill() raises ValueError for negative amounts or exceeding available volume."""
     order = Order(100, Money(100), Side.SELL)
 
