@@ -4,6 +4,7 @@ from market_engine.api.OrderBook import OrderBook
 from market_engine.models.Order import Order
 from market_engine.models.Money import Money
 from market_engine.models.Side import Side
+from market_engine.models.OrderType import OrderType
 
 
 @pytest.fixture
@@ -14,7 +15,11 @@ def market() -> OrderBook:
 
 
 @pytest.mark.parametrize(
-    "order", [Order(100, Money(100), Side.BUY), Order(100, Money(100), Side.SELL)]
+    "order",
+    [
+        Order(100, Money(100), Side.BUY, OrderType.LIMIT),
+        Order(100, Money(100), Side.SELL, OrderType.LIMIT),
+    ],
 )
 def test_single_order(market: OrderBook, order: Order) -> None:
     """
@@ -33,7 +38,10 @@ def test_zero_spread_trades(
     Ensure that two opposing orders at the same price execute immediately at that
     price, regardless of which side arrives first.
     """
-    orders = [Order(100, Money(50), first_side), Order(100, Money(50), second_side)]
+    orders = [
+        Order(100, Money(50), first_side, OrderType.LIMIT),
+        Order(100, Money(50), second_side, OrderType.LIMIT),
+    ]
 
     trades = []
     for order in orders:
@@ -48,7 +56,10 @@ def test_zero_spread_trades(
 
 def test_uncrossed_spread(market: OrderBook) -> None:
     """Verify that orders with a non-crossing spread do not trade."""
-    orders = [Order(100, Money(50), Side.BUY), Order(100, Money(55), Side.SELL)]
+    orders = [
+        Order(100, Money(50), Side.BUY, OrderType.LIMIT),
+        Order(100, Money(55), Side.SELL, OrderType.LIMIT),
+    ]
     for order in orders:
         assert market.place_order(order) == []
 
@@ -58,7 +69,10 @@ def test_partial_fill(market: OrderBook) -> None:
     Verify that a larger resting order is partially filled when matched against a
     smaller opposing order.
     """
-    orders = [Order(150, Money(50), Side.BUY), Order(100, Money(50), Side.SELL)]
+    orders = [
+        Order(150, Money(50), Side.BUY, OrderType.LIMIT),
+        Order(100, Money(50), Side.SELL, OrderType.LIMIT),
+    ]
 
     trades = []
     for order in orders:
@@ -77,9 +91,9 @@ def test_time_priority(market: OrderBook) -> None:
     should be matched before later ones when prices are equal.
     """
     orders = [
-        Order(100, Money(50), Side.BUY),
-        Order(100, Money(50), Side.BUY),
-        Order(150, Money(50), Side.SELL),
+        Order(100, Money(50), Side.BUY, OrderType.LIMIT),
+        Order(100, Money(50), Side.BUY, OrderType.LIMIT),
+        Order(150, Money(50), Side.SELL, OrderType.LIMIT),
     ]
 
     trades = []
@@ -101,9 +115,9 @@ def test_time_priority(market: OrderBook) -> None:
 def test_price_priority(market: OrderBook) -> None:
     """Ensure that higher-priced buy orders have priority over lower-priced ones."""
     orders = [
-        Order(100, Money(49), Side.BUY),
-        Order(100, Money(51), Side.BUY),
-        Order(100, Money(49), Side.SELL),
+        Order(100, Money(49), Side.BUY, OrderType.LIMIT),
+        Order(100, Money(51), Side.BUY, OrderType.LIMIT),
+        Order(100, Money(49), Side.SELL, OrderType.LIMIT),
     ]
 
     trades = []
@@ -123,10 +137,10 @@ def test_walking_the_book(market: OrderBook) -> None:
     levels in order of priority.
     """
     orders = [
-        Order(100, Money(50), Side.BUY),
-        Order(100, Money(49), Side.BUY),
-        Order(100, Money(48), Side.BUY),
-        Order(250, Money(48), Side.SELL),
+        Order(100, Money(50), Side.BUY, OrderType.LIMIT),
+        Order(100, Money(49), Side.BUY, OrderType.LIMIT),
+        Order(100, Money(48), Side.BUY, OrderType.LIMIT),
+        Order(250, Money(48), Side.SELL, OrderType.LIMIT),
     ]
 
     assert market.place_order(orders[0]) == []
@@ -157,7 +171,10 @@ def test_aggressive_buy_crosses_spread(market: OrderBook) -> None:
     Verify that an aggressive buy order crossing the spread executes at the resting
     sell price.
     """
-    orders = [Order(100, Money(50), Side.SELL), Order(100, Money(52), Side.BUY)]
+    orders = [
+        Order(100, Money(50), Side.SELL, OrderType.LIMIT),
+        Order(100, Money(52), Side.BUY, OrderType.LIMIT),
+    ]
 
     market.place_order(orders[0])
     trade = market.place_order(orders[1])[0]
@@ -174,10 +191,10 @@ def test_multiple_price_levels(market: OrderBook) -> None:
     is exhausted.
     """
     orders = [
-        Order(50, Money(51), Side.SELL),
-        Order(50, Money(52), Side.SELL),
-        Order(50, Money(53), Side.SELL),
-        Order(120, Money(53), Side.BUY),
+        Order(50, Money(51), Side.SELL, OrderType.LIMIT),
+        Order(50, Money(52), Side.SELL, OrderType.LIMIT),
+        Order(50, Money(53), Side.SELL, OrderType.LIMIT),
+        Order(120, Money(53), Side.BUY, OrderType.LIMIT),
     ]
 
     for order in orders[:3]:

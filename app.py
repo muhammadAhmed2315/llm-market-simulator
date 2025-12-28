@@ -6,6 +6,7 @@ from market_engine.api.MarketData import MarketData
 from market_engine.models.Order import Order
 from market_engine.models.Money import Money
 from market_engine.models.Side import Side
+from market_engine.models.OrderType import OrderType
 
 
 def main():
@@ -16,8 +17,8 @@ def main():
     market = OrderBook(event_bus)
     market_api = MarketData(event_bus)
 
-    market.place_order(Order(100, Money(100), Side.BUY))
-    market.place_order(Order(150, Money(100), Side.SELL))
+    market.place_order(Order(100, Money(100), Side.BUY, OrderType.LIMIT))
+    market.place_order(Order(150, Money(100), Side.SELL, OrderType.LIMIT))
 
     print(market_api.trades)
     print(market_api.best_bid)

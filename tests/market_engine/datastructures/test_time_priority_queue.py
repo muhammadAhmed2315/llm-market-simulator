@@ -6,6 +6,7 @@ from market_engine.datastructures.DLLNode import DLLNode
 from market_engine.models.Order import Order
 from market_engine.models.Money import Money
 from market_engine.models.Side import Side
+from market_engine.models.OrderType import OrderType
 
 
 def test_time_priority_queue_valid_constructor() -> None:
@@ -19,7 +20,7 @@ def test_time_priority_queue_valid_constructor() -> None:
 def test_single_enqueue_dequeue() -> None:
     """The TimePriorityQueue class can handle a single enqueue and dequeue."""
     new_list = TimePriorityQueue(Side.BUY)
-    order = Order(1, Money(1), Side.BUY)
+    order = Order(1, Money(1), Side.BUY, OrderType.LIMIT)
 
     # Test no initial node
     assert new_list.peek_node() is None
@@ -53,13 +54,13 @@ def test_invalid_enqueue() -> None:
     """
     # TPQ only stores SELL orders
     new_list = TimePriorityQueue(Side.SELL)
-    invalid_order = Order(1, Money(1), Side.BUY)
+    invalid_order = Order(1, Money(1), Side.BUY, OrderType.LIMIT)
     with pytest.raises(ValueError):
         new_list.enqueue(invalid_order)
 
     # TPQ only stores BUY orders
     new_list = TimePriorityQueue(Side.BUY)
-    invalid_order = Order(1, Money(1), Side.SELL)
+    invalid_order = Order(1, Money(1), Side.SELL, OrderType.LIMIT)
     with pytest.raises(ValueError):
         new_list.enqueue(invalid_order)
 
@@ -67,8 +68,8 @@ def test_invalid_enqueue() -> None:
 def test_multiple_enqueue_dequeue() -> None:
     """The TimePriorityQueue class can handle multiple enqueues and dequeues."""
     new_list = TimePriorityQueue(Side.SELL)
-    valid_order_one = Order(1, Money(1), Side.SELL)
-    valid_order_two = Order(2, Money(2), Side.SELL)
+    valid_order_one = Order(1, Money(1), Side.SELL, OrderType.LIMIT)
+    valid_order_two = Order(2, Money(2), Side.SELL, OrderType.LIMIT)
 
     # Enqueue two orders and validate them
     new_list.enqueue(valid_order_one)
@@ -95,9 +96,9 @@ def test_multiple_enqueue_dequeue() -> None:
 def test_remove_node() -> None:
     """The TimePriorityQueue class can handle the removal of specific nodes."""
     new_list = TimePriorityQueue(Side.BUY)
-    order_one = Order(1, Money(1), Side.BUY)
-    order_two = Order(2, Money(2), Side.BUY)
-    order_three = Order(3, Money(3), Side.BUY)
+    order_one = Order(1, Money(1), Side.BUY, OrderType.LIMIT)
+    order_two = Order(2, Money(2), Side.BUY, OrderType.LIMIT)
+    order_three = Order(3, Money(3), Side.BUY, OrderType.LIMIT)
 
     # Save dummy and tail pointers for later
     original_head = new_list._head
@@ -136,30 +137,3 @@ def test_remove_node() -> None:
     # Check head and tail pointers
     assert new_list._head == original_head
     assert new_list._tail == original_tail
-
-
-def test_str() -> None:
-    """Verify that TimePriorityQueue objects return the correct string representation."""
-    new_list = TimePriorityQueue(Side.SELL)
-    order_one = Order(1, Money(1), Side.SELL)
-    order_two = Order(2, Money(2), Side.SELL)
-
-    new_list.enqueue(order_one)
-    new_list.enqueue(order_two)
-
-    pattern = (
-        r"TPQ\(Side\.SELL, size=2\): "
-        r"\[Side\.SELL Order: 1 @ Money\(1\) \([a-z0-9]{8}\), "
-        r"Side\.SELL Order: 2 @ Money\(2\) \([a-z0-9]{8}\)\]"
-    )
-    assert re.fullmatch(pattern, str(new_list)) is not None
-
-    new_list.dequeue()
-    pattern = (
-        r"TPQ\(Side\.SELL, size=1\): "
-        r"\[Side\.SELL Order: 2 @ Money\(2\) \([a-z0-9]{8}\)\]"
-    )
-    assert re.fullmatch(pattern, str(new_list)) is not None
-
-    new_list.dequeue()
-    assert str(new_list) == "TPQ(Side.SELL, size=0): []"

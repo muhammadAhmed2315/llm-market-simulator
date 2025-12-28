@@ -5,6 +5,7 @@ from market_engine.api.MarketData import MarketData
 from market_engine.models.Order import Order
 from market_engine.models.Money import Money
 from market_engine.models.Side import Side
+from market_engine.models.OrderType import OrderType
 
 
 type MarketContext = tuple[OrderBook, MarketData]
@@ -24,8 +25,8 @@ def test_cancel_single_orders(market_context: MarketContext) -> None:
     Verify that cancelling a single order from the order book updates the depth map.
     """
     market, market_data = market_context
-    buy_order = Order(100, Money(50), Side.BUY)
-    sell_order = Order(100, Money(50), Side.SELL)
+    buy_order = Order(100, Money(50), Side.BUY, OrderType.LIMIT)
+    sell_order = Order(100, Money(50), Side.SELL, OrderType.LIMIT)
 
     market.place_order(buy_order)
     assert market_data.bid_depth[Money(50)].total_volume == 100
@@ -59,7 +60,7 @@ def test_cancel_multiple_orders(
     depth = getattr(market_data, depth_attr)
     assert len(depth) == 0
 
-    orders = [Order(100, Money(50), side) for _ in range(3)]
+    orders = [Order(100, Money(50), side, OrderType.LIMIT) for _ in range(3)]
     for order in orders:
         market.place_order(order)
 
@@ -100,7 +101,7 @@ def test_single_order_depth(
     """
     market, market_data = market_context
 
-    order = Order(100, Money(price), side)
+    order = Order(100, Money(price), side, OrderType.LIMIT)
     market.place_order(order)
 
     depth = getattr(market_data, depth_attr)
@@ -117,11 +118,11 @@ def test_trades_history(market_context: MarketContext) -> None:
     market, market_data = market_context
     assert len(market_data.trades) == 0
 
-    order1 = Order(100, Money(50), Side.BUY)
+    order1 = Order(100, Money(50), Side.BUY, OrderType.LIMIT)
     market.place_order(order1)
     assert len(market_data.trades) == 0
 
-    order2 = Order(100, Money(50), Side.SELL)
+    order2 = Order(100, Money(50), Side.SELL, OrderType.LIMIT)
     market.place_order(order2)
     assert len(market_data.trades) == 1
 
@@ -140,17 +141,17 @@ def test_best_bids(market_context: MarketContext) -> None:
     assert market_data.best_bid is None
     assert market_data.best_ask is None
 
-    order1 = Order(100, Money(50), Side.BUY)
+    order1 = Order(100, Money(50), Side.BUY, OrderType.LIMIT)
     market.place_order(order1)
     assert market_data.best_bid == order1.snapshot()
     assert market_data.best_ask is None
 
-    order2 = Order(100, Money(51), Side.BUY)
+    order2 = Order(100, Money(51), Side.BUY, OrderType.LIMIT)
     market.place_order(order2)
     assert market_data.best_bid == order2.snapshot()
     assert market_data.best_ask is None
 
-    order3 = Order(100, Money(49), Side.BUY)
+    order3 = Order(100, Money(49), Side.BUY, OrderType.LIMIT)
     market.place_order(order3)
     assert market_data.best_bid == order2.snapshot()
     assert market_data.best_ask is None
@@ -164,17 +165,17 @@ def test_best_asks(market_context: MarketContext) -> None:
     assert market_data.best_bid is None
     assert market_data.best_ask is None
 
-    order1 = Order(100, Money(50), Side.SELL)
+    order1 = Order(100, Money(50), Side.SELL, OrderType.LIMIT)
     market.place_order(order1)
     assert market_data.best_ask == order1.snapshot()
     assert market_data.best_bid is None
 
-    order2 = Order(100, Money(49), Side.SELL)
+    order2 = Order(100, Money(49), Side.SELL, OrderType.LIMIT)
     market.place_order(order2)
     assert market_data.best_ask == order2.snapshot()
     assert market_data.best_bid is None
 
-    order3 = Order(100, Money(51), Side.SELL)
+    order3 = Order(100, Money(51), Side.SELL, OrderType.LIMIT)
     market.place_order(order3)
     assert market_data.best_ask == order2.snapshot()
     assert market_data.best_bid is None
