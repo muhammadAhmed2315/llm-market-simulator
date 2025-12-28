@@ -48,16 +48,20 @@ class VolumeStats:
 
 class VolumeMap:
     def __init__(self, side: Side) -> None:
+        """Create a volume map for a specific market side."""
         self._volume_map: SortedDict[Money, _MutableVolumeStats] = SortedDict()
         self._side = side
 
     def get_volume(self, money: Money) -> int:
+        """Return total volume at the given price level, or 0 if absent."""
         return self._volume_map[money].total_volume if money in self._volume_map else 0
 
     def get_order_count(self, money: Money) -> int:
+        """Return number of orders at the given price level, or 0 if absent."""
         return self._volume_map[money].order_count if money in self._volume_map else 0
 
     def increment(self, money: Money, volume: int, order_count: int) -> None:
+        """Increase volume and order count at the given price level."""
         if money not in self._volume_map:
             self._volume_map[money] = _MutableVolumeStats()
 
@@ -66,6 +70,7 @@ class VolumeMap:
         stats.order_count += order_count
 
     def decrement(self, money: Money, volume: int, order_count: int) -> None:
+        """Decrease volume and order count at the given price level, removing it if empty."""
         if money not in self._volume_map:
             return
 
