@@ -42,9 +42,9 @@ class OrderBook:
         self._event_bus = event_bus
         logger.info("Initialised new OrderBook")
 
-    def place_limit_order(self, order: Order) -> list[Trade]:
+    def place_order(self, order: Order) -> list[Trade]:
         """
-        Place a limit order into the order book.
+        Place an order into the order book.
 
         Attempts to match the order against the opposite side using price-time
         priority. Executes trades until the order is filled, no matching prices remain,
@@ -52,9 +52,7 @@ class OrderBook:
 
         Remaining volume is added to the appropriate book.
         """
-        logger.info(
-            "Placing order: %s (%d @ %s)", order.short_id, order.volume, order.price
-        )
+        logger.info("Placing order: %s", order)
         fills: list[Trade] = []
 
         # Simplifies logic

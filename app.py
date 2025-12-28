@@ -16,8 +16,8 @@ def main():
     market = OrderBook(event_bus)
     market_api = MarketData(event_bus)
 
-    market.place_limit_order(Order(100, Money(100), Side.BUY))
-    market.place_limit_order(Order(150, Money(100), Side.SELL))
+    market.place_order(Order(100, Money(100), Side.BUY))
+    market.place_order(Order(150, Money(100), Side.SELL))
 
     print(market_api.trades)
     print(market_api.best_bid)

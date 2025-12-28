@@ -27,14 +27,14 @@ def test_cancel_single_orders(market_context: MarketContext) -> None:
     buy_order = Order(100, Money(50), Side.BUY)
     sell_order = Order(100, Money(50), Side.SELL)
 
-    market.place_limit_order(buy_order)
+    market.place_order(buy_order)
     assert market_data.bid_depth[Money(50)].total_volume == 100
     assert market_data.bid_depth[Money(50)].order_count == 1
 
     market.cancel_order(buy_order.id)
     assert Money(50) not in market_data.bid_depth
 
-    market.place_limit_order(sell_order)
+    market.place_order(sell_order)
     assert market_data.ask_depth[Money(50)].total_volume == 100
     assert market_data.ask_depth[Money(50)].order_count == 1
 
@@ -61,7 +61,7 @@ def test_cancel_multiple_orders(
 
     orders = [Order(100, Money(50), side) for _ in range(3)]
     for order in orders:
-        market.place_limit_order(order)
+        market.place_order(order)
 
     depth = getattr(market_data, depth_attr)
     assert len(depth) == 1
@@ -101,7 +101,7 @@ def test_single_order_depth(
     market, market_data = market_context
 
     order = Order(100, Money(price), side)
-    market.place_limit_order(order)
+    market.place_order(order)
 
     depth = getattr(market_data, depth_attr)
     assert len(depth) == 1
@@ -118,11 +118,11 @@ def test_trades_history(market_context: MarketContext) -> None:
     assert len(market_data.trades) == 0
 
     order1 = Order(100, Money(50), Side.BUY)
-    market.place_limit_order(order1)
+    market.place_order(order1)
     assert len(market_data.trades) == 0
 
     order2 = Order(100, Money(50), Side.SELL)
-    market.place_limit_order(order2)
+    market.place_order(order2)
     assert len(market_data.trades) == 1
 
     trade = market_data.trades[0]
@@ -141,17 +141,17 @@ def test_best_bids(market_context: MarketContext) -> None:
     assert market_data.best_ask is None
 
     order1 = Order(100, Money(50), Side.BUY)
-    market.place_limit_order(order1)
+    market.place_order(order1)
     assert market_data.best_bid == order1.snapshot()
     assert market_data.best_ask is None
 
     order2 = Order(100, Money(51), Side.BUY)
-    market.place_limit_order(order2)
+    market.place_order(order2)
     assert market_data.best_bid == order2.snapshot()
     assert market_data.best_ask is None
 
     order3 = Order(100, Money(49), Side.BUY)
-    market.place_limit_order(order3)
+    market.place_order(order3)
     assert market_data.best_bid == order2.snapshot()
     assert market_data.best_ask is None
 
@@ -165,16 +165,16 @@ def test_best_asks(market_context: MarketContext) -> None:
     assert market_data.best_ask is None
 
     order1 = Order(100, Money(50), Side.SELL)
-    market.place_limit_order(order1)
+    market.place_order(order1)
     assert market_data.best_ask == order1.snapshot()
     assert market_data.best_bid is None
 
     order2 = Order(100, Money(49), Side.SELL)
-    market.place_limit_order(order2)
+    market.place_order(order2)
     assert market_data.best_ask == order2.snapshot()
     assert market_data.best_bid is None
 
     order3 = Order(100, Money(51), Side.SELL)
-    market.place_limit_order(order3)
+    market.place_order(order3)
     assert market_data.best_ask == order2.snapshot()
     assert market_data.best_bid is None
