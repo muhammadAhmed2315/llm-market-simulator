@@ -1,8 +1,6 @@
 from dataclasses import dataclass
 from .Money import Money
 
-# TODO: Add timestamp?
-
 
 @dataclass(frozen=True, slots=True)
 class Trade:

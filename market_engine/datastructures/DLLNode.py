@@ -27,5 +27,3 @@ class DLLNode:
             return "DLLNode(Empty)"
 
         return f"DLLNode({str(self.value)})"
-
-    # TODO: might have to implement more functions depending on the TimePriorityQueue class

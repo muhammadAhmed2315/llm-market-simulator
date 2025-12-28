@@ -20,7 +20,7 @@ def test_single_order(market: OrderBook, order: Order) -> None:
     """
     Verify that placing a single order with no opposing liquidity produces no trades.
     """
-    assert market.place_order(order) == []
+    assert market.place_limit_order(order) == []
 
 
 @pytest.mark.parametrize(
@@ -37,7 +37,7 @@ def test_zero_spread_trades(
 
     trades = []
     for order in orders:
-        trades += market.place_order(order)
+        trades += market.place_limit_order(order)
     trade = trades[0]
 
     assert trade.price == Money(50)
@@ -50,7 +50,7 @@ def test_uncrossed_spread(market: OrderBook) -> None:
     """Verify that orders with a non-crossing spread do not trade."""
     orders = [Order(100, Money(50), Side.BUY), Order(100, Money(55), Side.SELL)]
     for order in orders:
-        assert market.place_order(order) == []
+        assert market.place_limit_order(order) == []
 
 
 def test_partial_fill(market: OrderBook) -> None:
@@ -62,7 +62,7 @@ def test_partial_fill(market: OrderBook) -> None:
 
     trades = []
     for order in orders:
-        trades += market.place_order(order)
+        trades += market.place_limit_order(order)
     trade = trades[0]
 
     assert trade.price == Money(50)
@@ -84,7 +84,7 @@ def test_time_priority(market: OrderBook) -> None:
 
     trades = []
     for order in orders:
-        trades += market.place_order(order)
+        trades += market.place_limit_order(order)
     first_trade, second_trade = trades
 
     assert first_trade.price == Money(50)
@@ -108,7 +108,7 @@ def test_price_priority(market: OrderBook) -> None:
 
     trades = []
     for order in orders:
-        trades += market.place_order(order)
+        trades += market.place_limit_order(order)
     trade = trades[0]
 
     assert trade.price == Money(51)
@@ -129,11 +129,11 @@ def test_walking_the_book(market: OrderBook) -> None:
         Order(250, Money(48), Side.SELL),
     ]
 
-    assert market.place_order(orders[0]) == []
-    assert market.place_order(orders[1]) == []
-    assert market.place_order(orders[2]) == []
+    assert market.place_limit_order(orders[0]) == []
+    assert market.place_limit_order(orders[1]) == []
+    assert market.place_limit_order(orders[2]) == []
 
-    trades = market.place_order(orders[3])
+    trades = market.place_limit_order(orders[3])
     assert len(trades) == 3
 
     assert trades[0].price == Money(50)
@@ -159,8 +159,8 @@ def test_aggressive_buy_crosses_spread(market: OrderBook) -> None:
     """
     orders = [Order(100, Money(50), Side.SELL), Order(100, Money(52), Side.BUY)]
 
-    market.place_order(orders[0])
-    trade = market.place_order(orders[1])[0]
+    market.place_limit_order(orders[0])
+    trade = market.place_limit_order(orders[1])[0]
 
     assert trade.price == Money(50)
     assert trade.volume == 100
@@ -181,9 +181,9 @@ def test_multiple_price_levels(market: OrderBook) -> None:
     ]
 
     for order in orders[:3]:
-        assert market.place_order(order) == []
+        assert market.place_limit_order(order) == []
 
-    trades = market.place_order(orders[3])
+    trades = market.place_limit_order(orders[3])
     assert len(trades) == 3
 
     assert trades[0].price == Money(51)

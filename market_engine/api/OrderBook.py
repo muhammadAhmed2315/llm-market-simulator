@@ -14,11 +14,6 @@ from ..datastructures.VolumeMap import VolumeMap
 logger = logging.getLogger(__name__)
 
 
-# NOTE:
-# - Not sure exactly what attributes should be properties, etc. so just setting
-#  everything as private for now. Will change as needed.
-
-
 class OrderBook:
     """
     Limit order book implementation supporting price-time priority matching.
@@ -47,9 +42,9 @@ class OrderBook:
         self._event_bus = event_bus
         logger.info("Initialised new OrderBook")
 
-    def place_order(self, order: Order) -> list[Trade]:
+    def place_limit_order(self, order: Order) -> list[Trade]:
         """
-        Place an order into the order book.
+        Place a limit order into the order book.
 
         Attempts to match the order against the opposite side using price-time
         priority. Executes trades until the order is filled, no matching prices remain,

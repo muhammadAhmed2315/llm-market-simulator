@@ -76,7 +76,5 @@ class Money:
             return self.__mul__(other)
         return NotImplemented
 
-    # TODO: __truediv__ and __rtruediv__ implementations
-
     def __str__(self) -> str:
         return f"Money({self.amount})"
