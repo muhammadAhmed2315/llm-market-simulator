@@ -2,6 +2,7 @@ import uuid
 from dataclasses import dataclass
 from .Money import Money
 from .Side import Side
+from .OrderType import OrderType
 
 
 @dataclass(frozen=True)
@@ -13,13 +14,15 @@ class OrderView:
         id (str): Unique identifier of the order.
         volume (int): Remaining order volume.
         price (Money): Limit price of the order.
-        side (Side): Order side (e.g., BUY or SELL).
+        side (Side): Order side (i.e.,, BUY or SELL).
+        order_type (OrderType): Type of order (i.e., MARKET or LIMIT).
     """
 
     id: str
     volume: int
     price: Money
     side: Side
+    order_type: OrderType
 
 
 class Order:
@@ -27,9 +30,9 @@ class Order:
     Represents a trading order.
     """
 
-    __slots__ = ("_id", "_volume", "_price", "_side")
+    __slots__ = ("_id", "_volume", "_price", "_side", "_order_type")
 
-    def __init__(self, volume: int, price: Money, side: Side):
+    def __init__(self, volume: int, price: Money, side: Side, order_type: OrderType):
         if volume <= 0:
             raise ValueError(f"order volume must be positive: {volume}")
         elif price.amount <= 0:
@@ -39,6 +42,7 @@ class Order:
         self._volume = volume
         self._price = price
         self._side = side
+        self._order_type = order_type
 
     @property
     def id(self) -> str:
@@ -60,9 +64,13 @@ class Order:
     def side(self) -> Side:
         return self._side
 
+    @property
+    def order_type(self) -> OrderType:
+        return self._order_type
+
     def snapshot(self) -> OrderView:
         """Returns a read-only, immutable snapshot of the Order object."""
-        return OrderView(self.id, self.volume, self.price, self.side)
+        return OrderView(self.id, self.volume, self.price, self.side, self.order_type)
 
     def fill(self, qty: int) -> None:
         """
@@ -81,4 +89,4 @@ class Order:
         self._volume -= qty
 
     def __str__(self) -> str:
-        return f"{self._side} Order: {self._volume} @ {self._price} ({self.id[:8]})"
+        return f"{self._order_type} {self._side} Order: {self._volume} @ {self._price} ({self.id[:8]})"
