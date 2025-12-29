@@ -13,16 +13,16 @@ type MarketContext = tuple[OrderBook, MarketData]
 
 @pytest.fixture
 def market_context() -> MarketContext:
-    """Creates a fresh OrderBook and MarketData instance for each test."""
+    """Creates a fresh OrderBook and MarketData instance for each test (limit orders only)."""
     event_bus = EventBus()
     market = OrderBook(event_bus)
     market_data = MarketData(event_bus)
     return market, market_data
 
 
-def test_cancel_single_orders(market_context: MarketContext) -> None:
+def test_cancel_single_limit_orders(market_context: MarketContext) -> None:
     """
-    Verify that cancelling a single order from the order book updates the depth map.
+    Verify that cancelling a single limit order from the order book updates the depth map.
     """
     market, market_data = market_context
     buy_order = Order(100, Money(50), Side.BUY, OrderType.LIMIT)
@@ -50,11 +50,11 @@ def test_cancel_single_orders(market_context: MarketContext) -> None:
         (Side.SELL, "ask_depth"),
     ],
 )
-def test_cancel_multiple_orders(
+def test_cancel_multiple_limit_orders(
     market_context: MarketContext, side: Side, depth_attr: str
 ) -> None:
     """
-    Verify that cancelling multiple orders from the order book updates the depth map.
+    Verify that cancelling multiple limit orders from the order book updates the depth map.
     """
     market, market_data = market_context
     depth = getattr(market_data, depth_attr)
@@ -93,11 +93,11 @@ def test_cancel_multiple_orders(
         (Side.SELL, 53, "ask_depth"),
     ],
 )
-def test_single_order_depth(
+def test_single_limit_order_depth(
     market_context: MarketContext, side: Side, price: int, depth_attr: str
 ) -> None:
     """
-    Verify that placing a single order on the order book updates the depth map.
+    Verify that placing a single limit order on the order book updates the depth map.
     """
     market, market_data = market_context
 
@@ -111,9 +111,9 @@ def test_single_order_depth(
     assert depth[Money(price)].order_count == 1
 
 
-def test_trades_history(market_context: MarketContext) -> None:
+def test_limit_order_trades_history(market_context: MarketContext) -> None:
     """
-    Verify that the trades history is updated when a trade is executed.
+    Verify that the trades history is updated when a limit order trade is executed.
     """
     market, market_data = market_context
     assert len(market_data.trades) == 0
@@ -133,9 +133,9 @@ def test_trades_history(market_context: MarketContext) -> None:
     assert trade.taker_order_id == order2.id
 
 
-def test_best_bids(market_context: MarketContext) -> None:
+def test_best_bids_limit_orders(market_context: MarketContext) -> None:
     """
-    Verify that the best bid is updated when a new buy order is placed.
+    Verify that the best bid is updated when a new buy limit order is placed.
     """
     market, market_data = market_context
     assert market_data.best_bid is None
@@ -157,9 +157,9 @@ def test_best_bids(market_context: MarketContext) -> None:
     assert market_data.best_ask is None
 
 
-def test_best_asks(market_context: MarketContext) -> None:
+def test_best_asks_limit_orders(market_context: MarketContext) -> None:
     """
-    Verify that the best ask is updated when a new sell order is placed.
+    Verify that the best ask is updated when a new sell limit order is placed.
     """
     market, market_data = market_context
     assert market_data.best_bid is None
