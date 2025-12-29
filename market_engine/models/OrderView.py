@@ -5,7 +5,7 @@ from .Side import Side
 
 
 @dataclass(frozen=True)
-class MarketOrderView:
+class MarketOrderView:  # TODO: Is this even needed?
     """
     Immutable, read-only snapshot of a MarketOrder.
 

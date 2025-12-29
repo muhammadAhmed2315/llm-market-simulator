@@ -2,7 +2,7 @@ from sortedcontainers import SortedDict
 from ..events.EventBus import EventBus
 from ..models.Trade import Trade
 from ..events.EventTypes import BBOUpdated, TradeExecuted, VolumeUpdated
-from ..models.Order import OrderView
+from ..models.OrderView import TView
 from ..datastructures.VolumeMap import VolumeMapView
 
 
@@ -17,8 +17,8 @@ class MarketData:
 
     def __init__(self, event_bus: EventBus):
         self.trades: list[Trade] = []
-        self.best_bid: OrderView | None = None
-        self.best_ask: OrderView | None = None
+        self.best_bid: TView | None = None
+        self.best_ask: TView | None = None
         self.bid_depth: VolumeMapView = SortedDict()
         self.ask_depth: VolumeMapView = SortedDict()
 

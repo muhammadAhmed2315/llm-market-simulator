@@ -1,10 +1,9 @@
 import pytest
 from market_engine.events.EventBus import EventBus
 from market_engine.api.OrderBook import OrderBook
-from market_engine.models.Order import Order
+from market_engine.models.Order import LimitOrder, MarketOrder
 from market_engine.models.Money import Money
 from market_engine.models.Side import Side
-from market_engine.models.OrderType import OrderType
 
 
 @pytest.fixture
@@ -17,11 +16,11 @@ def market() -> OrderBook:
 @pytest.mark.parametrize(
     "order",
     [
-        Order(100, Money(100), Side.BUY, OrderType.LIMIT),
-        Order(100, Money(100), Side.SELL, OrderType.LIMIT),
+        LimitOrder(100, Money(100), Side.BUY),
+        LimitOrder(100, Money(100), Side.SELL),
     ],
 )
-def test_single_limit_order(market: OrderBook, order: Order) -> None:
+def test_single_limit_order(market: OrderBook, order: LimitOrder) -> None:
     """
     Verify that placing a single limit order with no opposing liquidity produces no trades.
     """
@@ -39,8 +38,8 @@ def test_zero_spread_limit_order_trades(
     price, regardless of which side arrives first.
     """
     orders = [
-        Order(100, Money(50), first_side, OrderType.LIMIT),
-        Order(100, Money(50), second_side, OrderType.LIMIT),
+        LimitOrder(100, Money(50), first_side),
+        LimitOrder(100, Money(50), second_side),
     ]
 
     trades = []
@@ -57,8 +56,8 @@ def test_zero_spread_limit_order_trades(
 def test_uncrossed_spread_limit_orders(market: OrderBook) -> None:
     """Verify that limit orders with a non-crossing spread do not trade."""
     orders = [
-        Order(100, Money(50), Side.BUY, OrderType.LIMIT),
-        Order(100, Money(55), Side.SELL, OrderType.LIMIT),
+        LimitOrder(100, Money(50), Side.BUY),
+        LimitOrder(100, Money(55), Side.SELL),
     ]
     for order in orders:
         assert market.place_order(order) == []
@@ -70,8 +69,8 @@ def test_partial_fill_limit_orders(market: OrderBook) -> None:
     smaller opposing limit order.
     """
     orders = [
-        Order(150, Money(50), Side.BUY, OrderType.LIMIT),
-        Order(100, Money(50), Side.SELL, OrderType.LIMIT),
+        LimitOrder(150, Money(50), Side.BUY),
+        LimitOrder(100, Money(50), Side.SELL),
     ]
 
     trades = []
@@ -91,9 +90,9 @@ def test_time_priority_limit_orders(market: OrderBook) -> None:
     should be matched before later ones when prices are equal.
     """
     orders = [
-        Order(100, Money(50), Side.BUY, OrderType.LIMIT),
-        Order(100, Money(50), Side.BUY, OrderType.LIMIT),
-        Order(150, Money(50), Side.SELL, OrderType.LIMIT),
+        LimitOrder(100, Money(50), Side.BUY),
+        LimitOrder(100, Money(50), Side.BUY),
+        LimitOrder(150, Money(50), Side.SELL),
     ]
 
     trades = []
@@ -115,9 +114,9 @@ def test_time_priority_limit_orders(market: OrderBook) -> None:
 def test_price_priority_limit_orders(market: OrderBook) -> None:
     """Ensure that higher-priced buy limit orders have priority over lower-priced ones."""
     orders = [
-        Order(100, Money(49), Side.BUY, OrderType.LIMIT),
-        Order(100, Money(51), Side.BUY, OrderType.LIMIT),
-        Order(100, Money(49), Side.SELL, OrderType.LIMIT),
+        LimitOrder(100, Money(49), Side.BUY),
+        LimitOrder(100, Money(51), Side.BUY),
+        LimitOrder(100, Money(49), Side.SELL),
     ]
 
     trades = []
@@ -137,10 +136,10 @@ def test_walking_the_book_limit_orders(market: OrderBook) -> None:
     price levels in order of priority.
     """
     orders = [
-        Order(100, Money(50), Side.BUY, OrderType.LIMIT),
-        Order(100, Money(49), Side.BUY, OrderType.LIMIT),
-        Order(100, Money(48), Side.BUY, OrderType.LIMIT),
-        Order(250, Money(48), Side.SELL, OrderType.LIMIT),
+        LimitOrder(100, Money(50), Side.BUY),
+        LimitOrder(100, Money(49), Side.BUY),
+        LimitOrder(100, Money(48), Side.BUY),
+        LimitOrder(250, Money(48), Side.SELL),
     ]
 
     assert market.place_order(orders[0]) == []
@@ -172,8 +171,8 @@ def test_aggressive_buy_limit_order_crosses_spread(market: OrderBook) -> None:
     sell limit order price.
     """
     orders = [
-        Order(100, Money(50), Side.SELL, OrderType.LIMIT),
-        Order(100, Money(52), Side.BUY, OrderType.LIMIT),
+        LimitOrder(100, Money(50), Side.SELL),
+        LimitOrder(100, Money(52), Side.BUY),
     ]
 
     market.place_order(orders[0])
@@ -191,10 +190,10 @@ def test_multiple_price_levels_limit_orders(market: OrderBook) -> None:
     volume is exhausted.
     """
     orders = [
-        Order(50, Money(51), Side.SELL, OrderType.LIMIT),
-        Order(50, Money(52), Side.SELL, OrderType.LIMIT),
-        Order(50, Money(53), Side.SELL, OrderType.LIMIT),
-        Order(120, Money(53), Side.BUY, OrderType.LIMIT),
+        LimitOrder(50, Money(51), Side.SELL),
+        LimitOrder(50, Money(52), Side.SELL),
+        LimitOrder(50, Money(53), Side.SELL),
+        LimitOrder(120, Money(53), Side.BUY),
     ]
 
     for order in orders[:3]:

@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 from ..models.Trade import Trade
-from ..models.Order import OrderView
+from ..models.OrderView import TView
 from ..datastructures.VolumeMap import VolumeMapView
 
 
@@ -27,12 +27,12 @@ class BBOUpdated:
     This event is emitted whenever the best bid or best ask in the order book changes.
 
     Attributes:
-        best_bid (OrderView | None): The current best bid order, or None if no bids exist.
-        best_ask (OrderView | None): The current best ask order, or None if no asks exist.
+        best_bid (TView | None): The current best bid order, or None if no bids exist.
+        best_ask (TView | None): The current best ask order, or None if no asks exist.
     """
 
-    best_bid: OrderView | None
-    best_ask: OrderView | None
+    best_bid: TView | None
+    best_ask: TView | None
 
 
 @dataclass(frozen=True)

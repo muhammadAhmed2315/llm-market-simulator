@@ -2,10 +2,9 @@ import pytest
 from market_engine.events.EventBus import EventBus
 from market_engine.api.OrderBook import OrderBook
 from market_engine.api.MarketData import MarketData
-from market_engine.models.Order import Order
+from market_engine.models.Order import MarketOrder, LimitOrder
 from market_engine.models.Money import Money
 from market_engine.models.Side import Side
-from market_engine.models.OrderType import OrderType
 
 
 type MarketContext = tuple[OrderBook, MarketData]
@@ -25,8 +24,8 @@ def test_cancel_single_limit_orders(market_context: MarketContext) -> None:
     Verify that cancelling a single limit order from the order book updates the depth map.
     """
     market, market_data = market_context
-    buy_order = Order(100, Money(50), Side.BUY, OrderType.LIMIT)
-    sell_order = Order(100, Money(50), Side.SELL, OrderType.LIMIT)
+    buy_order = LimitOrder(100, Money(50), Side.BUY)
+    sell_order = LimitOrder(100, Money(50), Side.SELL)
 
     market.place_order(buy_order)
     assert market_data.bid_depth[Money(50)].total_volume == 100
@@ -60,7 +59,7 @@ def test_cancel_multiple_limit_orders(
     depth = getattr(market_data, depth_attr)
     assert len(depth) == 0
 
-    orders = [Order(100, Money(50), side, OrderType.LIMIT) for _ in range(3)]
+    orders = [LimitOrder(100, Money(50), side) for _ in range(3)]
     for order in orders:
         market.place_order(order)
 
@@ -101,7 +100,7 @@ def test_single_limit_order_depth(
     """
     market, market_data = market_context
 
-    order = Order(100, Money(price), side, OrderType.LIMIT)
+    order = LimitOrder(100, Money(price), side)
     market.place_order(order)
 
     depth = getattr(market_data, depth_attr)
@@ -118,11 +117,11 @@ def test_limit_order_trades_history(market_context: MarketContext) -> None:
     market, market_data = market_context
     assert len(market_data.trades) == 0
 
-    order1 = Order(100, Money(50), Side.BUY, OrderType.LIMIT)
+    order1 = LimitOrder(100, Money(50), Side.BUY)
     market.place_order(order1)
     assert len(market_data.trades) == 0
 
-    order2 = Order(100, Money(50), Side.SELL, OrderType.LIMIT)
+    order2 = LimitOrder(100, Money(50), Side.SELL)
     market.place_order(order2)
     assert len(market_data.trades) == 1
 
@@ -141,17 +140,17 @@ def test_best_bids_limit_orders(market_context: MarketContext) -> None:
     assert market_data.best_bid is None
     assert market_data.best_ask is None
 
-    order1 = Order(100, Money(50), Side.BUY, OrderType.LIMIT)
+    order1 = LimitOrder(100, Money(50), Side.BUY)
     market.place_order(order1)
     assert market_data.best_bid == order1.snapshot()
     assert market_data.best_ask is None
 
-    order2 = Order(100, Money(51), Side.BUY, OrderType.LIMIT)
+    order2 = LimitOrder(100, Money(51), Side.BUY)
     market.place_order(order2)
     assert market_data.best_bid == order2.snapshot()
     assert market_data.best_ask is None
 
-    order3 = Order(100, Money(49), Side.BUY, OrderType.LIMIT)
+    order3 = LimitOrder(100, Money(49), Side.BUY)
     market.place_order(order3)
     assert market_data.best_bid == order2.snapshot()
     assert market_data.best_ask is None
@@ -165,17 +164,17 @@ def test_best_asks_limit_orders(market_context: MarketContext) -> None:
     assert market_data.best_bid is None
     assert market_data.best_ask is None
 
-    order1 = Order(100, Money(50), Side.SELL, OrderType.LIMIT)
+    order1 = LimitOrder(100, Money(50), Side.SELL)
     market.place_order(order1)
     assert market_data.best_ask == order1.snapshot()
     assert market_data.best_bid is None
 
-    order2 = Order(100, Money(49), Side.SELL, OrderType.LIMIT)
+    order2 = LimitOrder(100, Money(49), Side.SELL)
     market.place_order(order2)
     assert market_data.best_ask == order2.snapshot()
     assert market_data.best_bid is None
 
-    order3 = Order(100, Money(51), Side.SELL, OrderType.LIMIT)
+    order3 = LimitOrder(100, Money(51), Side.SELL)
     market.place_order(order3)
     assert market_data.best_ask == order2.snapshot()
     assert market_data.best_bid is None

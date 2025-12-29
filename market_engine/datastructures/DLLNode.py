@@ -1,12 +1,12 @@
 from __future__ import annotations
-from ..models.Order import Order
+from ..models.Order import LimitOrder
 
 
 class DLLNode:
     """
     A node in a doubly linked list.
 
-    Each node holds a reference to an Order value and pointers to the previous and next
+    Each node holds a reference to a LimitOrder value and pointers to the previous and next
     nodes in the list.
     """
 
@@ -14,7 +14,7 @@ class DLLNode:
 
     def __init__(
         self,
-        value: Order | None = None,
+        value: LimitOrder | None = None,
         prev: DLLNode | None = None,
         next: DLLNode | None = None,
     ):

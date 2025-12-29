@@ -5,11 +5,12 @@ from ..models.Money import Money
 from ..datastructures.TimePriorityQueue import TimePriorityQueue
 from ..datastructures.DLLNode import DLLNode
 from ..models.Side import Side
-from ..models.Order import Order, OrderView
 from ..models.Trade import Trade
 from ..events.EventBus import EventBus
 from ..events.EventTypes import TradeExecuted, BBOUpdated, VolumeUpdated
 from ..datastructures.VolumeMap import VolumeMap
+from ..models.Order import OrderBase, LimitOrder, MarketOrder
+from ..models.OrderView import LimitOrderView, MarketOrderView, TView
 
 logger = logging.getLogger(__name__)
 
@@ -42,7 +43,7 @@ class OrderBook:
         self._event_bus = event_bus
         logger.info("Initialised new OrderBook")
 
-    def place_order(self, order: Order) -> list[Trade]:
+    def place_order(self, order: OrderBase) -> list[Trade]:
         """
         Place an order into the order book.
 
@@ -68,7 +69,7 @@ class OrderBook:
                 self._get_best_ask() if order.side == Side.BUY else self._get_best_bid()
             )
 
-            if order.order_type == OrderType.MARKET:
+            if isinstance(order, MarketOrder):
                 price_match = True
             elif order.side == Side.BUY:
                 price_match = best_order.price <= order.price
@@ -118,7 +119,7 @@ class OrderBook:
         # add it as a partial order onto the order book
         volume_filled = original_order_volume - order.volume
 
-        if order.order_type == OrderType.LIMIT:
+        if isinstance(order, LimitOrder):
             if order.volume > 0:
                 self._add_order_to_book(order, same_book)
                 logger.info(
@@ -169,7 +170,7 @@ class OrderBook:
         return fills
 
     def _add_order_to_book(
-        self, order: Order, book: SortedDict[Money, TimePriorityQueue]
+        self, order: OrderBase, book: SortedDict[Money, TimePriorityQueue]
     ) -> None:
         """
         Add an unfilled order to the specified book.
@@ -202,7 +203,7 @@ class OrderBook:
             order.side,
         )
 
-    def _get_best_bid(self) -> Order | None:
+    def _get_best_bid(self) -> OrderBase:
         """
         Retrieve the highest-price buy order currently in the book, or None if the buy
         side of the book is currently empty.
@@ -211,7 +212,7 @@ class OrderBook:
             return None
         return self._bid_side.peekitem(0)[1].peek_order()
 
-    def _get_best_ask(self) -> Order | None:
+    def _get_best_ask(self) -> OrderBase:
         """
         Retrieve the lowest-price sell order currently in the book, or None if the sell
         side of the book is currently empty.
@@ -220,7 +221,7 @@ class OrderBook:
             return None
         return self._ask_side.peekitem(0)[1].peek_order()
 
-    def _get_best_bid_snapshot(self) -> OrderView | None:
+    def _get_best_bid_snapshot(self) -> TView | None:
         """
         Retrieve a read-only snapshot of the highest-price buy order currently in the
         book (for external use), or None if the buy side of the book is currently empty.
@@ -228,7 +229,7 @@ class OrderBook:
         best_bid = self._get_best_bid()
         return None if best_bid is None else best_bid.snapshot()
 
-    def _get_best_ask_snapshot(self) -> OrderView | None:
+    def _get_best_ask_snapshot(self) -> TView | None:
         """
         Retrieve a read-only snapshot of the lowest-price sell order currently in the
         book (for external use), or None if the sell side of the book is currently

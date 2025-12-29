@@ -1,5 +1,5 @@
 from .DLLNode import DLLNode
-from ..models.Order import Order
+from ..models.Order import LimitOrder
 from ..models.Side import Side
 
 
@@ -26,7 +26,7 @@ class TimePriorityQueue:
     def __len__(self) -> int:
         return self._length
 
-    def enqueue(self, order: Order) -> DLLNode:
+    def enqueue(self, order: LimitOrder) -> DLLNode:
         """
         Adds an order to the end of the queue.
 
@@ -81,7 +81,7 @@ class TimePriorityQueue:
             return None
         return self._head.next
 
-    def peek_order(self) -> Order | None:
+    def peek_order(self) -> LimitOrder | None:
         """
         Returns the oldest order (i.e., the value of the order at the front of the
         queue) without removing it, or None if the queue is empty.
