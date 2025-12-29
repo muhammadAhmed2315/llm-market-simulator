@@ -1,6 +1,8 @@
-import pytest
-from market_engine.models.Money import Money
 from decimal import Decimal
+
+import pytest
+
+from market_engine.models.Money import Money
 
 
 def test_money_constructor_invalid() -> None:

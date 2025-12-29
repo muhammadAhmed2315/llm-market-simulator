@@ -1,16 +1,17 @@
-from sortedcontainers import SortedDict
 import logging
 
-from ..models.Money import Money
-from ..datastructures.TimePriorityQueue import TimePriorityQueue
+from sortedcontainers import SortedDict
+
 from ..datastructures.DLLNode import DLLNode
+from ..datastructures.TimePriorityQueue import TimePriorityQueue
+from ..datastructures.VolumeMap import VolumeMap
+from ..events.EventBus import EventBus
+from ..events.EventTypes import BBOUpdated, TradeExecuted, VolumeUpdated
+from ..models.Money import Money
+from ..models.Order import LimitOrder, MarketOrder, OrderBase
+from ..models.OrderView import TView
 from ..models.Side import Side
 from ..models.Trade import Trade
-from ..events.EventBus import EventBus
-from ..events.EventTypes import TradeExecuted, BBOUpdated, VolumeUpdated
-from ..datastructures.VolumeMap import VolumeMap
-from ..models.Order import OrderBase, LimitOrder, MarketOrder
-from ..models.OrderView import LimitOrderView, MarketOrderView, TView
 
 logger = logging.getLogger(__name__)
 

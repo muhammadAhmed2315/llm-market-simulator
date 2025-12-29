@@ -1,5 +1,5 @@
 from collections import defaultdict
-from typing import Callable, Type, Any
+from typing import Any, Callable, Type
 
 
 class EventBus:

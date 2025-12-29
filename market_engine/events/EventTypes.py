@@ -1,7 +1,8 @@
 from dataclasses import dataclass
-from ..models.Trade import Trade
-from ..models.OrderView import TView
+
 from ..datastructures.VolumeMap import VolumeMapView
+from ..models.OrderView import TView
+from ..models.Trade import Trade
 
 
 @dataclass(frozen=True)

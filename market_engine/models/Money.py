@@ -1,7 +1,8 @@
 from __future__ import annotations
-from functools import total_ordering
-from decimal import Decimal, getcontext
+
 from dataclasses import dataclass
+from decimal import Decimal, getcontext
+from functools import total_ordering
 from typing import Any
 
 # sensible default precision for money

@@ -1,6 +1,7 @@
 import pytest
-from market_engine.models.Order import LimitOrder
+
 from market_engine.models.Money import Money
+from market_engine.models.Order import LimitOrder
 from market_engine.models.Side import Side
 
 

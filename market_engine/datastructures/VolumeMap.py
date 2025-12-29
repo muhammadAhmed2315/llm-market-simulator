@@ -1,7 +1,9 @@
 from dataclasses import dataclass
-from typing import Mapping
 from types import MappingProxyType
+from typing import Mapping
+
 from sortedcontainers import SortedDict
+
 from ..models.Money import Money
 from ..models.Side import Side
 

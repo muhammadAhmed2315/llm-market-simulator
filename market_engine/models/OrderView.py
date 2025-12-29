@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 from typing import TypeVar
+
 from .Money import Money
 from .Side import Side
 
