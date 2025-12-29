@@ -10,7 +10,6 @@ from ..models.Trade import Trade
 from ..events.EventBus import EventBus
 from ..events.EventTypes import TradeExecuted, BBOUpdated, VolumeUpdated
 from ..datastructures.VolumeMap import VolumeMap
-from ..models.OrderType import OrderType
 
 logger = logging.getLogger(__name__)
 

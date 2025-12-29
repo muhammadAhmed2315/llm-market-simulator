@@ -1,48 +1,20 @@
 import uuid
-from dataclasses import dataclass
+from typing import Generic
+from abc import ABC, abstractmethod
+from typing import override
 from .Money import Money
 from .Side import Side
-from .OrderType import OrderType
+from .OrderView import LimitOrderView, MarketOrderView, TView
 
 
-@dataclass(frozen=True)
-class OrderView:
-    """
-    Immutable, read-only snapshot of an Order.
-
-    Attributes:
-        id (str): Unique identifier of the order.
-        volume (int): Remaining order volume.
-        price (Money): Limit price of the order.
-        side (Side): Order side (i.e.,, BUY or SELL).
-        order_type (OrderType): Type of order (i.e., MARKET or LIMIT).
-    """
-
-    id: str
-    volume: int
-    price: Money
-    side: Side
-    order_type: OrderType
-
-
-class Order:
-    """
-    Represents a trading order.
-    """
-
-    __slots__ = ("_id", "_volume", "_price", "_side", "_order_type")
-
-    def __init__(self, volume: int, price: Money, side: Side, order_type: OrderType):
+class OrderBase(ABC, Generic[TView]):
+    def __init__(self, volume: int, side: Side) -> None:
         if volume <= 0:
             raise ValueError(f"order volume must be positive: {volume}")
-        elif price.amount <= 0:
-            raise ValueError(f"order price must be positive: {price.amount}")
 
         self._id = str(uuid.uuid4())
         self._volume = volume
-        self._price = price
         self._side = side
-        self._order_type = order_type
 
     @property
     def id(self) -> str:
@@ -57,20 +29,8 @@ class Order:
         return self._volume
 
     @property
-    def price(self) -> Money:
-        return self._price
-
-    @property
     def side(self) -> Side:
         return self._side
-
-    @property
-    def order_type(self) -> OrderType:
-        return self._order_type
-
-    def snapshot(self) -> OrderView:
-        """Returns a read-only, immutable snapshot of the Order object."""
-        return OrderView(self.id, self.volume, self.price, self.side, self.order_type)
 
     def fill(self, qty: int) -> None:
         """
@@ -88,5 +48,40 @@ class Order:
             )
         self._volume -= qty
 
+    @abstractmethod
+    def snapshot(self) -> TView:
+        pass
+
+    @abstractmethod
     def __str__(self) -> str:
-        return f"{self._order_type} {self._side} Order: {self._volume} @ {self._price} ({self.id[:8]})"
+        pass
+
+
+class MarketOrder(OrderBase[MarketOrderView]):
+    @override
+    def snapshot(self) -> MarketOrderView:
+        return MarketOrderView(self.id, self.volume, self.side)
+
+    @override
+    def __str__(self) -> str:
+        return f"MarketOrder {self._side} Order: {self._volume} ({self.short_id})"
+
+
+class LimitOrder(OrderBase[LimitOrderView]):
+    def __init__(self, volume: int, price: Money, side: Side) -> None:
+        if price.amount <= 0:
+            raise ValueError(f"order price must be positive: {price.amount}")
+        self._price = price
+        super().__init__(volume, side)
+
+    @property
+    def price(self) -> Money:
+        return self._price
+
+    @override
+    def snapshot(self) -> LimitOrderView:
+        return LimitOrderView(self.id, self.volume, self.price, self.side)
+
+    @override
+    def __str__(self) -> str:
+        return f"LimitOrder {self._side} Order: {self._volume} @ {self._price} ({self.short_id})"
