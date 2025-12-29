@@ -85,7 +85,11 @@ class OrderBook:
             # Otherwise execute the trade
             trade_price = best_order.price
             trade_volume = min(order.volume, best_order.volume)
-            order_count_decrement = 1 if trade_volume == order.volume else 0
+            order_count_decrement = (
+                1
+                if trade_volume == order.volume and isinstance(order, LimitOrder)
+                else 0
+            )
             order.fill(trade_volume)
             best_order.fill(trade_volume)
 

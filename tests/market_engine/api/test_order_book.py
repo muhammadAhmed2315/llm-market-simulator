@@ -6,6 +6,9 @@ from market_engine.models.Order import LimitOrder, MarketOrder
 from market_engine.events.EventBus import EventBus
 
 
+# ==============================
+# FIXTURES
+# ==============================
 @pytest.fixture
 def market() -> OrderBook:
     """Creates a fresh OrderBook instance for each test."""
@@ -13,11 +16,9 @@ def market() -> OrderBook:
     return OrderBook(event_bus)
 
 
-# ============================================================================
+# ==============================
 # LIMIT ORDER TESTS
-# ============================================================================
-
-
+# ==============================
 @pytest.mark.parametrize(
     "order",
     [
@@ -286,11 +287,9 @@ def test_limit_order_partial_fill_remainder_posted(market: OrderBook) -> None:
     assert subsequent_trades[0].volume == 10
 
 
-# ============================================================================
+# ==============================
 # MARKET ORDER TESTS
-# ============================================================================
-
-
+# ==============================
 @pytest.mark.parametrize(
     "order",
     [
