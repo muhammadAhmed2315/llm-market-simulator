@@ -62,6 +62,13 @@ class Money:
             return Money(self.amount + other.amount)
         return NotImplemented
 
+    def __radd__(self, other: Money | int) -> Money:
+        if other == 0:
+            return self
+        elif isinstance(other, Money):
+            return self.__add__(other)
+        return NotImplemented
+
     def __sub__(self, other: Money) -> Money:
         if isinstance(other, Money):
             return Money(self.amount - other.amount)
@@ -75,6 +82,11 @@ class Money:
     def __rmul__(self, other: int) -> Money:
         if isinstance(other, int) and not isinstance(other, bool):
             return self.__mul__(other)
+        return NotImplemented
+
+    def __truediv__(self, other: int) -> Money:
+        if isinstance(other, int):
+            return self.amount / other
         return NotImplemented
 
     def __str__(self) -> str:
