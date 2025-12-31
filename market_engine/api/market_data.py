@@ -67,8 +67,8 @@ class MarketData:
 
         Appends the executed trade to the internal trade history.
         """
-        self.trades.append(event.trade)
-        self.prices.append(event.trade.price.amount)
+        self._trades.append(event.trade)
+        self._prices.append(event.trade.price.amount)
 
     def _on_order_placed(self, event: BBOUpdated) -> None:
         """
@@ -76,8 +76,8 @@ class MarketData:
 
         Updates the best bid and best ask based on the latest order book state.
         """
-        self.best_bid = event.best_bid
-        self.best_ask = event.best_ask
+        self._best_bid = event.best_bid
+        self._best_ask = event.best_ask
 
     def _on_volume_updated(self, event: VolumeUpdated) -> None:
         """
@@ -85,8 +85,8 @@ class MarketData:
 
         Updates the bid and ask volume depth maps.
         """
-        self.bid_depth = event.bid_depth
-        self.ask_depth = event.ask_depth
+        self._bid_depth = event.bid_depth
+        self._ask_depth = event.ask_depth
 
     def moving_average_oscillator(self, slow: int, fast: int) -> TradingSignal:
         if slow <= fast:
@@ -96,17 +96,17 @@ class MarketData:
 
         # If not enough historical data to compute either fast or slow window, return
         # HOLD signal
-        if len(self.prices) < fast or len(self.prices) < slow:
+        if len(self._prices) < fast or len(self._prices) < slow:
             return TradingSignal.HOLD
 
         # Compute fast average
         if fast not in self._mao_cache:
-            self._mao_cache[fast] = sum(self.prices[-fast:]) / fast
+            self._mao_cache[fast] = sum(self._prices[-fast:]) / fast
         fast_average = self._mao_cache[fast]
 
         # Compute slow average
         if slow not in self._mao_cache:
-            self._mao_cache[slow] = sum(self.prices[-slow:]) / slow
+            self._mao_cache[slow] = sum(self._prices[-slow:]) / slow
         slow_average = self._mao_cache[slow]
 
         # Update the cache
