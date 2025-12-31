@@ -23,18 +23,43 @@ class MarketData:
         # - self._mao_cache needs to be cleared on every new tick of the simulation, so
         #   create an event for this
 
-        self.trades: list[Trade] = []
-        self.best_bid: TView | None = None
-        self.best_ask: TView | None = None
-        self.bid_depth: VolumeMapView = SortedDict()
-        self.ask_depth: VolumeMapView = SortedDict()
-        self.prices: list[Money] = []
+        self._trades: list[Trade] = []
+        self._best_bid: TView | None = None
+        self._best_ask: TView | None = None
+        self._bid_depth: VolumeMapView = SortedDict()
+        self._ask_depth: VolumeMapView = SortedDict()
+        self._prices: list[Money] = []
+
         self._mao_previous: dict[tuple[int, int], Money] = {}  # (fast, slow) → money
         self._mao_cache: dict[int, Money] = {}
 
         event_bus.subscribe(TradeExecuted, self._on_trade)
         event_bus.subscribe(BBOUpdated, self._on_order_placed)
         event_bus.subscribe(VolumeUpdated, self._on_volume_updated)
+
+    @property
+    def trades(self) -> list[Trade]:
+        return self._trades
+
+    @property
+    def best_bid(self) -> TView | None:
+        return self._best_bid
+
+    @property
+    def best_ask(self) -> TView | None:
+        return self._best_ask
+
+    @property
+    def bid_depth(self) -> VolumeMapView:
+        return self._bid_depth
+
+    @property
+    def ask_depth(self) -> VolumeMapView:
+        return self._ask_depth
+
+    @property
+    def prices(self) -> list[Money]:
+        return self._prices
 
     def _on_trade(self, event: TradeExecuted) -> None:
         """
