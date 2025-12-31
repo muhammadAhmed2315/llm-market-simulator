@@ -2,9 +2,9 @@ import uuid
 from abc import ABC, abstractmethod
 from typing import Generic, override
 
-from .Money import Money
-from .OrderView import LimitOrderView, MarketOrderView, TView
-from .Side import Side
+from .money import Money
+from .order_view import LimitOrderView, MarketOrderView, TView
+from .side import Side
 
 
 class OrderBase(ABC, Generic[TView]):

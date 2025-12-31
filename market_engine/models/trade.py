@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 
-from .Money import Money
+from .money import Money
 
 
 @dataclass(frozen=True, slots=True)

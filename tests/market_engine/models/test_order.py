@@ -1,8 +1,8 @@
 import pytest
 
-from market_engine.models.Money import Money
-from market_engine.models.Order import LimitOrder
-from market_engine.models.Side import Side
+from market_engine.models.money import Money
+from market_engine.models.order import LimitOrder
+from market_engine.models.side import Side
 
 
 def test_invalid_volume() -> None:
