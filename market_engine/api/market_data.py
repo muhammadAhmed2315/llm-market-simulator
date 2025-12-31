@@ -3,8 +3,10 @@ from sortedcontainers import SortedDict
 from ..datastructures.volume_map import VolumeMapView
 from ..events.event_bus import EventBus
 from ..events.event_types import BBOUpdated, TradeExecuted, VolumeUpdated
+from ..models.money import Money
 from ..models.order_view import TView
 from ..models.trade import Trade
+from ..models.trading_signal import TradingSignal
 
 
 class MarketData:
@@ -17,11 +19,18 @@ class MarketData:
     """
 
     def __init__(self, event_bus: EventBus):
+        # TODO:
+        # - self._mao_cache needs to be cleared on every new tick of the simulation, so
+        #   create an event for this
+
         self.trades: list[Trade] = []
         self.best_bid: TView | None = None
         self.best_ask: TView | None = None
         self.bid_depth: VolumeMapView = SortedDict()
         self.ask_depth: VolumeMapView = SortedDict()
+        self.prices: list[Money] = []
+        self._mao_previous: dict[tuple[int, int], Money] = {}  # (fast, slow) → money
+        self._mao_cache: dict[int, Money] = {}
 
         event_bus.subscribe(TradeExecuted, self._on_trade)
         event_bus.subscribe(BBOUpdated, self._on_order_placed)
@@ -34,6 +43,7 @@ class MarketData:
         Appends the executed trade to the internal trade history.
         """
         self.trades.append(event.trade)
+        self.prices.append(event.trade.price.amount)
 
     def _on_order_placed(self, event: BBOUpdated) -> None:
         """
@@ -52,3 +62,49 @@ class MarketData:
         """
         self.bid_depth = event.bid_depth
         self.ask_depth = event.ask_depth
+
+    def moving_average_oscillator(self, slow: int, fast: int) -> TradingSignal:
+        if slow <= fast:
+            raise ValueError(
+                f"slow moving average window ({slow}) cannot be shorter than fast moving average window ({fast})"
+            )
+
+        # If not enough historical data to compute either fast or slow window, return
+        # HOLD signal
+        if len(self.prices) < fast or len(self.prices) < slow:
+            return TradingSignal.HOLD
+
+        # Compute fast average
+        if fast not in self._mao_cache:
+            self._mao_cache[fast] = sum(self.prices[-fast:]) / fast
+        fast_average = self._mao_cache[fast]
+
+        # Compute slow average
+        if slow not in self._mao_cache:
+            self._mao_cache[slow] = sum(self.prices[-slow:]) / slow
+        slow_average = self._mao_cache[slow]
+
+        # Update the cache
+        if fast not in self._mao_cache:
+            self._mao_cache[fast] = fast_average
+        if slow not in self._mao_cache:
+            self._mao_cache[slow] = slow_average
+
+        # Compute oscillator value
+        oscillator = fast_average - slow_average
+
+        # If no previous value
+        if (fast, slow) not in self._mao_previous:
+            self._mao_previous[(fast, slow)] = oscillator
+            return TradingSignal.HOLD
+
+        # If previous value, update previous and compute signal
+        prev, curr = self._mao_previous[(fast, slow)], oscillator
+        self._mao_previous[(fast, slow)] = oscillator
+
+        if prev < 0 and curr > 0:
+            return TradingSignal.BUY
+        elif prev > 0 and curr < 0:
+            return TradingSignal.SELL
+        else:
+            return TradingSignal.HOLD
