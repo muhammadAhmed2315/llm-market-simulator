@@ -88,7 +88,19 @@ class MarketData:
         self._bid_depth = event.bid_depth
         self._ask_depth = event.ask_depth
 
-    def moving_average_oscillator(self, slow: int, fast: int) -> TradingSignal:
+    def moving_average_oscillator(self, fast: int, slow: int) -> TradingSignal:
+        """
+        Compute a moving average oscillator (MAO) trading signal.
+
+        Calculates the difference between a fast and a slow simple moving average of
+        recent prices and generates a signal when the oscillator crosses zero:
+        BUY on negative→positive crossover, SELL on positive→negative crossover,
+        otherwise HOLD.
+        """
+        if fast <= 0 or slow <= 0:
+            raise ValueError(
+                f"Moving average windows must be positive: fast={fast}, slow={slow}"
+            )
         if slow <= fast:
             raise ValueError(
                 f"slow moving average window ({slow}) cannot be shorter than fast moving average window ({fast})"
