@@ -6,6 +6,7 @@ from market_engine.events.event_bus import EventBus
 from market_engine.models.money import Money
 from market_engine.models.order import LimitOrder, MarketOrder
 from market_engine.models.side import Side
+from market_engine.models.trading_signal import TradingSignal
 
 type MarketContext = tuple[OrderBook, MarketData]
 
@@ -439,3 +440,247 @@ def test_market_order_parametrized(
 
     assert len(market_data.trades) == expected_trades
     assert sum(trade.volume for trade in market_data.trades) <= market_volume
+
+
+# ==============================
+# MOVING AVERAGE OSCILLATORS
+# ==============================
+def test_mao_invalid_window_lengths(market_context: MarketContext) -> None:
+    """
+    Verify that moving_average_oscillator raises ValueError for invalid window lengths.
+    """
+    _, market_data = market_context
+
+    with pytest.raises(ValueError):
+        market_data.moving_average_oscillator(fast=-10, slow=10)
+
+    with pytest.raises(ValueError):
+        market_data.moving_average_oscillator(fast=0, slow=10)
+
+    with pytest.raises(ValueError):
+        market_data.moving_average_oscillator(fast=10, slow=-10)
+
+    with pytest.raises(ValueError):
+        market_data.moving_average_oscillator(fast=10, slow=0)
+
+    with pytest.raises(ValueError):
+        market_data.moving_average_oscillator(fast=0, slow=0)
+
+    with pytest.raises(ValueError):
+        market_data.moving_average_oscillator(fast=-10, slow=-10)
+
+
+def test_mao_not_enough_historical_prices(market_context: MarketContext) -> None:
+    """
+    Verify that moving_average_oscillator returns HOLD when there is insufficient
+    price history to compute either of the averages.
+    """
+    _, market_data = market_context
+
+    market_data._prices = []
+    assert market_data.moving_average_oscillator(fast=5, slow=10) == TradingSignal.HOLD
+
+    market_data._prices = [100.0, 101.0, 102.0, 103.0]
+    assert market_data.moving_average_oscillator(fast=5, slow=10) == TradingSignal.HOLD
+
+    market_data._prices = [100.0, 101.0, 102.0, 103.0, 104.0]
+    assert market_data.moving_average_oscillator(fast=5, slow=10) == TradingSignal.HOLD
+
+    market_data._prices = [100.0, 101.0, 102.0, 103.0, 104.0, 105.0]
+    assert market_data.moving_average_oscillator(fast=5, slow=10) == TradingSignal.HOLD
+
+    # fmt: off
+    market_data._prices = [
+        Money(100.0), Money(101.0), Money(102.0), Money(103.0), 
+        Money(104.0), Money(105.0), Money(106.0), Money(107.0), 
+        Money(108.0),
+    ]
+    # fmt: on
+    assert market_data.moving_average_oscillator(fast=5, slow=10) == TradingSignal.HOLD
+
+
+@pytest.mark.parametrize("fast, slow", [(i, i * 2) for i in range(1, 6)])
+def test_mao_uptrend(market_context: MarketContext, fast: int, slow: int) -> None:
+    """
+    Verify that moving_average_oscillator emits only HOLD signals during a
+    sustained upward trend, avoiding premature BUY signals.
+    """
+    _, market_data = market_context
+    # fmt: off
+    upward_trend = [
+        Money(42.15), Money(42.35), Money(42.68), Money(42.93), Money(43.22),
+        Money(43.61), Money(44.02), Money(44.35), Money(44.75), Money(45.22)
+    ]
+    # fmt: on
+    trading_signals = []
+
+    for val in upward_trend:
+        market_data._prices.append(val)
+        market_data._mao_cache.clear()
+        trading_signals.append(market_data.moving_average_oscillator(fast, slow))
+
+    assert trading_signals == [TradingSignal.HOLD for i in range(10)]
+
+
+@pytest.mark.parametrize("fast, slow", [(i, i * 2) for i in range(1, 6)])
+def test_mao_downtrend(market_context: MarketContext, fast: int, slow: int) -> None:
+    """
+    Verify that moving_average_oscillator emits only HOLD signals during a
+    sustained downward trend, avoiding premature SELL signals.
+    """
+    _, market_data = market_context
+    # fmt: off
+    downward_trend = [
+        Money(58.92), Money(58.65), Money(58.35), Money(58.05), Money(57.75),
+        Money(57.52), Money(57.28), Money(56.98), Money(56.72), Money(56.48)
+    ]
+    # fmt: on
+    trading_signals = []
+
+    for val in downward_trend:
+        market_data._prices.append(val)
+        market_data._mao_cache.clear()
+        trading_signals.append(market_data.moving_average_oscillator(fast, slow))
+
+    assert trading_signals == [TradingSignal.HOLD for i in range(10)]
+
+
+def test_mao_bull_trap(market_context: MarketContext) -> None:
+    """
+    Verify that moving_average_oscillator detects a bull trap by issuing a SELL
+    signal after a failed upward breakout.
+    """
+    _, market_data = market_context
+    # fmt: off
+    bull_trap = [
+        Money(49.20), Money(49.82), Money(50.48), Money(51.22), Money(52.10), 
+        Money(52.45), Money(51.85), Money(50.98), Money(50.15), Money(49.25)
+    ]
+    expected_result = [
+        TradingSignal.HOLD, TradingSignal.HOLD, TradingSignal.HOLD, TradingSignal.HOLD, 
+        TradingSignal.HOLD, TradingSignal.HOLD, TradingSignal.SELL, TradingSignal.HOLD,
+        TradingSignal.HOLD, TradingSignal.HOLD
+    ]
+    # fmt: on
+    trading_signals = []
+
+    for val in bull_trap:
+        market_data._prices.append(val)
+        market_data._mao_cache.clear()
+        trading_signals.append(market_data.moving_average_oscillator(1, 2))
+
+    assert trading_signals == expected_result
+
+
+@pytest.mark.parametrize("fast, slow", [(i, i * 2) for i in range(2, 6)])
+def test_mao_choppy(market_context: MarketContext, fast: int, slow: int) -> None:
+    """
+    Verify that moving_average_oscillator suppresses signals in choppy market
+    conditions when using longer window lengths.
+    """
+    _, market_data = market_context
+    # fmt: off
+    choppy = [
+        Money(88.45), Money(89.50), Money(87.85), Money(90.15), Money(88.35), 
+        Money(90.45), Money(89.05), Money(91.25), Money(89.75), Money(92.05)
+    ]
+    # fmt: on
+    trading_signals = []
+
+    for val in choppy:
+        market_data._prices.append(val)
+        market_data._mao_cache.clear()
+        trading_signals.append(market_data.moving_average_oscillator(fast, slow))
+
+    assert trading_signals == [TradingSignal.HOLD for i in range(10)]
+
+
+def test_mao_choppy_short_windows(market_context: MarketContext) -> None:
+    """
+    Verify that moving_average_oscillator produces frequent BUY and SELL signals
+    in choppy markets when using very short window lengths.
+    """
+    _, market_data = market_context
+    # fmt: off
+    choppy = [
+        Money(88.45), Money(89.50), Money(87.85), Money(90.15), Money(88.35), 
+        Money(90.45), Money(89.05), Money(91.25), Money(89.75), Money(92.05)
+    ]
+    expected_results = [
+        TradingSignal.HOLD, TradingSignal.HOLD, TradingSignal.SELL, TradingSignal.BUY, 
+        TradingSignal.SELL, TradingSignal.BUY, TradingSignal.SELL, TradingSignal.BUY, 
+        TradingSignal.SELL, TradingSignal.BUY 
+    ]
+    # fmt: on
+    trading_signals = []
+
+    for val in choppy:
+        market_data._prices.append(val)
+        market_data._mao_cache.clear()
+        trading_signals.append(market_data.moving_average_oscillator(1, 2))
+
+    assert trading_signals == expected_results
+
+
+def test_mao_v_recovery(market_context: MarketContext) -> None:
+    """
+    Verify that moving_average_oscillator issues a BUY signal during a sharp
+    V-shaped recovery after a sustained decline.
+    """
+    _, market_data = market_context
+    # fmt: off
+    v_recovery = [
+        Money(55.80), Money(54.68), Money(53.42), Money(52.15), Money(51.78), 
+        Money(52.88), Money(54.68), Money(56.78), Money(59.85), Money(62.38)
+    ]
+    expected_result = [
+        TradingSignal.HOLD, TradingSignal.HOLD, TradingSignal.HOLD, TradingSignal.HOLD, 
+        TradingSignal.HOLD, TradingSignal.HOLD, TradingSignal.BUY, TradingSignal.HOLD,
+        TradingSignal.HOLD, TradingSignal.HOLD
+    ]
+    # fmt: on
+    trading_signals = []
+
+    for val in v_recovery:
+        market_data._prices.append(val)
+        market_data._mao_cache.clear()
+        trading_signals.append(market_data.moving_average_oscillator(2, 5))
+
+    assert trading_signals == expected_result
+
+
+def test_mao_sideways(market_context: MarketContext) -> None:
+    """
+    Verify that moving_average_oscillator produces mostly HOLD signals in a
+    sideways market, with occasional BUY and SELL signals from minor crossovers.
+    """
+    _, market_data = market_context
+    # fmt: off
+    sideways = [
+        Money(76.45), Money(76.52), Money(76.38), Money(76.48), Money(76.55), 
+        Money(76.42), Money(76.51), Money(76.48), Money(76.39), Money(76.46), 
+        Money(76.53), Money(76.41), Money(76.49), Money(76.52), Money(76.44), 
+        Money(76.50), Money(76.47), Money(76.43), Money(76.51), Money(76.48), 
+        Money(76.45), Money(76.52), Money(76.46), Money(76.49), Money(76.48), 
+        Money(76.44), Money(76.51), Money(76.47), Money(76.50), Money(76.46)
+    ]
+    expected_result = [
+        TradingSignal.HOLD, TradingSignal.HOLD, TradingSignal.HOLD, TradingSignal.HOLD, 
+        TradingSignal.HOLD, TradingSignal.HOLD, TradingSignal.HOLD, TradingSignal.HOLD, 
+        TradingSignal.HOLD, TradingSignal.HOLD, TradingSignal.HOLD, TradingSignal.HOLD, 
+        TradingSignal.HOLD, TradingSignal.HOLD, TradingSignal.HOLD, TradingSignal.HOLD, 
+        TradingSignal.HOLD, TradingSignal.HOLD, TradingSignal.BUY, TradingSignal.SELL,  
+        TradingSignal.BUY, TradingSignal.HOLD, TradingSignal.HOLD, TradingSignal.HOLD, 
+        TradingSignal.HOLD, TradingSignal.SELL, TradingSignal.HOLD, TradingSignal.HOLD, 
+        TradingSignal.BUY, TradingSignal.SELL
+    ]
+    # fmt: on
+
+    trading_signals = []
+
+    for val in sideways:
+        market_data._prices.append(val)
+        market_data._mao_cache.clear()
+        trading_signals.append(market_data.moving_average_oscillator(3, 17))
+
+    assert trading_signals == expected_result
