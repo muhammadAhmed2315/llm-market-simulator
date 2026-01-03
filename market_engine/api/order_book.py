@@ -118,7 +118,7 @@ class OrderBook:
             # book
             if best_order.volume == 0:
                 logger.info("Order filled: %s", best_order.short_id)
-                self.cancel_order(best_order.id)
+                self._cancel_order(best_order.id)
 
         # If the current order is a limit order and it has not been fully filled, then
         # add it as a partial order onto the order book
@@ -243,7 +243,7 @@ class OrderBook:
         best_ask = self._get_best_ask()
         return None if best_ask is None else best_ask.snapshot()
 
-    def cancel_order(self, order_id: str) -> None:
+    def _cancel_order(self, order_id: str) -> None:
         """
         Cancel an existing order in the book using its ID.
 

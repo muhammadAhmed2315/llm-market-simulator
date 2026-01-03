@@ -38,14 +38,14 @@ def test_cancel_single_limit_orders(market_context: MarketContext) -> None:
     assert market_data.bid_depth[Money(50)].total_volume == 100
     assert market_data.bid_depth[Money(50)].order_count == 1
 
-    market.cancel_order(buy_order.id)
+    market._cancel_order(buy_order.id)
     assert Money(50) not in market_data.bid_depth
 
     market.place_order(sell_order)
     assert market_data.ask_depth[Money(50)].total_volume == 100
     assert market_data.ask_depth[Money(50)].order_count == 1
 
-    market.cancel_order(sell_order.id)
+    market._cancel_order(sell_order.id)
     assert Money(50) not in market_data.ask_depth
 
 
@@ -75,19 +75,19 @@ def test_cancel_multiple_limit_orders(
     assert depth[Money(50)].total_volume == 300
     assert depth[Money(50)].order_count == 3
 
-    market.cancel_order(orders[1].id)
+    market._cancel_order(orders[1].id)
     depth = getattr(market_data, depth_attr)
     assert len(depth) == 1
     assert depth[Money(50)].total_volume == 200
     assert depth[Money(50)].order_count == 2
 
-    market.cancel_order(orders[0].id)
+    market._cancel_order(orders[0].id)
     depth = getattr(market_data, depth_attr)
     assert len(depth) == 1
     assert depth[Money(50)].total_volume == 100
     assert depth[Money(50)].order_count == 1
 
-    market.cancel_order(orders[2].id)
+    market._cancel_order(orders[2].id)
     depth = getattr(market_data, depth_attr)
     assert len(depth) == 0
 
