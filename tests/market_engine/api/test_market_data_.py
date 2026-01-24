@@ -152,17 +152,17 @@ def test_best_bids_limit_orders(market_context: MarketContext) -> None:
 
     order1 = LimitOrder(100, Money(50), Side.BUY, 0, "")
     market.place_order(order1)
-    assert market_data.best_bid == order1.snapshot()
+    assert market_data.best_bid == order1.to_view()
     assert market_data.best_ask is None
 
     order2 = LimitOrder(100, Money(51), Side.BUY, 0, "")
     market.place_order(order2)
-    assert market_data.best_bid == order2.snapshot()
+    assert market_data.best_bid == order2.to_view()
     assert market_data.best_ask is None
 
     order3 = LimitOrder(100, Money(49), Side.BUY, 0, "")
     market.place_order(order3)
-    assert market_data.best_bid == order2.snapshot()
+    assert market_data.best_bid == order2.to_view()
     assert market_data.best_ask is None
 
 
@@ -176,17 +176,17 @@ def test_best_asks_limit_orders(market_context: MarketContext) -> None:
 
     order1 = LimitOrder(100, Money(50), Side.SELL, 0, "")
     market.place_order(order1)
-    assert market_data.best_ask == order1.snapshot()
+    assert market_data.best_ask == order1.to_view()
     assert market_data.best_bid is None
 
     order2 = LimitOrder(100, Money(49), Side.SELL, 0, "")
     market.place_order(order2)
-    assert market_data.best_ask == order2.snapshot()
+    assert market_data.best_ask == order2.to_view()
     assert market_data.best_bid is None
 
     order3 = LimitOrder(100, Money(51), Side.SELL, 0, "")
     market.place_order(order3)
-    assert market_data.best_ask == order2.snapshot()
+    assert market_data.best_ask == order2.to_view()
     assert market_data.best_bid is None
 
 

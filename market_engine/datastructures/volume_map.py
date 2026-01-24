@@ -83,7 +83,7 @@ class VolumeMap:
         if stats.total_volume == 0 and stats.order_count == 0:
             del self._volume_map[money]
 
-    def snapshot(self) -> VolumeMapView:
+    def to_view(self) -> VolumeMapView:
         """
         Returns a read-only, immutable snapshot:
         - mapping cannot be mutated

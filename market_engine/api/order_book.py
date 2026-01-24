@@ -169,10 +169,10 @@ class OrderBook:
 
         # Emit an event to the MarketData class
         self._event_bus.publish(
-            BBOUpdated(self._get_best_bid_snapshot(), self._get_best_ask_snapshot())
+            BBOUpdated(self._get_best_bid_view(), self._get_best_ask_view())
         )
         self._event_bus.publish(
-            VolumeUpdated(self._bid_depth.snapshot(), self._ask_depth.snapshot())
+            VolumeUpdated(self._bid_depth.to_view(), self._ask_depth.to_view())
         )
 
         return fills
@@ -229,22 +229,22 @@ class OrderBook:
             return None
         return self._ask_side.peekitem(0)[1].peek_order()
 
-    def _get_best_bid_snapshot(self) -> TView | None:
+    def _get_best_bid_view(self) -> TView | None:
         """
         Retrieve a read-only snapshot of the highest-price buy order currently in the
         book (for external use), or None if the buy side of the book is currently empty.
         """
         best_bid = self._get_best_bid()
-        return None if best_bid is None else best_bid.snapshot()
+        return None if best_bid is None else best_bid.to_view()
 
-    def _get_best_ask_snapshot(self) -> TView | None:
+    def _get_best_ask_view(self) -> TView | None:
         """
         Retrieve a read-only snapshot of the lowest-price sell order currently in the
         book (for external use), or None if the sell side of the book is currently
         empty.
         """
         best_ask = self._get_best_ask()
-        return None if best_ask is None else best_ask.snapshot()
+        return None if best_ask is None else best_ask.to_view()
 
     def _cancel_order(self, order_id: str) -> None:
         """
@@ -279,10 +279,10 @@ class OrderBook:
 
         # Emit an event to the MarketData class
         self._event_bus.publish(
-            BBOUpdated(self._get_best_bid_snapshot(), self._get_best_ask_snapshot())
+            BBOUpdated(self._get_best_bid_view(), self._get_best_ask_view())
         )
         self._event_bus.publish(
-            VolumeUpdated(self._bid_depth.snapshot(), self._ask_depth.snapshot())
+            VolumeUpdated(self._bid_depth.to_view(), self._ask_depth.to_view())
         )
 
     def __str__(self) -> str:

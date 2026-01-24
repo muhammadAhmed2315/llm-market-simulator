@@ -65,7 +65,7 @@ class OrderBase(ABC, Generic[TView]):
         self._volume -= qty
 
     @abstractmethod
-    def snapshot(self) -> TView:
+    def to_view(self) -> TView:
         pass
 
     @abstractmethod
@@ -75,7 +75,7 @@ class OrderBase(ABC, Generic[TView]):
 
 class MarketOrder(OrderBase[MarketOrderView]):
     @override
-    def snapshot(self) -> MarketOrderView:
+    def to_view(self) -> MarketOrderView:
         return MarketOrderView(self.id, self.volume, self.side, self.timestamp)
 
     @override
@@ -97,7 +97,7 @@ class LimitOrder(OrderBase[LimitOrderView]):
         return self._price
 
     @override
-    def snapshot(self) -> LimitOrderView:
+    def to_view(self) -> LimitOrderView:
         return LimitOrderView(
             self.id, self.volume, self.price, self.side, self.timestamp
         )
