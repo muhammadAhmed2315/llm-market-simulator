@@ -32,7 +32,6 @@ class MarketData:
         self._best_ask: TView | None = None
         self._bid_depth: VolumeMapView = SortedDict()
         self._ask_depth: VolumeMapView = SortedDict()
-        self._prices: list[tuple[int, Money]] = []  # list of (timestamp, Money)
 
         self._mao_previous: dict[tuple[int, int], Money] = {}  # (fast, slow) → money
         self._mao_cache: dict[int, Money] = {}
@@ -61,10 +60,6 @@ class MarketData:
     def ask_depth(self) -> VolumeMapView:
         return self._ask_depth
 
-    @property
-    def prices(self) -> list[Money]:
-        return self._prices
-
     def _on_trade(self, event: TradeExecuted) -> None:
         """
         Handle a TradeExecuted event.
@@ -73,7 +68,6 @@ class MarketData:
         """
         self._trades.append(event.trade)
         self._trade_views.append(event.trade.to_view())
-        self._prices.append((self.clock.time, event.trade.price.amount))
 
     def _on_order_placed(self, event: BBOUpdated) -> None:
         """
@@ -113,10 +107,10 @@ class MarketData:
 
         # If not enough historical data to compute either fast or slow window, return
         # HOLD signal
-        if len(self._prices) < fast or len(self._prices) < slow:
+        if len(self._trades) < fast or len(self._trades) < slow:
             return TradingSignal.HOLD
 
-        prices = [price for _, price in self._prices]
+        prices = [trade.price for trade in self._trades]
 
         # Compute fast average
         if fast not in self._mao_cache:
