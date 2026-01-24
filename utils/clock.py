@@ -17,7 +17,7 @@ class Clock:
     def tick(self) -> None:
         self._time += 1
 
-    def view(self) -> TimeView:
+    def get_clock_view(self) -> TimeView:
         return ClockView(self)
 
 
