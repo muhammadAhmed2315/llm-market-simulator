@@ -2,6 +2,8 @@ import logging
 
 from sortedcontainers import SortedDict
 
+from utils.clock import ClockView
+
 from ..datastructures.dll_node import DLLNode
 from ..datastructures.time_priority_queue import TimePriorityQueue
 from ..datastructures.volume_map import VolumeMap
@@ -24,7 +26,7 @@ class OrderBook:
     tracks active orders, and aggregates volume per price level and side.
     """
 
-    def __init__(self, event_bus: EventBus):
+    def __init__(self, event_bus: EventBus, clock: ClockView):
         """
         Initialise empty bid and ask books along with supporting lookup maps.
 
@@ -34,6 +36,7 @@ class OrderBook:
         - _bid_depth: tracks total volume at each price at the bid side
         - _ask_depth: tracks total volume at each price at the ask side
         """
+        self.clock = clock
         self._ask_side: SortedDict[Money, TimePriorityQueue] = SortedDict()
         self._bid_side: SortedDict[Money, TimePriorityQueue] = SortedDict(
             lambda x: -x.amount
@@ -101,7 +104,7 @@ class OrderBook:
                 self._ask_depth.decrement(*key, order_count_decrement)
 
             # Save the trade
-            new_trade = Trade(*key, best_order.id, order.id)
+            new_trade = Trade(*key, best_order.id, order.id, self.clock.time)
             fills.append(new_trade)
 
             # Emit an event to the MarketData class

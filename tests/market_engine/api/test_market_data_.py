@@ -7,6 +7,7 @@ from market_engine.models.money import Money
 from market_engine.models.order import LimitOrder, MarketOrder
 from market_engine.models.side import Side
 from market_engine.models.trading_signal import TradingSignal
+from utils.clock import Clock, ClockView
 
 type MarketContext = tuple[OrderBook, MarketData]
 
@@ -18,8 +19,10 @@ type MarketContext = tuple[OrderBook, MarketData]
 def market_context() -> MarketContext:
     """Creates a fresh OrderBook and MarketData instance for each test (limit orders only)."""
     event_bus = EventBus()
-    market = OrderBook(event_bus)
-    market_data = MarketData(event_bus)
+    clock = Clock()
+    clock_view = clock.get_clock_view()
+    market = OrderBook(event_bus, clock_view)
+    market_data = MarketData(event_bus, clock_view)
     return market, market_data
 
 
@@ -31,8 +34,8 @@ def test_cancel_single_limit_orders(market_context: MarketContext) -> None:
     Verify that cancelling a single limit order from the order book updates the depth map.
     """
     market, market_data = market_context
-    buy_order = LimitOrder(100, Money(50), Side.BUY)
-    sell_order = LimitOrder(100, Money(50), Side.SELL)
+    buy_order = LimitOrder(100, Money(50), Side.BUY, 0)
+    sell_order = LimitOrder(100, Money(50), Side.SELL, 0)
 
     market.place_order(buy_order)
     assert market_data.bid_depth[Money(50)].total_volume == 100
@@ -66,7 +69,7 @@ def test_cancel_multiple_limit_orders(
     depth = getattr(market_data, depth_attr)
     assert len(depth) == 0
 
-    orders = [LimitOrder(100, Money(50), side) for _ in range(3)]
+    orders = [LimitOrder(100, Money(50), side, 0) for _ in range(3)]
     for order in orders:
         market.place_order(order)
 
@@ -107,7 +110,7 @@ def test_single_limit_order_depth(
     """
     market, market_data = market_context
 
-    order = LimitOrder(100, Money(price), side)
+    order = LimitOrder(100, Money(price), side, 0)
     market.place_order(order)
 
     depth = getattr(market_data, depth_attr)
@@ -124,11 +127,11 @@ def test_limit_order_trades_history(market_context: MarketContext) -> None:
     market, market_data = market_context
     assert len(market_data.trades) == 0
 
-    order1 = LimitOrder(100, Money(50), Side.BUY)
+    order1 = LimitOrder(100, Money(50), Side.BUY, 0)
     market.place_order(order1)
     assert len(market_data.trades) == 0
 
-    order2 = LimitOrder(100, Money(50), Side.SELL)
+    order2 = LimitOrder(100, Money(50), Side.SELL, 0)
     market.place_order(order2)
     assert len(market_data.trades) == 1
 
@@ -147,17 +150,17 @@ def test_best_bids_limit_orders(market_context: MarketContext) -> None:
     assert market_data.best_bid is None
     assert market_data.best_ask is None
 
-    order1 = LimitOrder(100, Money(50), Side.BUY)
+    order1 = LimitOrder(100, Money(50), Side.BUY, 0)
     market.place_order(order1)
     assert market_data.best_bid == order1.snapshot()
     assert market_data.best_ask is None
 
-    order2 = LimitOrder(100, Money(51), Side.BUY)
+    order2 = LimitOrder(100, Money(51), Side.BUY, 0)
     market.place_order(order2)
     assert market_data.best_bid == order2.snapshot()
     assert market_data.best_ask is None
 
-    order3 = LimitOrder(100, Money(49), Side.BUY)
+    order3 = LimitOrder(100, Money(49), Side.BUY, 0)
     market.place_order(order3)
     assert market_data.best_bid == order2.snapshot()
     assert market_data.best_ask is None
@@ -171,17 +174,17 @@ def test_best_asks_limit_orders(market_context: MarketContext) -> None:
     assert market_data.best_bid is None
     assert market_data.best_ask is None
 
-    order1 = LimitOrder(100, Money(50), Side.SELL)
+    order1 = LimitOrder(100, Money(50), Side.SELL, 0)
     market.place_order(order1)
     assert market_data.best_ask == order1.snapshot()
     assert market_data.best_bid is None
 
-    order2 = LimitOrder(100, Money(49), Side.SELL)
+    order2 = LimitOrder(100, Money(49), Side.SELL, 0)
     market.place_order(order2)
     assert market_data.best_ask == order2.snapshot()
     assert market_data.best_bid is None
 
-    order3 = LimitOrder(100, Money(51), Side.SELL)
+    order3 = LimitOrder(100, Money(51), Side.SELL, 0)
     market.place_order(order3)
     assert market_data.best_ask == order2.snapshot()
     assert market_data.best_bid is None
@@ -198,8 +201,8 @@ def test_market_order_immediate_execution_buy(market_context: MarketContext) -> 
 
     # Place sell limit orders at different prices
     sell_orders = [
-        LimitOrder(50, Money(100), Side.SELL),
-        LimitOrder(30, Money(101), Side.SELL),
+        LimitOrder(50, Money(100), Side.SELL, 0),
+        LimitOrder(30, Money(101), Side.SELL, 0),
     ]
     for order in sell_orders:
         market.place_order(order)
@@ -209,7 +212,7 @@ def test_market_order_immediate_execution_buy(market_context: MarketContext) -> 
     assert market_data.ask_depth[Money(101)].total_volume == 30
 
     # Place buy market order that should match against best ask
-    market_order = MarketOrder(40, Side.BUY)
+    market_order = MarketOrder(40, Side.BUY, 0)
     market.place_order(market_order)
 
     assert len(market_data.trades) == 1
@@ -226,8 +229,8 @@ def test_market_order_immediate_execution_sell(market_context: MarketContext) ->
 
     # Place buy limit orders at different prices
     buy_orders = [
-        LimitOrder(60, Money(99), Side.BUY),
-        LimitOrder(40, Money(98), Side.BUY),
+        LimitOrder(60, Money(99), Side.BUY, 0),
+        LimitOrder(40, Money(98), Side.BUY, 0),
     ]
     for order in buy_orders:
         market.place_order(order)
@@ -237,7 +240,7 @@ def test_market_order_immediate_execution_sell(market_context: MarketContext) ->
     assert market_data.bid_depth[Money(98)].total_volume == 40
 
     # Place sell market order that should match against best bid
-    market_order = MarketOrder(50, Side.SELL)
+    market_order = MarketOrder(50, Side.SELL, 0)
     market.place_order(market_order)
 
     assert len(market_data.trades) == 1
@@ -254,15 +257,15 @@ def test_market_order_multiple_price_levels_buy(market_context: MarketContext) -
 
     # Place sell limit orders at different prices
     sell_orders = [
-        LimitOrder(30, Money(100), Side.SELL),
-        LimitOrder(40, Money(101), Side.SELL),
-        LimitOrder(50, Money(102), Side.SELL),
+        LimitOrder(30, Money(100), Side.SELL, 0),
+        LimitOrder(40, Money(101), Side.SELL, 0),
+        LimitOrder(50, Money(102), Side.SELL, 0),
     ]
     for order in sell_orders:
         market.place_order(order)
 
     # Place buy market order that consumes multiple levels
-    market_order = MarketOrder(80, Side.BUY)
+    market_order = MarketOrder(80, Side.BUY, 0)
     market.place_order(market_order)
 
     assert len(market_data.trades) == 3
@@ -286,15 +289,15 @@ def test_market_order_multiple_price_levels_sell(market_context: MarketContext) 
 
     # Place buy limit orders at different prices
     buy_orders = [
-        LimitOrder(25, Money(100), Side.BUY),
-        LimitOrder(35, Money(99), Side.BUY),
-        LimitOrder(45, Money(98), Side.BUY),
+        LimitOrder(25, Money(100), Side.BUY, 0),
+        LimitOrder(35, Money(99), Side.BUY, 0),
+        LimitOrder(45, Money(98), Side.BUY, 0),
     ]
     for order in buy_orders:
         market.place_order(order)
 
     # Place sell market order that consumes multiple levels
-    market_order = MarketOrder(70, Side.SELL)
+    market_order = MarketOrder(70, Side.SELL, 0)
     market.place_order(market_order)
 
     assert len(market_data.trades) == 3
@@ -316,8 +319,8 @@ def test_market_order_partial_fill_at_level(market_context: MarketContext) -> No
     """
     market, market_data = market_context
 
-    market.place_order(LimitOrder(100, Money(50), Side.SELL))
-    market.place_order(MarketOrder(60, Side.BUY))
+    market.place_order(LimitOrder(100, Money(50), Side.SELL, 0))
+    market.place_order(MarketOrder(60, Side.BUY, 0))
 
     assert len(market_data.trades) == 1
     assert market_data.trades[0].volume == 60
@@ -333,7 +336,7 @@ def test_market_order_no_liquidity(market_context: MarketContext) -> None:
     market, market_data = market_context
 
     # Place a buy market order with no sell orders in the book
-    market_order = MarketOrder(100, Side.BUY)
+    market_order = MarketOrder(100, Side.BUY, 0)
     market.place_order(market_order)
 
     # Depending on implementation, this might:
@@ -350,10 +353,10 @@ def test_market_order_exact_match(market_context: MarketContext) -> None:
     """
     market, market_data = market_context
 
-    sell_order = LimitOrder(75, Money(50), Side.SELL)
+    sell_order = LimitOrder(75, Money(50), Side.SELL, 0)
     market.place_order(sell_order)
 
-    market_order = MarketOrder(75, Side.BUY)
+    market_order = MarketOrder(75, Side.BUY, 0)
     market.place_order(market_order)
 
     assert len(market_data.trades) == 1
@@ -370,9 +373,9 @@ def test_market_order_against_multiple_orders_same_price(
     market, market_data = market_context
 
     # Place multiple sell orders at the same price
-    sell_order1 = LimitOrder(30, Money(50), Side.SELL)
-    sell_order2 = LimitOrder(40, Money(50), Side.SELL)
-    sell_order3 = LimitOrder(50, Money(50), Side.SELL)
+    sell_order1 = LimitOrder(30, Money(50), Side.SELL, 0)
+    sell_order2 = LimitOrder(40, Money(50), Side.SELL, 0)
+    sell_order3 = LimitOrder(50, Money(50), Side.SELL, 0)
     market.place_order(sell_order1)
     market.place_order(sell_order2)
     market.place_order(sell_order3)
@@ -380,7 +383,7 @@ def test_market_order_against_multiple_orders_same_price(
     assert market_data.ask_depth[Money(50)].total_volume == 120
     assert market_data.ask_depth[Money(50)].order_count == 3
 
-    market_order = MarketOrder(100, Side.BUY)
+    market_order = MarketOrder(100, Side.BUY, 0)
     market.place_order(market_order)
 
     assert len(market_data.trades) == 3
@@ -395,15 +398,15 @@ def test_market_order_updates_best_bid_ask(market_context: MarketContext) -> Non
     """
     market, market_data = market_context
 
-    sell_order1 = LimitOrder(50, Money(100), Side.SELL)
-    sell_order2 = LimitOrder(50, Money(101), Side.SELL)
+    sell_order1 = LimitOrder(50, Money(100), Side.SELL, 0)
+    sell_order2 = LimitOrder(50, Money(101), Side.SELL, 0)
     market.place_order(sell_order1)
     market.place_order(sell_order2)
 
     assert market_data.best_ask.price == Money(100)
 
     # Market order consumes entire first level
-    market_order = MarketOrder(50, Side.BUY)
+    market_order = MarketOrder(50, Side.BUY, 0)
     market.place_order(market_order)
 
     # Best ask should now be the next level
@@ -432,10 +435,10 @@ def test_market_order_parametrized(
 
     # Place sell limit orders
     for i, volume in enumerate(limit_volumes):
-        sell_order = LimitOrder(volume, Money(100 + i), Side.SELL)
+        sell_order = LimitOrder(volume, Money(100 + i), Side.SELL, 0)
         market.place_order(sell_order)
 
-    market_order = MarketOrder(market_volume, Side.BUY)
+    market_order = MarketOrder(market_volume, Side.BUY, 0)
     market.place_order(market_order)
 
     assert len(market_data.trades) == expected_trades
@@ -480,20 +483,33 @@ def test_mao_not_enough_historical_prices(market_context: MarketContext) -> None
     market_data._prices = []
     assert market_data.moving_average_oscillator(fast=5, slow=10) == TradingSignal.HOLD
 
-    market_data._prices = [100.0, 101.0, 102.0, 103.0]
+    market_data._prices = [Money(100.0), Money(101.0), Money(102.0), Money(103.0)]
     assert market_data.moving_average_oscillator(fast=5, slow=10) == TradingSignal.HOLD
 
-    market_data._prices = [100.0, 101.0, 102.0, 103.0, 104.0]
+    market_data._prices = [
+        (0, Money(100.0)),
+        (0, Money(101.0)),
+        (0, Money(102.0)),
+        (0, Money(103.0)),
+        (0, Money(104.0)),
+    ]
     assert market_data.moving_average_oscillator(fast=5, slow=10) == TradingSignal.HOLD
 
-    market_data._prices = [100.0, 101.0, 102.0, 103.0, 104.0, 105.0]
+    market_data._prices = [
+        (0, Money(100.0)),
+        (0, Money(101.0)),
+        (0, Money(102.0)),
+        (0, Money(103.0)),
+        (0, Money(104.0)),
+        (0, Money(105.0)),
+    ]
     assert market_data.moving_average_oscillator(fast=5, slow=10) == TradingSignal.HOLD
 
     # fmt: off
     market_data._prices = [
-        Money(100.0), Money(101.0), Money(102.0), Money(103.0), 
-        Money(104.0), Money(105.0), Money(106.0), Money(107.0), 
-        Money(108.0),
+        (0, Money(100.0)), (0, Money(101.0)), (0, Money(102.0)), (0, Money(103.0)), 
+        (0, Money(104.0)), (0, Money(105.0)), (0, Money(106.0)), (0, Money(107.0)), 
+        (0, Money(108.0)),
     ]
     # fmt: on
     assert market_data.moving_average_oscillator(fast=5, slow=10) == TradingSignal.HOLD
@@ -508,8 +524,8 @@ def test_mao_uptrend(market_context: MarketContext, fast: int, slow: int) -> Non
     _, market_data = market_context
     # fmt: off
     upward_trend = [
-        Money(42.15), Money(42.35), Money(42.68), Money(42.93), Money(43.22),
-        Money(43.61), Money(44.02), Money(44.35), Money(44.75), Money(45.22)
+        (0,Money(42.15)), (0,Money(42.35)), (0,Money(42.68)), (0,Money(42.93)), (0,Money(43.22)),
+        (0,Money(43.61)), (0,Money(44.02)), (0,Money(44.35)), (0,Money(44.75)), (0,Money(45.22))
     ]
     # fmt: on
     trading_signals = []
@@ -531,8 +547,8 @@ def test_mao_downtrend(market_context: MarketContext, fast: int, slow: int) -> N
     _, market_data = market_context
     # fmt: off
     downward_trend = [
-        Money(58.92), Money(58.65), Money(58.35), Money(58.05), Money(57.75),
-        Money(57.52), Money(57.28), Money(56.98), Money(56.72), Money(56.48)
+        (0, Money(58.92)), (0, Money(58.65)), (0, Money(58.35)), (0, Money(58.05)), (0, Money(57.75)),
+        (0, Money(57.52)), (0, Money(57.28)), (0, Money(56.98)), (0, Money(56.72)), (0, Money(56.48))
     ]
     # fmt: on
     trading_signals = []
@@ -553,8 +569,8 @@ def test_mao_bull_trap(market_context: MarketContext) -> None:
     _, market_data = market_context
     # fmt: off
     bull_trap = [
-        Money(49.20), Money(49.82), Money(50.48), Money(51.22), Money(52.10), 
-        Money(52.45), Money(51.85), Money(50.98), Money(50.15), Money(49.25)
+        (0, Money(49.20)), (0, Money(49.82)), (0, Money(50.48)), (0, Money(51.22)), (0, Money(52.10)), 
+        (0, Money(52.45)), (0, Money(51.85)), (0, Money(50.98)), (0, Money(50.15)), (0, Money(49.25))
     ]
     expected_result = [
         TradingSignal.HOLD, TradingSignal.HOLD, TradingSignal.HOLD, TradingSignal.HOLD, 
@@ -581,8 +597,8 @@ def test_mao_choppy(market_context: MarketContext, fast: int, slow: int) -> None
     _, market_data = market_context
     # fmt: off
     choppy = [
-        Money(88.45), Money(89.50), Money(87.85), Money(90.15), Money(88.35), 
-        Money(90.45), Money(89.05), Money(91.25), Money(89.75), Money(92.05)
+        (0, Money(88.45)), (0, Money(89.50)), (0, Money(87.85)), (0, Money(90.15)), (0, Money(88.35)), 
+        (0, Money(90.45)), (0, Money(89.05)), (0, Money(91.25)), (0, Money(89.75)), (0, Money(92.05))
     ]
     # fmt: on
     trading_signals = []
@@ -603,8 +619,8 @@ def test_mao_choppy_short_windows(market_context: MarketContext) -> None:
     _, market_data = market_context
     # fmt: off
     choppy = [
-        Money(88.45), Money(89.50), Money(87.85), Money(90.15), Money(88.35), 
-        Money(90.45), Money(89.05), Money(91.25), Money(89.75), Money(92.05)
+        (0, Money(88.45)), (0, Money(89.50)), (0, Money(87.85)), (0, Money(90.15)), (0, Money(88.35)), 
+        (0, Money(90.45)), (0, Money(89.05)), (0, Money(91.25)), (0, Money(89.75)), (0, Money(92.05))
     ]
     expected_results = [
         TradingSignal.HOLD, TradingSignal.HOLD, TradingSignal.SELL, TradingSignal.BUY, 
@@ -630,8 +646,8 @@ def test_mao_v_recovery(market_context: MarketContext) -> None:
     _, market_data = market_context
     # fmt: off
     v_recovery = [
-        Money(55.80), Money(54.68), Money(53.42), Money(52.15), Money(51.78), 
-        Money(52.88), Money(54.68), Money(56.78), Money(59.85), Money(62.38)
+        (0, Money(55.80)), (0, Money(54.68)), (0, Money(53.42)), (0, Money(52.15)), (0, Money(51.78)), 
+        (0, Money(52.88)), (0, Money(54.68)), (0, Money(56.78)), (0, Money(59.85)), (0, Money(62.38))
     ]
     expected_result = [
         TradingSignal.HOLD, TradingSignal.HOLD, TradingSignal.HOLD, TradingSignal.HOLD, 
@@ -657,12 +673,12 @@ def test_mao_sideways(market_context: MarketContext) -> None:
     _, market_data = market_context
     # fmt: off
     sideways = [
-        Money(76.45), Money(76.52), Money(76.38), Money(76.48), Money(76.55), 
-        Money(76.42), Money(76.51), Money(76.48), Money(76.39), Money(76.46), 
-        Money(76.53), Money(76.41), Money(76.49), Money(76.52), Money(76.44), 
-        Money(76.50), Money(76.47), Money(76.43), Money(76.51), Money(76.48), 
-        Money(76.45), Money(76.52), Money(76.46), Money(76.49), Money(76.48), 
-        Money(76.44), Money(76.51), Money(76.47), Money(76.50), Money(76.46)
+        (0, Money(76.45)), (0, Money(76.52)), (0, Money(76.38)), (0, Money(76.48)), (0, Money(76.55)), 
+        (0, Money(76.42)), (0, Money(76.51)), (0, Money(76.48)), (0, Money(76.39)), (0, Money(76.46)), 
+        (0, Money(76.53)), (0, Money(76.41)), (0, Money(76.49)), (0, Money(76.52)), (0, Money(76.44)), 
+        (0, Money(76.50)), (0, Money(76.47)), (0, Money(76.43)), (0, Money(76.51)), (0, Money(76.48)), 
+        (0, Money(76.45)), (0, Money(76.52)), (0, Money(76.46)), (0, Money(76.49)), (0, Money(76.48)), 
+        (0, Money(76.44)), (0, Money(76.51)), (0, Money(76.47)), (0, Money(76.50)), (0, Money(76.46))
     ]
     expected_result = [
         TradingSignal.HOLD, TradingSignal.HOLD, TradingSignal.HOLD, TradingSignal.HOLD, 

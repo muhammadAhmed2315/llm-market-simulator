@@ -18,7 +18,7 @@ def test_time_priority_queue_valid_constructor() -> None:
 def test_single_enqueue_dequeue() -> None:
     """The TimePriorityQueue class can handle a single enqueue and dequeue."""
     new_list = TimePriorityQueue(Side.BUY)
-    order = LimitOrder(1, Money(1), Side.BUY)
+    order = LimitOrder(1, Money(1), Side.BUY, 0)
 
     # Test no initial node
     assert new_list.peek_node() is None
@@ -52,13 +52,13 @@ def test_invalid_enqueue() -> None:
     """
     # TPQ only stores SELL orders
     new_list = TimePriorityQueue(Side.SELL)
-    invalid_order = LimitOrder(1, Money(1), Side.BUY)
+    invalid_order = LimitOrder(1, Money(1), Side.BUY, 0)
     with pytest.raises(ValueError):
         new_list.enqueue(invalid_order)
 
     # TPQ only stores BUY orders
     new_list = TimePriorityQueue(Side.BUY)
-    invalid_order = LimitOrder(1, Money(1), Side.SELL)
+    invalid_order = LimitOrder(1, Money(1), Side.SELL, 0)
     with pytest.raises(ValueError):
         new_list.enqueue(invalid_order)
 
@@ -66,8 +66,8 @@ def test_invalid_enqueue() -> None:
 def test_multiple_enqueue_dequeue() -> None:
     """The TimePriorityQueue class can handle multiple enqueues and dequeues."""
     new_list = TimePriorityQueue(Side.SELL)
-    valid_order_one = LimitOrder(1, Money(1), Side.SELL)
-    valid_order_two = LimitOrder(2, Money(2), Side.SELL)
+    valid_order_one = LimitOrder(1, Money(1), Side.SELL, 0)
+    valid_order_two = LimitOrder(2, Money(2), Side.SELL, 0)
 
     # Enqueue two orders and validate them
     new_list.enqueue(valid_order_one)
@@ -94,9 +94,9 @@ def test_multiple_enqueue_dequeue() -> None:
 def test_remove_node() -> None:
     """The TimePriorityQueue class can handle the removal of specific nodes."""
     new_list = TimePriorityQueue(Side.BUY)
-    order_one = LimitOrder(1, Money(1), Side.BUY)
-    order_two = LimitOrder(2, Money(2), Side.BUY)
-    order_three = LimitOrder(3, Money(3), Side.BUY)
+    order_one = LimitOrder(1, Money(1), Side.BUY, 0)
+    order_two = LimitOrder(2, Money(2), Side.BUY, 0)
+    order_three = LimitOrder(3, Money(3), Side.BUY, 0)
 
     # Save dummy and tail pointers for later
     original_head = new_list._head

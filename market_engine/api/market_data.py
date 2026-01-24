@@ -1,5 +1,7 @@
 from sortedcontainers import SortedDict
 
+from utils.clock import ClockView
+
 from ..datastructures.volume_map import VolumeMapView
 from ..events.event_bus import EventBus
 from ..events.event_types import BBOUpdated, TradeExecuted, VolumeUpdated
@@ -18,17 +20,18 @@ class MarketData:
     depth.
     """
 
-    def __init__(self, event_bus: EventBus):
+    def __init__(self, event_bus: EventBus, clock_view: ClockView):
         # TODO:
         # - self._mao_cache needs to be cleared on every new tick of the simulation, so
         #   create an event for this
 
+        self.clock = clock_view
         self._trades: list[Trade] = []
         self._best_bid: TView | None = None
         self._best_ask: TView | None = None
         self._bid_depth: VolumeMapView = SortedDict()
         self._ask_depth: VolumeMapView = SortedDict()
-        self._prices: list[Money] = []
+        self._prices: list[tuple[int, Money]] = []  # list of (timestamp, Money)
 
         self._mao_previous: dict[tuple[int, int], Money] = {}  # (fast, slow) → money
         self._mao_cache: dict[int, Money] = {}
@@ -68,7 +71,7 @@ class MarketData:
         Appends the executed trade to the internal trade history.
         """
         self._trades.append(event.trade)
-        self._prices.append(event.trade.price.amount)
+        self._prices.append((self.clock.time, event.trade.price.amount))
 
     def _on_order_placed(self, event: BBOUpdated) -> None:
         """
@@ -111,14 +114,16 @@ class MarketData:
         if len(self._prices) < fast or len(self._prices) < slow:
             return TradingSignal.HOLD
 
+        prices = [price for _, price in self._prices]
+
         # Compute fast average
         if fast not in self._mao_cache:
-            self._mao_cache[fast] = sum(self._prices[-fast:]) / fast
+            self._mao_cache[fast] = sum(prices[-fast:]) / fast
         fast_average = self._mao_cache[fast]
 
         # Compute slow average
         if slow not in self._mao_cache:
-            self._mao_cache[slow] = sum(self._prices[-slow:]) / slow
+            self._mao_cache[slow] = sum(prices[-slow:]) / slow
         slow_average = self._mao_cache[slow]
 
         # Update the cache

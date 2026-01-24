@@ -2,19 +2,22 @@ import uuid
 from abc import ABC, abstractmethod
 from typing import Generic, override
 
+from utils.clock import ClockView
+
 from .money import Money
 from .order_view import LimitOrderView, MarketOrderView, TView
 from .side import Side
 
 
 class OrderBase(ABC, Generic[TView]):
-    def __init__(self, volume: int, side: Side) -> None:
+    def __init__(self, volume: int, side: Side, timestamp: int) -> None:
         if volume <= 0:
             raise ValueError(f"order volume must be positive: {volume}")
 
         self._id = str(uuid.uuid4())
         self._volume = volume
         self._side = side
+        self._timestamp = timestamp
 
     @property
     def id(self) -> str:
@@ -31,6 +34,10 @@ class OrderBase(ABC, Generic[TView]):
     @property
     def side(self) -> Side:
         return self._side
+
+    @property
+    def timestamp(self) -> int:
+        return self._timestamp
 
     def fill(self, qty: int) -> None:
         """
@@ -60,19 +67,19 @@ class OrderBase(ABC, Generic[TView]):
 class MarketOrder(OrderBase[MarketOrderView]):
     @override
     def snapshot(self) -> MarketOrderView:
-        return MarketOrderView(self.id, self.volume, self.side)
+        return MarketOrderView(self.id, self.volume, self.side, self.timestamp)
 
     @override
     def __str__(self) -> str:
-        return f"MarketOrder {self._side} Order: {self._volume} ({self.short_id})"
+        return f"MarketOrder ({self._timestamp}): {self._volume} ({self.short_id})"
 
 
 class LimitOrder(OrderBase[LimitOrderView]):
-    def __init__(self, volume: int, price: Money, side: Side) -> None:
+    def __init__(self, volume: int, price: Money, side: Side, timestamp: int) -> None:
         if price.amount <= 0:
             raise ValueError(f"order price must be positive: {price.amount}")
         self._price = price
-        super().__init__(volume, side)
+        super().__init__(volume, side, timestamp)
 
     @property
     def price(self) -> Money:
@@ -80,8 +87,10 @@ class LimitOrder(OrderBase[LimitOrderView]):
 
     @override
     def snapshot(self) -> LimitOrderView:
-        return LimitOrderView(self.id, self.volume, self.price, self.side)
+        return LimitOrderView(
+            self.id, self.volume, self.price, self.side, self.timestamp
+        )
 
     @override
     def __str__(self) -> str:
-        return f"LimitOrder {self._side} Order: {self._volume} @ {self._price} ({self.short_id})"
+        return f"LimitOrder ({self._timestamp}): {self._volume} @ {self._price} ({self.short_id})"

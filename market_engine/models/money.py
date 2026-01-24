@@ -22,7 +22,7 @@ class Money:
         amount (Decimal): The monetary value represented by this object.
     """
 
-    amount: Decimal
+    amount: Decimal | float
 
     def __post_init__(self):
         """
