@@ -7,7 +7,7 @@ from ..events.event_bus import EventBus
 from ..events.event_types import BBOUpdated, TradeExecuted, VolumeUpdated
 from ..models.money import Money
 from ..models.order_view import TView
-from ..models.trade import Trade
+from ..models.trade import Trade, TradeView
 from ..models.trading_signal import TradingSignal
 
 
@@ -27,6 +27,7 @@ class MarketData:
 
         self.clock = clock_view
         self._trades: list[Trade] = []
+        self._trade_views: list[TradeView] = []
         self._best_bid: TView | None = None
         self._best_ask: TView | None = None
         self._bid_depth: VolumeMapView = SortedDict()
@@ -42,7 +43,7 @@ class MarketData:
 
     @property
     def trades(self) -> list[Trade]:
-        return self._trades
+        return self._trade_views
 
     @property
     def best_bid(self) -> TView | None:
@@ -71,6 +72,7 @@ class MarketData:
         Appends the executed trade to the internal trade history.
         """
         self._trades.append(event.trade)
+        self._trade_views.append(event.trade.to_view())
         self._prices.append((self.clock.time, event.trade.price.amount))
 
     def _on_order_placed(self, event: BBOUpdated) -> None:
