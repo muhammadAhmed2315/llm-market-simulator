@@ -201,9 +201,12 @@ def main():
     market_api = MarketData(event_bus, clock_view)
 
     simulate_market(market)
-    print(f"Trades: {len(market_api.trades)}, Prices: {len(market_api.prices)}")
+    # print(f"Trades: {len(market_api.trades)}, Prices: {len(market_api.prices)}")
     # plot_values(market_api.trades)
-    print([v.price.amount for v in market_api.trades[-5:]])
+
+    last_trade = market_api.trades[-1]
+    print(last_trade.maker_order_id)
+    print(last_trade.taker_order_id)
 
     market_api.moving_average_oscillator(slow=2, fast=1)
 

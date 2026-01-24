@@ -11,16 +11,15 @@
 from market_engine.api.market_data import MarketData
 from market_engine.api.order_book import OrderBook
 from market_engine.events.event_bus import EventBus
-from utils.clock import Clock, ClockView
+from utils.clock import Clock
 
 
 class Simulation:
     def __init__(self) -> None:
         # TODO: Implement a NewsProcess class
         self.clock = Clock()
-
         self.event_bus = EventBus()
-        self.order_book = OrderBook(self.event_bus)
-        self.market_data = MarketData(self.event_bus)
-        self.agents
+        self.order_book = OrderBook(self.event_bus, self.clock.get_clock_view())
+        self.market_data = MarketData(self.event_bus, self.clock.get_clock_view())
+        self.agents = []
         self.news_process = None

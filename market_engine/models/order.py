@@ -10,7 +10,7 @@ from .side import Side
 
 
 class OrderBase(ABC, Generic[TView]):
-    def __init__(self, volume: int, side: Side, timestamp: int) -> None:
+    def __init__(self, volume: int, side: Side, timestamp: int, agent_id: str) -> None:
         if volume <= 0:
             raise ValueError(f"order volume must be positive: {volume}")
 
@@ -18,6 +18,7 @@ class OrderBase(ABC, Generic[TView]):
         self._volume = volume
         self._side = side
         self._timestamp = timestamp
+        self._agent_id = agent_id
 
     @property
     def id(self) -> str:
@@ -38,6 +39,14 @@ class OrderBase(ABC, Generic[TView]):
     @property
     def timestamp(self) -> int:
         return self._timestamp
+
+    @property
+    def agent_id(self) -> str:
+        return self._agent_id
+
+    @property
+    def short_agent_id(self) -> str:
+        return self._agent_id[:8]
 
     def fill(self, qty: int) -> None:
         """
@@ -71,15 +80,17 @@ class MarketOrder(OrderBase[MarketOrderView]):
 
     @override
     def __str__(self) -> str:
-        return f"MarketOrder ({self._timestamp}): {self._volume} ({self.short_id})"
+        return f"MarketOrder ({self.short_agent_id} @ {self._timestamp}): {self._volume} ({self.short_id})"
 
 
 class LimitOrder(OrderBase[LimitOrderView]):
-    def __init__(self, volume: int, price: Money, side: Side, timestamp: int) -> None:
+    def __init__(
+        self, volume: int, price: Money, side: Side, timestamp: int, agent_id: str
+    ) -> None:
         if price.amount <= 0:
             raise ValueError(f"order price must be positive: {price.amount}")
         self._price = price
-        super().__init__(volume, side, timestamp)
+        super().__init__(volume, side, timestamp, agent_id)
 
     @property
     def price(self) -> Money:
@@ -93,4 +104,4 @@ class LimitOrder(OrderBase[LimitOrderView]):
 
     @override
     def __str__(self) -> str:
-        return f"LimitOrder ({self._timestamp}): {self._volume} @ {self._price} ({self.short_id})"
+        return f"LimitOrder ({self.short_agent_id} @ {self._timestamp}): {self._volume} @ {self._price} ({self.short_id})"

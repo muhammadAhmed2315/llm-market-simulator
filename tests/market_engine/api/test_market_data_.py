@@ -34,8 +34,8 @@ def test_cancel_single_limit_orders(market_context: MarketContext) -> None:
     Verify that cancelling a single limit order from the order book updates the depth map.
     """
     market, market_data = market_context
-    buy_order = LimitOrder(100, Money(50), Side.BUY, 0)
-    sell_order = LimitOrder(100, Money(50), Side.SELL, 0)
+    buy_order = LimitOrder(100, Money(50), Side.BUY, 0, "")
+    sell_order = LimitOrder(100, Money(50), Side.SELL, 0, "")
 
     market.place_order(buy_order)
     assert market_data.bid_depth[Money(50)].total_volume == 100
@@ -69,7 +69,7 @@ def test_cancel_multiple_limit_orders(
     depth = getattr(market_data, depth_attr)
     assert len(depth) == 0
 
-    orders = [LimitOrder(100, Money(50), side, 0) for _ in range(3)]
+    orders = [LimitOrder(100, Money(50), side, 0, "") for _ in range(3)]
     for order in orders:
         market.place_order(order)
 
@@ -110,7 +110,7 @@ def test_single_limit_order_depth(
     """
     market, market_data = market_context
 
-    order = LimitOrder(100, Money(price), side, 0)
+    order = LimitOrder(100, Money(price), side, 0, "")
     market.place_order(order)
 
     depth = getattr(market_data, depth_attr)
@@ -127,11 +127,11 @@ def test_limit_order_trades_history(market_context: MarketContext) -> None:
     market, market_data = market_context
     assert len(market_data.trades) == 0
 
-    order1 = LimitOrder(100, Money(50), Side.BUY, 0)
+    order1 = LimitOrder(100, Money(50), Side.BUY, 0, "")
     market.place_order(order1)
     assert len(market_data.trades) == 0
 
-    order2 = LimitOrder(100, Money(50), Side.SELL, 0)
+    order2 = LimitOrder(100, Money(50), Side.SELL, 0, "")
     market.place_order(order2)
     assert len(market_data.trades) == 1
 
@@ -150,17 +150,17 @@ def test_best_bids_limit_orders(market_context: MarketContext) -> None:
     assert market_data.best_bid is None
     assert market_data.best_ask is None
 
-    order1 = LimitOrder(100, Money(50), Side.BUY, 0)
+    order1 = LimitOrder(100, Money(50), Side.BUY, 0, "")
     market.place_order(order1)
     assert market_data.best_bid == order1.snapshot()
     assert market_data.best_ask is None
 
-    order2 = LimitOrder(100, Money(51), Side.BUY, 0)
+    order2 = LimitOrder(100, Money(51), Side.BUY, 0, "")
     market.place_order(order2)
     assert market_data.best_bid == order2.snapshot()
     assert market_data.best_ask is None
 
-    order3 = LimitOrder(100, Money(49), Side.BUY, 0)
+    order3 = LimitOrder(100, Money(49), Side.BUY, 0, "")
     market.place_order(order3)
     assert market_data.best_bid == order2.snapshot()
     assert market_data.best_ask is None
@@ -174,17 +174,17 @@ def test_best_asks_limit_orders(market_context: MarketContext) -> None:
     assert market_data.best_bid is None
     assert market_data.best_ask is None
 
-    order1 = LimitOrder(100, Money(50), Side.SELL, 0)
+    order1 = LimitOrder(100, Money(50), Side.SELL, 0, "")
     market.place_order(order1)
     assert market_data.best_ask == order1.snapshot()
     assert market_data.best_bid is None
 
-    order2 = LimitOrder(100, Money(49), Side.SELL, 0)
+    order2 = LimitOrder(100, Money(49), Side.SELL, 0, "")
     market.place_order(order2)
     assert market_data.best_ask == order2.snapshot()
     assert market_data.best_bid is None
 
-    order3 = LimitOrder(100, Money(51), Side.SELL, 0)
+    order3 = LimitOrder(100, Money(51), Side.SELL, 0, "")
     market.place_order(order3)
     assert market_data.best_ask == order2.snapshot()
     assert market_data.best_bid is None
@@ -201,8 +201,8 @@ def test_market_order_immediate_execution_buy(market_context: MarketContext) -> 
 
     # Place sell limit orders at different prices
     sell_orders = [
-        LimitOrder(50, Money(100), Side.SELL, 0),
-        LimitOrder(30, Money(101), Side.SELL, 0),
+        LimitOrder(50, Money(100), Side.SELL, 0, ""),
+        LimitOrder(30, Money(101), Side.SELL, 0, ""),
     ]
     for order in sell_orders:
         market.place_order(order)
@@ -212,7 +212,7 @@ def test_market_order_immediate_execution_buy(market_context: MarketContext) -> 
     assert market_data.ask_depth[Money(101)].total_volume == 30
 
     # Place buy market order that should match against best ask
-    market_order = MarketOrder(40, Side.BUY, 0)
+    market_order = MarketOrder(40, Side.BUY, 0, "")
     market.place_order(market_order)
 
     assert len(market_data.trades) == 1
@@ -229,8 +229,8 @@ def test_market_order_immediate_execution_sell(market_context: MarketContext) ->
 
     # Place buy limit orders at different prices
     buy_orders = [
-        LimitOrder(60, Money(99), Side.BUY, 0),
-        LimitOrder(40, Money(98), Side.BUY, 0),
+        LimitOrder(60, Money(99), Side.BUY, 0, ""),
+        LimitOrder(40, Money(98), Side.BUY, 0, ""),
     ]
     for order in buy_orders:
         market.place_order(order)
@@ -240,7 +240,7 @@ def test_market_order_immediate_execution_sell(market_context: MarketContext) ->
     assert market_data.bid_depth[Money(98)].total_volume == 40
 
     # Place sell market order that should match against best bid
-    market_order = MarketOrder(50, Side.SELL, 0)
+    market_order = MarketOrder(50, Side.SELL, 0, "")
     market.place_order(market_order)
 
     assert len(market_data.trades) == 1
@@ -257,15 +257,15 @@ def test_market_order_multiple_price_levels_buy(market_context: MarketContext) -
 
     # Place sell limit orders at different prices
     sell_orders = [
-        LimitOrder(30, Money(100), Side.SELL, 0),
-        LimitOrder(40, Money(101), Side.SELL, 0),
-        LimitOrder(50, Money(102), Side.SELL, 0),
+        LimitOrder(30, Money(100), Side.SELL, 0, ""),
+        LimitOrder(40, Money(101), Side.SELL, 0, ""),
+        LimitOrder(50, Money(102), Side.SELL, 0, ""),
     ]
     for order in sell_orders:
         market.place_order(order)
 
     # Place buy market order that consumes multiple levels
-    market_order = MarketOrder(80, Side.BUY, 0)
+    market_order = MarketOrder(80, Side.BUY, 0, "")
     market.place_order(market_order)
 
     assert len(market_data.trades) == 3
@@ -289,15 +289,15 @@ def test_market_order_multiple_price_levels_sell(market_context: MarketContext) 
 
     # Place buy limit orders at different prices
     buy_orders = [
-        LimitOrder(25, Money(100), Side.BUY, 0),
-        LimitOrder(35, Money(99), Side.BUY, 0),
-        LimitOrder(45, Money(98), Side.BUY, 0),
+        LimitOrder(25, Money(100), Side.BUY, 0, ""),
+        LimitOrder(35, Money(99), Side.BUY, 0, ""),
+        LimitOrder(45, Money(98), Side.BUY, 0, ""),
     ]
     for order in buy_orders:
         market.place_order(order)
 
     # Place sell market order that consumes multiple levels
-    market_order = MarketOrder(70, Side.SELL, 0)
+    market_order = MarketOrder(70, Side.SELL, 0, "")
     market.place_order(market_order)
 
     assert len(market_data.trades) == 3
@@ -319,8 +319,8 @@ def test_market_order_partial_fill_at_level(market_context: MarketContext) -> No
     """
     market, market_data = market_context
 
-    market.place_order(LimitOrder(100, Money(50), Side.SELL, 0))
-    market.place_order(MarketOrder(60, Side.BUY, 0))
+    market.place_order(LimitOrder(100, Money(50), Side.SELL, 0, ""))
+    market.place_order(MarketOrder(60, Side.BUY, 0, ""))
 
     assert len(market_data.trades) == 1
     assert market_data.trades[0].volume == 60
@@ -336,7 +336,7 @@ def test_market_order_no_liquidity(market_context: MarketContext) -> None:
     market, market_data = market_context
 
     # Place a buy market order with no sell orders in the book
-    market_order = MarketOrder(100, Side.BUY, 0)
+    market_order = MarketOrder(100, Side.BUY, 0, "")
     market.place_order(market_order)
 
     # Depending on implementation, this might:
@@ -353,10 +353,10 @@ def test_market_order_exact_match(market_context: MarketContext) -> None:
     """
     market, market_data = market_context
 
-    sell_order = LimitOrder(75, Money(50), Side.SELL, 0)
+    sell_order = LimitOrder(75, Money(50), Side.SELL, 0, "")
     market.place_order(sell_order)
 
-    market_order = MarketOrder(75, Side.BUY, 0)
+    market_order = MarketOrder(75, Side.BUY, 0, "")
     market.place_order(market_order)
 
     assert len(market_data.trades) == 1
@@ -373,9 +373,9 @@ def test_market_order_against_multiple_orders_same_price(
     market, market_data = market_context
 
     # Place multiple sell orders at the same price
-    sell_order1 = LimitOrder(30, Money(50), Side.SELL, 0)
-    sell_order2 = LimitOrder(40, Money(50), Side.SELL, 0)
-    sell_order3 = LimitOrder(50, Money(50), Side.SELL, 0)
+    sell_order1 = LimitOrder(30, Money(50), Side.SELL, 0, "")
+    sell_order2 = LimitOrder(40, Money(50), Side.SELL, 0, "")
+    sell_order3 = LimitOrder(50, Money(50), Side.SELL, 0, "")
     market.place_order(sell_order1)
     market.place_order(sell_order2)
     market.place_order(sell_order3)
@@ -383,7 +383,7 @@ def test_market_order_against_multiple_orders_same_price(
     assert market_data.ask_depth[Money(50)].total_volume == 120
     assert market_data.ask_depth[Money(50)].order_count == 3
 
-    market_order = MarketOrder(100, Side.BUY, 0)
+    market_order = MarketOrder(100, Side.BUY, 0, "")
     market.place_order(market_order)
 
     assert len(market_data.trades) == 3
@@ -398,15 +398,15 @@ def test_market_order_updates_best_bid_ask(market_context: MarketContext) -> Non
     """
     market, market_data = market_context
 
-    sell_order1 = LimitOrder(50, Money(100), Side.SELL, 0)
-    sell_order2 = LimitOrder(50, Money(101), Side.SELL, 0)
+    sell_order1 = LimitOrder(50, Money(100), Side.SELL, 0, "")
+    sell_order2 = LimitOrder(50, Money(101), Side.SELL, 0, "")
     market.place_order(sell_order1)
     market.place_order(sell_order2)
 
     assert market_data.best_ask.price == Money(100)
 
     # Market order consumes entire first level
-    market_order = MarketOrder(50, Side.BUY, 0)
+    market_order = MarketOrder(50, Side.BUY, 0, "")
     market.place_order(market_order)
 
     # Best ask should now be the next level
@@ -435,10 +435,10 @@ def test_market_order_parametrized(
 
     # Place sell limit orders
     for i, volume in enumerate(limit_volumes):
-        sell_order = LimitOrder(volume, Money(100 + i), Side.SELL, 0)
+        sell_order = LimitOrder(volume, Money(100 + i), Side.SELL, 0, "")
         market.place_order(sell_order)
 
-    market_order = MarketOrder(market_volume, Side.BUY, 0)
+    market_order = MarketOrder(market_volume, Side.BUY, 0, "")
     market.place_order(market_order)
 
     assert len(market_data.trades) == expected_trades
