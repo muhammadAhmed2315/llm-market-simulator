@@ -74,21 +74,18 @@ class Money:
             return Money(self.amount - other.amount)
         return NotImplemented
 
-    def __mul__(self, other: int | float | Decimal) -> Money:
+    def __mul__(self, other: int | Decimal) -> Money:
         if isinstance(other, bool):
             return NotImplemented
-        if isinstance(other, (int, float, Decimal)):
-            if isinstance(other, float):
-                multiplier = Decimal(str(other))
-            else:
-                multiplier = Decimal(other)
+        if isinstance(other, (int, Decimal)):
+            multiplier = Decimal(other)
             return Money(self.amount * multiplier)
         return NotImplemented
 
-    def __rmul__(self, other: int | float | Decimal) -> Money:
+    def __rmul__(self, other: int | Decimal) -> Money:
         if isinstance(other, bool):
             return NotImplemented
-        if isinstance(other, (int, float, Decimal)):
+        if isinstance(other, (int, Decimal)):
             return self.__mul__(other)
         return NotImplemented
 
