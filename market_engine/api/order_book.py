@@ -104,7 +104,14 @@ class OrderBook:
                 self._ask_depth.decrement(*key, order_count_decrement)
 
             # Save the trade
-            new_trade = Trade(*key, best_order.id, order.id, self.clock.time)
+            new_trade = Trade(
+                *key,
+                self.clock.time,
+                best_order.id,
+                order.id,
+                best_order.agent_id,
+                order.agent_id,
+            )
             fills.append(new_trade)
 
             # Emit an event to the MarketData class

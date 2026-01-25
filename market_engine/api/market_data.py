@@ -41,7 +41,7 @@ class MarketData:
         event_bus.subscribe(VolumeUpdated, self._on_volume_updated)
 
     @property
-    def trades(self) -> list[Trade]:
+    def trade_views(self) -> list[TradeView]:
         return self._trade_views
 
     @property
