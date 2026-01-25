@@ -7,7 +7,7 @@ from market_engine.models.money import Money
 from market_engine.models.order import LimitOrder, MarketOrder
 from market_engine.models.side import Side
 from market_engine.models.trade import Trade
-from market_engine.models.trading_signal import TradingSignal
+from market_engine.models.signal import Signal
 from utils.clock import Clock
 
 type MarketContext = tuple[OrderBook, MarketData]
@@ -483,10 +483,10 @@ def test_mao_not_enough_historical_prices(market_context: MarketContext) -> None
     dummy = [0, "", "", "", ""]
 
     market_data._trades = []
-    assert market_data.moving_average_oscillator(short=5, long=10) == TradingSignal.HOLD
+    assert market_data.moving_average_oscillator(short=5, long=10) == Signal.HOLD
 
     market_data._trades = [Money(100.0), Money(101.0), Money(102.0), Money(103.0)]
-    assert market_data.moving_average_oscillator(short=5, long=10) == TradingSignal.HOLD
+    assert market_data.moving_average_oscillator(short=5, long=10) == Signal.HOLD
 
     # fmt: off
     market_data._trades = [
@@ -496,7 +496,7 @@ def test_mao_not_enough_historical_prices(market_context: MarketContext) -> None
     ]
     # fmt: on
 
-    assert market_data.moving_average_oscillator(short=5, long=10) == TradingSignal.HOLD
+    assert market_data.moving_average_oscillator(short=5, long=10) == Signal.HOLD
 
     # fmt: off
     market_data._trades = [
@@ -506,7 +506,7 @@ def test_mao_not_enough_historical_prices(market_context: MarketContext) -> None
     ]
     # fmt: on
 
-    assert market_data.moving_average_oscillator(short=5, long=10) == TradingSignal.HOLD
+    assert market_data.moving_average_oscillator(short=5, long=10) == Signal.HOLD
 
     # fmt: off
     market_data._trades = [
@@ -518,7 +518,7 @@ def test_mao_not_enough_historical_prices(market_context: MarketContext) -> None
     ]
 
     # fmt: on
-    assert market_data.moving_average_oscillator(short=5, long=10) == TradingSignal.HOLD
+    assert market_data.moving_average_oscillator(short=5, long=10) == Signal.HOLD
 
 
 @pytest.mark.parametrize("fast, slow", [(i, i * 2) for i in range(1, 6)])
@@ -546,7 +546,7 @@ def test_mao_uptrend(market_context: MarketContext, fast: int, slow: int) -> Non
         market_data._mao_cache.clear()
         trading_signals.append(market_data.moving_average_oscillator(fast, slow))
 
-    assert trading_signals == [TradingSignal.HOLD for i in range(10)]
+    assert trading_signals == [Signal.HOLD for i in range(10)]
 
 
 @pytest.mark.parametrize("fast, slow", [(i, i * 2) for i in range(1, 6)])
@@ -574,7 +574,7 @@ def test_mao_downtrend(market_context: MarketContext, fast: int, slow: int) -> N
         market_data._mao_cache.clear()
         trading_signals.append(market_data.moving_average_oscillator(fast, slow))
 
-    assert trading_signals == [TradingSignal.HOLD for i in range(10)]
+    assert trading_signals == [Signal.HOLD for i in range(10)]
 
 
 def test_mao_bull_trap(market_context: MarketContext) -> None:
@@ -594,9 +594,9 @@ def test_mao_bull_trap(market_context: MarketContext) -> None:
     ]
 
     expected_result = [
-        TradingSignal.HOLD, TradingSignal.HOLD, TradingSignal.HOLD, TradingSignal.HOLD, 
-        TradingSignal.HOLD, TradingSignal.HOLD, TradingSignal.SELL, TradingSignal.HOLD,
-        TradingSignal.HOLD, TradingSignal.HOLD
+        Signal.HOLD, Signal.HOLD, Signal.HOLD, Signal.HOLD, 
+        Signal.HOLD, Signal.HOLD, Signal.SELL, Signal.HOLD,
+        Signal.HOLD, Signal.HOLD
     ]
     # fmt: on
     trading_signals = []
@@ -633,7 +633,7 @@ def test_mao_choppy(market_context: MarketContext, fast: int, slow: int) -> None
         market_data._mao_cache.clear()
         trading_signals.append(market_data.moving_average_oscillator(fast, slow))
 
-    assert trading_signals == [TradingSignal.HOLD for i in range(10)]
+    assert trading_signals == [Signal.HOLD for i in range(10)]
 
 
 def test_mao_choppy_short_windows(market_context: MarketContext) -> None:
@@ -651,9 +651,9 @@ def test_mao_choppy_short_windows(market_context: MarketContext) -> None:
         (Trade(Money(92.05), 0, *dummy))
     ]
     expected_results = [
-        TradingSignal.HOLD, TradingSignal.HOLD, TradingSignal.SELL, TradingSignal.BUY, 
-        TradingSignal.SELL, TradingSignal.BUY, TradingSignal.SELL, TradingSignal.BUY, 
-        TradingSignal.SELL, TradingSignal.BUY 
+        Signal.HOLD, Signal.HOLD, Signal.SELL, Signal.BUY, 
+        Signal.SELL, Signal.BUY, Signal.SELL, Signal.BUY, 
+        Signal.SELL, Signal.BUY 
     ]
     # fmt: on
     trading_signals = []
@@ -681,9 +681,9 @@ def test_mao_v_recovery(market_context: MarketContext) -> None:
         (Trade(Money(62.38), 0, *dummy))
     ]
     expected_result = [
-        TradingSignal.HOLD, TradingSignal.HOLD, TradingSignal.HOLD, TradingSignal.HOLD, 
-        TradingSignal.HOLD, TradingSignal.HOLD, TradingSignal.BUY, TradingSignal.HOLD,
-        TradingSignal.HOLD, TradingSignal.HOLD
+        Signal.HOLD, Signal.HOLD, Signal.HOLD, Signal.HOLD, 
+        Signal.HOLD, Signal.HOLD, Signal.BUY, Signal.HOLD,
+        Signal.HOLD, Signal.HOLD
     ]
     # fmt: on
     trading_signals = []
@@ -722,14 +722,14 @@ def test_mao_sideways(market_context: MarketContext) -> None:
         (Trade(Money(76.50), 0, *dummy)), (Trade(Money(76.46), 0, *dummy))
     ]
     expected_result = [
-        TradingSignal.HOLD, TradingSignal.HOLD, TradingSignal.HOLD, TradingSignal.HOLD, 
-        TradingSignal.HOLD, TradingSignal.HOLD, TradingSignal.HOLD, TradingSignal.HOLD, 
-        TradingSignal.HOLD, TradingSignal.HOLD, TradingSignal.HOLD, TradingSignal.HOLD, 
-        TradingSignal.HOLD, TradingSignal.HOLD, TradingSignal.HOLD, TradingSignal.HOLD, 
-        TradingSignal.HOLD, TradingSignal.HOLD, TradingSignal.BUY, TradingSignal.SELL,  
-        TradingSignal.BUY, TradingSignal.HOLD, TradingSignal.HOLD, TradingSignal.HOLD, 
-        TradingSignal.HOLD, TradingSignal.SELL, TradingSignal.HOLD, TradingSignal.HOLD, 
-        TradingSignal.BUY, TradingSignal.SELL
+        Signal.HOLD, Signal.HOLD, Signal.HOLD, Signal.HOLD, 
+        Signal.HOLD, Signal.HOLD, Signal.HOLD, Signal.HOLD, 
+        Signal.HOLD, Signal.HOLD, Signal.HOLD, Signal.HOLD, 
+        Signal.HOLD, Signal.HOLD, Signal.HOLD, Signal.HOLD, 
+        Signal.HOLD, Signal.HOLD, Signal.BUY, Signal.SELL,  
+        Signal.BUY, Signal.HOLD, Signal.HOLD, Signal.HOLD, 
+        Signal.HOLD, Signal.SELL, Signal.HOLD, Signal.HOLD, 
+        Signal.BUY, Signal.SELL
     ]
     # fmt: on
 

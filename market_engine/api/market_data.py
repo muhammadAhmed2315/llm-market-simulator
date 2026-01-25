@@ -1,7 +1,9 @@
 from collections import defaultdict
+from typing import Literal
 
 from sortedcontainers import SortedDict
 
+from market_engine.models.signal import Signal
 from utils.clock import ClockView
 
 from ..datastructures.volume_map import VolumeMapView
@@ -94,7 +96,7 @@ class MarketData:
         self._bid_depth = event.bid_depth
         self._ask_depth = event.ask_depth
 
-    def moving_average_oscillator(self, short: int, long: int) -> TradingSignal:
+    def moving_average_oscillator(self, short: int, long: int) -> Signal:
         """
         Compute a moving average oscillator (MAO) trading signal.
 
@@ -115,7 +117,7 @@ class MarketData:
         # If not enough historical data to compute either short or long window, return
         # HOLD signal
         if len(self._trades) < short or len(self._trades) < long:
-            return TradingSignal.HOLD
+            return Signal.HOLD
 
         prices = [trade.price for trade in self._trades]
 
@@ -141,18 +143,18 @@ class MarketData:
         # If no previous value
         if (short, long) not in self._mao_previous:
             self._mao_previous[(short, long)] = oscillator
-            return TradingSignal.HOLD
+            return Signal.HOLD
 
         # If previous value, update previous and compute signal
         prev, curr = self._mao_previous[(short, long)], oscillator
         self._mao_previous[(short, long)] = oscillator
 
         if prev < 0 and curr > 0:
-            return TradingSignal.BUY
+            return Signal.BUY
         elif prev > 0 and curr < 0:
-            return TradingSignal.SELL
+            return Signal.SELL
         else:
-            return TradingSignal.HOLD
+            return Signal.HOLD
 
     def get_trade_views_for_agent(self, agent_id: str) -> list[TradeView]:
         return self._trade_views_per_agent[agent_id]
