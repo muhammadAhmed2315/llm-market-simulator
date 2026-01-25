@@ -106,7 +106,7 @@ class OrderBook:
             # Save the trade
             new_trade = Trade(
                 *key,
-                self.clock.time,
+                self.clock.now,
                 best_order.id,
                 order.id,
                 best_order.agent_id,

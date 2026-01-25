@@ -3,7 +3,7 @@ from typing import Protocol
 
 class TimeView(Protocol):
     @property
-    def time(self) -> int: ...
+    def now(self) -> int: ...
 
 
 class Clock:
@@ -11,7 +11,7 @@ class Clock:
         self._time = initial_time
 
     @property
-    def time(self) -> int:
+    def now(self) -> int:
         return self._time
 
     def tick(self) -> None:
@@ -26,5 +26,5 @@ class ClockView:
         self._time_view = time_view
 
     @property
-    def time(self) -> int:
-        return self._time_view.time
+    def now(self) -> int:
+        return self._time_view.now
