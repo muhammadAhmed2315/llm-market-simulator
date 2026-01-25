@@ -11,8 +11,7 @@ from ..events.event_bus import EventBus
 from ..events.event_types import BBOUpdated, TradeExecuted, VolumeUpdated
 from ..models.money import Money
 from ..models.order_view import TView
-from ..models.trade import Trade, TradeView
-from ..models.trading_signal import TradingSignal
+from ..models.trade import AgentTradeView, Trade, TradeView
 
 
 class MarketData:
@@ -29,18 +28,21 @@ class MarketData:
         # - self._mao_cache needs to be cleared on every new tick of the simulation, so
         #   create an event for this
 
+        # TODO: Add a comment here
         self.clock = clock_view
         self._trades: list[Trade] = []
         self._trade_views: list[TradeView] = []
-        self._trade_views_per_agent: dict[str, list[TradeView]] = defaultdict(list)
+        self._agent_trade_views: dict[str, list[AgentTradeView]] = defaultdict(list)
         self._best_bid: TView | None = None
         self._best_ask: TView | None = None
         self._bid_depth: VolumeMapView = SortedDict()
         self._ask_depth: VolumeMapView = SortedDict()
 
+        # TODO: Add a comment here
         self._mao_previous: dict[tuple[int, int], Money] = {}  # (fast, slow) → money
         self._mao_cache: dict[int, Money] = {}
 
+        # TODO: Add a comment here
         event_bus.subscribe(TradeExecuted, self._on_trade)
         event_bus.subscribe(BBOUpdated, self._on_order_placed)
         event_bus.subscribe(VolumeUpdated, self._on_volume_updated)
@@ -71,12 +73,12 @@ class MarketData:
 
         Appends the executed trade to the internal trade history.
         """
-        trade_view = event.trade.to_view()
-
         self._trades.append(event.trade)
-        self._trade_views.append(trade_view)
-        self._trade_views_per_agent[event.trade.maker_agent_id].append(trade_view)
-        self._trade_views_per_agent[event.trade.taker_agent_id].append(trade_view)
+        self._trade_views.append(event.trade.to_view())
+
+        maker_id, taker_id = event.trade.maker_agent_id, event.trade.taker_agent_id
+        self._agent_trade_views[maker_id].append(event.trade.to_agent_view(maker_id))
+        self._agent_trade_views[taker_id].append(event.trade.to_agent_view(taker_id))
 
     def _on_order_placed(self, event: BBOUpdated) -> None:
         """
@@ -156,5 +158,5 @@ class MarketData:
         else:
             return Signal.HOLD
 
-    def get_trade_views_for_agent(self, agent_id: str) -> list[TradeView]:
-        return self._trade_views_per_agent[agent_id]
+    def get_agent_trade_views(self, agent_id: str) -> list[TradeView]:
+        return self._agent_trade_views[agent_id]
