@@ -111,6 +111,8 @@ class OrderBook:
                 order.id,
                 best_order.agent_id,
                 order.agent_id,
+                best_order.side,
+                order.side,
             )
             fills.append(new_trade)
 

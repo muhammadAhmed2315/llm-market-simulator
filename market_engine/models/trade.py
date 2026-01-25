@@ -1,12 +1,14 @@
 from dataclasses import dataclass
 
+from market_engine.models.side import Side
+
 from .money import Money
 
 
 @dataclass(frozen=True, slots=True)
 class TradeView:
     """
-     Immutable, read-only snapshot of a Trade, to be exposed to agents.
+    Immutable, read-only snapshot of a Trade, to be exposed to all agents.
 
     Attributes:
          price: The price at which the trade executed.
@@ -17,6 +19,24 @@ class TradeView:
     price: Money
     volume: int
     timestamp: int
+
+
+@dataclass(frozen=True, slots=True)
+class AgentTradeView:
+    """
+    Immutable, read-only snapshot of a Trade, to be exposed to the agent who took part
+    in that trade.
+
+    Attributes:
+         price: The price at which the trade executed.
+         volume: The quantity of the asset traded.
+         timestamp: timestamp of when the trade was made.
+    """
+
+    price: Money
+    volume: int
+    timestamp: int
+    side: Side
 
 
 @dataclass(frozen=True, slots=True)
@@ -41,6 +61,20 @@ class Trade:
     taker_order_id: str
     maker_agent_id: str
     taker_agent_id: str
+    maker_side: Side
+    taker_side: Side
 
     def to_view(self) -> TradeView:
         return TradeView(self.price, self.volume, self.timestamp)
+
+    def to_agent_view(self, agent_id: str) -> AgentTradeView:
+        if self.maker_agent_id == agent_id:
+            return AgentTradeView(
+                self.price, self.volume, self.timestamp, self.maker_side
+            )
+        elif self.taker_agent_id == agent_id:
+            return AgentTradeView(
+                self.price, self.volume, self.timestamp, self.taker_side
+            )
+        else:
+            raise ValueError(f"invalid agent id: {agent_id}")

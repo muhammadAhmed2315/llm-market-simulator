@@ -480,7 +480,7 @@ def test_mao_not_enough_historical_prices(market_context: MarketContext) -> None
     price history to compute either of the averages.
     """
     _, market_data = market_context
-    dummy = [0, "", "", "", ""]
+    dummy = [0, "", "", "", "", Side.BUY, Side.SELL]
 
     market_data._trades = []
     assert market_data.moving_average_oscillator(short=5, long=10) == Signal.HOLD
@@ -528,7 +528,7 @@ def test_mao_uptrend(market_context: MarketContext, fast: int, slow: int) -> Non
     sustained upward trend, avoiding premature BUY signals.
     """
     _, market_data = market_context
-    dummy = [0, "", "", "", ""]
+    dummy = [0, "", "", "", "", Side.BUY, Side.SELL]
     # fmt: off
     upward_trend = [
         (Trade(Money(42.15), 0, *dummy)), (Trade(Money(42.35), 0, *dummy)), 
@@ -556,7 +556,7 @@ def test_mao_downtrend(market_context: MarketContext, fast: int, slow: int) -> N
     sustained downward trend, avoiding premature SELL signals.
     """
     _, market_data = market_context
-    dummy = [0, "", "", "", ""]
+    dummy = [0, "", "", "", "", Side.BUY, Side.SELL]
     # fmt: off
     downward_trend = [
         (Trade(Money(58.92), 0, *dummy)), (Trade(Money(58.65), 0, *dummy)), 
@@ -583,7 +583,7 @@ def test_mao_bull_trap(market_context: MarketContext) -> None:
     signal after a failed upward breakout.
     """
     _, market_data = market_context
-    dummy = [0, "", "", "", ""]
+    dummy = [0, "", "", "", "", Side.BUY, Side.SELL]
     # fmt: off
     bull_trap = [
         (Trade(Money(49.20), 0, *dummy)), (Trade(Money(49.82), 0, *dummy)), 
@@ -616,7 +616,7 @@ def test_mao_choppy(market_context: MarketContext, fast: int, slow: int) -> None
     conditions when using longer window lengths.
     """
     _, market_data = market_context
-    dummy = [0, "", "", "", ""]
+    dummy = [0, "", "", "", "", Side.BUY, Side.SELL]
     # fmt: off
     choppy = [
         (Trade(Money(88.45), 0, *dummy)), (Trade(Money(89.50), 0, *dummy)),
@@ -642,7 +642,7 @@ def test_mao_choppy_short_windows(market_context: MarketContext) -> None:
     in choppy markets when using very short window lengths.
     """
     _, market_data = market_context
-    dummy = [0, "", "", "", ""]
+    dummy = [0, "", "", "", "", Side.BUY, Side.SELL]
     # fmt: off
     choppy = [
         (Trade(Money(88.45), 0, *dummy)), (Trade(Money(89.50), 0, *dummy)), (Trade(Money(87.85), 0, *dummy)),
@@ -672,7 +672,7 @@ def test_mao_v_recovery(market_context: MarketContext) -> None:
     V-shaped recovery after a sustained decline.
     """
     _, market_data = market_context
-    dummy = [0, "", "", "", ""]
+    dummy = [0, "", "", "", "", Side.BUY, Side.SELL]
     # fmt: off
     v_recovery = [
         (Trade(Money(55.80), 0, *dummy)), (Trade(Money(54.68), 0, *dummy)), (Trade(Money(53.42), 0, *dummy)),
@@ -702,7 +702,7 @@ def test_mao_sideways(market_context: MarketContext) -> None:
     sideways market, with occasional BUY and SELL signals from minor crossovers.
     """
     _, market_data = market_context
-    dummy = [0, "", "", "", ""]
+    dummy = [0, "", "", "", "", Side.BUY, Side.SELL]
     # fmt: off
     sideways = [
         (Trade(Money(76.45), 0, *dummy)), (Trade(Money(76.52), 0, *dummy)),
