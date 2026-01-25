@@ -1,3 +1,5 @@
+from collections import defaultdict
+
 from sortedcontainers import SortedDict
 
 from utils.clock import ClockView
@@ -28,6 +30,7 @@ class MarketData:
         self.clock = clock_view
         self._trades: list[Trade] = []
         self._trade_views: list[TradeView] = []
+        self._trade_views_per_agent: dict[str, list[TradeView]] = defaultdict(list)
         self._best_bid: TView | None = None
         self._best_ask: TView | None = None
         self._bid_depth: VolumeMapView = SortedDict()
@@ -66,8 +69,12 @@ class MarketData:
 
         Appends the executed trade to the internal trade history.
         """
+        trade_view = event.trade.to_view()
+
         self._trades.append(event.trade)
-        self._trade_views.append(event.trade.to_view())
+        self._trade_views.append(trade_view)
+        self._trade_views_per_agent[event.trade.maker_agent_id].append(trade_view)
+        self._trade_views_per_agent[event.trade.taker_agent_id].append(trade_view)
 
     def _on_order_placed(self, event: BBOUpdated) -> None:
         """
@@ -146,3 +153,6 @@ class MarketData:
             return TradingSignal.SELL
         else:
             return TradingSignal.HOLD
+
+    def get_trade_views_for_agent(self, agent_id: str) -> list[TradeView]:
+        return self._trade_views_per_agent[agent_id]
