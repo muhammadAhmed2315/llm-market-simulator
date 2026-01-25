@@ -6,9 +6,9 @@ from market_engine.events.event_bus import EventBus
 from market_engine.models.money import Money
 from market_engine.models.order import LimitOrder, MarketOrder
 from market_engine.models.side import Side
+from market_engine.models.trade import Trade
 from market_engine.models.trading_signal import TradingSignal
 from utils.clock import Clock
-from market_engine.models.trade import Trade
 
 type MarketContext = tuple[OrderBook, MarketData]
 
@@ -456,22 +456,22 @@ def test_mao_invalid_window_lengths(market_context: MarketContext) -> None:
     _, market_data = market_context
 
     with pytest.raises(ValueError):
-        market_data.moving_average_oscillator(fast=-10, slow=10)
+        market_data.moving_average_oscillator(short=-10, long=10)
 
     with pytest.raises(ValueError):
-        market_data.moving_average_oscillator(fast=0, slow=10)
+        market_data.moving_average_oscillator(short=0, long=10)
 
     with pytest.raises(ValueError):
-        market_data.moving_average_oscillator(fast=10, slow=-10)
+        market_data.moving_average_oscillator(short=10, long=-10)
 
     with pytest.raises(ValueError):
-        market_data.moving_average_oscillator(fast=10, slow=0)
+        market_data.moving_average_oscillator(short=10, long=0)
 
     with pytest.raises(ValueError):
-        market_data.moving_average_oscillator(fast=0, slow=0)
+        market_data.moving_average_oscillator(short=0, long=0)
 
     with pytest.raises(ValueError):
-        market_data.moving_average_oscillator(fast=-10, slow=-10)
+        market_data.moving_average_oscillator(short=-10, long=-10)
 
 
 def test_mao_not_enough_historical_prices(market_context: MarketContext) -> None:
@@ -483,10 +483,10 @@ def test_mao_not_enough_historical_prices(market_context: MarketContext) -> None
     dummy = [0, "", "", "", ""]
 
     market_data._trades = []
-    assert market_data.moving_average_oscillator(fast=5, slow=10) == TradingSignal.HOLD
+    assert market_data.moving_average_oscillator(short=5, long=10) == TradingSignal.HOLD
 
     market_data._trades = [Money(100.0), Money(101.0), Money(102.0), Money(103.0)]
-    assert market_data.moving_average_oscillator(fast=5, slow=10) == TradingSignal.HOLD
+    assert market_data.moving_average_oscillator(short=5, long=10) == TradingSignal.HOLD
 
     # fmt: off
     market_data._trades = [
@@ -496,7 +496,7 @@ def test_mao_not_enough_historical_prices(market_context: MarketContext) -> None
     ]
     # fmt: on
 
-    assert market_data.moving_average_oscillator(fast=5, slow=10) == TradingSignal.HOLD
+    assert market_data.moving_average_oscillator(short=5, long=10) == TradingSignal.HOLD
 
     # fmt: off
     market_data._trades = [
@@ -506,7 +506,7 @@ def test_mao_not_enough_historical_prices(market_context: MarketContext) -> None
     ]
     # fmt: on
 
-    assert market_data.moving_average_oscillator(fast=5, slow=10) == TradingSignal.HOLD
+    assert market_data.moving_average_oscillator(short=5, long=10) == TradingSignal.HOLD
 
     # fmt: off
     market_data._trades = [
@@ -518,7 +518,7 @@ def test_mao_not_enough_historical_prices(market_context: MarketContext) -> None
     ]
 
     # fmt: on
-    assert market_data.moving_average_oscillator(fast=5, slow=10) == TradingSignal.HOLD
+    assert market_data.moving_average_oscillator(short=5, long=10) == TradingSignal.HOLD
 
 
 @pytest.mark.parametrize("fast, slow", [(i, i * 2) for i in range(1, 6)])

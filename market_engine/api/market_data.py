@@ -94,58 +94,58 @@ class MarketData:
         self._bid_depth = event.bid_depth
         self._ask_depth = event.ask_depth
 
-    def moving_average_oscillator(self, fast: int, slow: int) -> TradingSignal:
+    def moving_average_oscillator(self, short: int, long: int) -> TradingSignal:
         """
         Compute a moving average oscillator (MAO) trading signal.
 
-        Calculates the difference between a fast and a slow simple moving average of
+        Calculates the difference between a short and a long simple moving average of
         recent prices and generates a signal when the oscillator crosses zero:
         BUY on negative→positive crossover, SELL on positive→negative crossover,
         otherwise HOLD.
         """
-        if fast <= 0 or slow <= 0:
+        if short <= 0 or long <= 0:
             raise ValueError(
-                f"Moving average windows must be positive: fast={fast}, slow={slow}"
+                f"Moving average windows must be positive: short={short}, long={long}"
             )
-        if slow <= fast:
+        if long <= short:
             raise ValueError(
-                f"slow moving average window ({slow}) cannot be shorter than fast moving average window ({fast})"
+                f"long moving average window ({long}) cannot be shorter than short moving average window ({short})"
             )
 
-        # If not enough historical data to compute either fast or slow window, return
+        # If not enough historical data to compute either short or long window, return
         # HOLD signal
-        if len(self._trades) < fast or len(self._trades) < slow:
+        if len(self._trades) < short or len(self._trades) < long:
             return TradingSignal.HOLD
 
         prices = [trade.price for trade in self._trades]
 
-        # Compute fast average
-        if fast not in self._mao_cache:
-            self._mao_cache[fast] = sum(prices[-fast:]) / fast
-        fast_average = self._mao_cache[fast]
+        # Compute short average
+        if short not in self._mao_cache:
+            self._mao_cache[short] = sum(prices[-short:]) / short
+        short_average = self._mao_cache[short]
 
-        # Compute slow average
-        if slow not in self._mao_cache:
-            self._mao_cache[slow] = sum(prices[-slow:]) / slow
-        slow_average = self._mao_cache[slow]
+        # Compute long average
+        if long not in self._mao_cache:
+            self._mao_cache[long] = sum(prices[-long:]) / long
+        long_average = self._mao_cache[long]
 
         # Update the cache
-        if fast not in self._mao_cache:
-            self._mao_cache[fast] = fast_average
-        if slow not in self._mao_cache:
-            self._mao_cache[slow] = slow_average
+        if short not in self._mao_cache:
+            self._mao_cache[short] = short_average
+        if long not in self._mao_cache:
+            self._mao_cache[long] = long_average
 
         # Compute oscillator value
-        oscillator = fast_average - slow_average
+        oscillator = short_average - long_average
 
         # If no previous value
-        if (fast, slow) not in self._mao_previous:
-            self._mao_previous[(fast, slow)] = oscillator
+        if (short, long) not in self._mao_previous:
+            self._mao_previous[(short, long)] = oscillator
             return TradingSignal.HOLD
 
         # If previous value, update previous and compute signal
-        prev, curr = self._mao_previous[(fast, slow)], oscillator
-        self._mao_previous[(fast, slow)] = oscillator
+        prev, curr = self._mao_previous[(short, long)], oscillator
+        self._mao_previous[(short, long)] = oscillator
 
         if prev < 0 and curr > 0:
             return TradingSignal.BUY
