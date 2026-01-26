@@ -31,7 +31,8 @@ def market() -> OrderBook:
 )
 def test_single_limit_order(market: OrderBook, order: LimitOrder) -> None:
     """
-    Verify that placing a single limit order with no opposing liquidity produces no trades.
+    Verify that placing a single limit order with no opposing liquidity produces no
+    trades.
     """
     assert market.place_order(order) == []
 
@@ -48,8 +49,8 @@ def test_zero_spread_limit_order_trades(
     the second becomes the taker.
     """
     orders = [
-        LimitOrder(100, Money(50), first_side, 0, ""),
-        LimitOrder(100, Money(50), second_side, 0, ""),
+        LimitOrder(100, Money(50), first_side, 0, "A"),
+        LimitOrder(100, Money(50), second_side, 0, "B"),
     ]
 
     trades = []
@@ -70,8 +71,8 @@ def test_uncrossed_spread_limit_orders(market: OrderBook) -> None:
     Verify that limit orders with a non-crossing spread do not trade.
     Buy at 50, sell at 55 should leave both orders resting in the book.
     """
-    buy_order = LimitOrder(100, Money(50), Side.BUY, 0, "")
-    sell_order = LimitOrder(100, Money(55), Side.SELL, 0, "")
+    buy_order = LimitOrder(100, Money(50), Side.BUY, 0, "A")
+    sell_order = LimitOrder(100, Money(55), Side.SELL, 0, "B")
 
     assert market.place_order(buy_order) == []
     assert market.place_order(sell_order) == []
@@ -83,8 +84,8 @@ def test_partial_fill_limit_orders(market: OrderBook) -> None:
     against a smaller opposing limit order. The resting order should have
     remaining volume after execution.
     """
-    resting_order = LimitOrder(150, Money(50), Side.BUY, 0, "")
-    incoming_order = LimitOrder(100, Money(50), Side.SELL, 0, "")
+    resting_order = LimitOrder(150, Money(50), Side.BUY, 0, "A")
+    incoming_order = LimitOrder(100, Money(50), Side.SELL, 0, "B")
 
     assert market.place_order(resting_order) == []
     trades = market.place_order(incoming_order)
@@ -104,9 +105,9 @@ def test_time_priority_limit_orders(market: OrderBook) -> None:
     When multiple orders exist at the same price, earlier orders should be
     matched first (price-time priority).
     """
-    first_buy = LimitOrder(100, Money(50), Side.BUY, 0, "")
-    second_buy = LimitOrder(100, Money(50), Side.BUY, 0, "")
-    incoming_sell = LimitOrder(150, Money(50), Side.SELL, 0, "")
+    first_buy = LimitOrder(100, Money(50), Side.BUY, 0, "A")
+    second_buy = LimitOrder(100, Money(50), Side.BUY, 0, "B")
+    incoming_sell = LimitOrder(150, Money(50), Side.SELL, 0, "C")
 
     assert market.place_order(first_buy) == []
     assert market.place_order(second_buy) == []
@@ -133,9 +134,9 @@ def test_price_priority_limit_orders(market: OrderBook) -> None:
     Higher-priced buy orders should match before lower-priced ones,
     regardless of submission time.
     """
-    lower_bid = LimitOrder(100, Money(49), Side.BUY, 0, "")
-    higher_bid = LimitOrder(100, Money(51), Side.BUY, 0, "")
-    incoming_sell = LimitOrder(100, Money(49), Side.SELL, 0, "")
+    lower_bid = LimitOrder(100, Money(49), Side.BUY, 0, "A")
+    higher_bid = LimitOrder(100, Money(51), Side.BUY, 0, "B")
+    incoming_sell = LimitOrder(100, Money(49), Side.SELL, 0, "C")
 
     assert market.place_order(lower_bid) == []
     assert market.place_order(higher_bid) == []
@@ -156,10 +157,10 @@ def test_walking_the_book_limit_orders(market: OrderBook) -> None:
     Verify that a large aggressive limit order walks the book, matching across
     multiple price levels in order of price priority, then time priority.
     """
-    best_bid = LimitOrder(100, Money(50), Side.BUY, 0, "")
-    second_bid = LimitOrder(100, Money(49), Side.BUY, 0, "")
-    third_bid = LimitOrder(100, Money(48), Side.BUY, 0, "")
-    large_sell = LimitOrder(250, Money(48), Side.SELL, 0, "")
+    best_bid = LimitOrder(100, Money(50), Side.BUY, 0, "A")
+    second_bid = LimitOrder(100, Money(49), Side.BUY, 0, "B")
+    third_bid = LimitOrder(100, Money(48), Side.BUY, 0, "C")
+    large_sell = LimitOrder(250, Money(48), Side.SELL, 0, "D")
 
     assert market.place_order(best_bid) == []
     assert market.place_order(second_bid) == []
@@ -192,8 +193,8 @@ def test_aggressive_buy_limit_order_crosses_spread(market: OrderBook) -> None:
     at the resting sell order's price (maker price), not the taker's limit price.
     This demonstrates price improvement for the taker.
     """
-    resting_sell = LimitOrder(100, Money(50), Side.SELL, 0, "")
-    aggressive_buy = LimitOrder(100, Money(52), Side.BUY, 0, "")
+    resting_sell = LimitOrder(100, Money(50), Side.SELL, 0, "A")
+    aggressive_buy = LimitOrder(100, Money(52), Side.BUY, 0, "B")
 
     assert market.place_order(resting_sell) == []
     trades = market.place_order(aggressive_buy)
@@ -213,8 +214,8 @@ def test_aggressive_sell_limit_order_crosses_spread(market: OrderBook) -> None:
     Verify that an aggressive sell limit order that crosses the spread executes
     at the resting buy order's price. Symmetric test to the aggressive buy case.
     """
-    resting_buy = LimitOrder(100, Money(55), Side.BUY, 0, "")
-    aggressive_sell = LimitOrder(100, Money(52), Side.SELL, 0, "")
+    resting_buy = LimitOrder(100, Money(55), Side.BUY, 0, "A")
+    aggressive_sell = LimitOrder(100, Money(52), Side.SELL, 0, "B")
 
     assert market.place_order(resting_buy) == []
     trades = market.place_order(aggressive_sell)
@@ -234,10 +235,10 @@ def test_multiple_price_levels_limit_orders(market: OrderBook) -> None:
     Verify that a single limit order can match against multiple price levels
     until its volume is exhausted, leaving any remaining volume as a resting order.
     """
-    first_ask = LimitOrder(50, Money(51), Side.SELL, 0, "")
-    second_ask = LimitOrder(50, Money(52), Side.SELL, 0, "")
-    third_ask = LimitOrder(50, Money(53), Side.SELL, 0, "")
-    large_buy = LimitOrder(120, Money(53), Side.BUY, 0, "")
+    first_ask = LimitOrder(50, Money(51), Side.SELL, 0, "A")
+    second_ask = LimitOrder(50, Money(52), Side.SELL, 0, "B")
+    third_ask = LimitOrder(50, Money(53), Side.SELL, 0, "C")
+    large_buy = LimitOrder(120, Money(53), Side.BUY, 0, "D")
 
     assert market.place_order(first_ask) == []
     assert market.place_order(second_ask) == []
@@ -270,8 +271,8 @@ def test_limit_order_partial_fill_remainder_posted(market: OrderBook) -> None:
     Verify that when a limit order is partially filled, the remaining volume
     is posted to the book as a resting order at the original limit price.
     """
-    resting_sell = LimitOrder(50, Money(100), Side.SELL, 0, "")
-    large_buy = LimitOrder(200, Money(100), Side.BUY, 0, "")
+    resting_sell = LimitOrder(50, Money(100), Side.SELL, 0, "A")
+    large_buy = LimitOrder(200, Money(100), Side.BUY, 0, "B")
 
     assert market.place_order(resting_sell) == []
     trades = market.place_order(large_buy)
@@ -282,7 +283,7 @@ def test_limit_order_partial_fill_remainder_posted(market: OrderBook) -> None:
 
     # The remaining 150 units should now be the best bid
     # We can verify by placing a small sell order
-    test_sell = LimitOrder(10, Money(100), Side.SELL, 0, "")
+    test_sell = LimitOrder(10, Money(100), Side.SELL, 0, "C")
     subsequent_trades = market.place_order(test_sell)
 
     assert len(subsequent_trades) == 1
@@ -296,8 +297,8 @@ def test_limit_order_partial_fill_remainder_posted(market: OrderBook) -> None:
 @pytest.mark.parametrize(
     "order",
     [
-        MarketOrder(100, Side.BUY, 0, ""),
-        MarketOrder(100, Side.SELL, 0, ""),
+        MarketOrder(100, Side.BUY, 0, "A"),
+        MarketOrder(100, Side.SELL, 0, "B"),
     ],
 )
 def test_market_order_no_liquidity(market: OrderBook, order: MarketOrder) -> None:
@@ -313,8 +314,8 @@ def test_full_fill_single_price(market: OrderBook) -> None:
     Verify that a market order fills completely at a single price level when
     sufficient liquidity exists at that price.
     """
-    limit_order = LimitOrder(50, Money(100), Side.SELL, 0, "")
-    market_order = MarketOrder(50, Side.BUY, 0, "")
+    limit_order = LimitOrder(50, Money(100), Side.SELL, 0, "A")
+    market_order = MarketOrder(50, Side.BUY, 0, "B")
 
     assert market.place_order(limit_order) == []
 
@@ -329,9 +330,9 @@ def test_full_fill_multiple_orders_same_price(market: OrderBook) -> None:
     Verify that a market order fills completely across multiple resting orders
     at the same price level, respecting time priority within the level.
     """
-    first_sell = LimitOrder(30, Money(100), Side.SELL, 0, "")
-    second_sell = LimitOrder(20, Money(100), Side.SELL, 0, "")
-    market_buy = MarketOrder(50, Side.BUY, 0, "")
+    first_sell = LimitOrder(30, Money(100), Side.SELL, 0, "A")
+    second_sell = LimitOrder(20, Money(100), Side.SELL, 0, "B")
+    market_buy = MarketOrder(50, Side.BUY, 0, "C")
 
     assert market.place_order(first_sell) == []
     assert market.place_order(second_sell) == []
@@ -351,9 +352,9 @@ def test_market_order_walk_through_two_levels(market: OrderBook) -> None:
     Verify that a market order walks through two price levels to achieve a
     complete fill, consuming liquidity at each level in price priority order.
     """
-    first_sell = LimitOrder(40, Money(100), Side.SELL, 0, "")
-    second_sell = LimitOrder(30, Money(101), Side.SELL, 0, "")
-    market_buy = MarketOrder(60, Side.BUY, 0, "")
+    first_sell = LimitOrder(40, Money(100), Side.SELL, 0, "A")
+    second_sell = LimitOrder(30, Money(101), Side.SELL, 0, "B")
+    market_buy = MarketOrder(60, Side.BUY, 0, "C")
 
     assert market.place_order(first_sell) == []
     assert market.place_order(second_sell) == []
@@ -375,12 +376,12 @@ def test_market_order_walk_through_four_levels(market: OrderBook) -> None:
     Verify that a market order walks through four price levels, filling at
     each level according to available liquidity until the order is satisfied.
     """
-    market.place_order(LimitOrder(10, Money(100), Side.SELL, 0, ""))
-    market.place_order(LimitOrder(20, Money(101), Side.SELL, 0, ""))
-    market.place_order(LimitOrder(30, Money(102), Side.SELL, 0, ""))
-    market.place_order(LimitOrder(40, Money(103), Side.SELL, 0, ""))
+    market.place_order(LimitOrder(10, Money(100), Side.SELL, 0, "A"))
+    market.place_order(LimitOrder(20, Money(101), Side.SELL, 0, "B"))
+    market.place_order(LimitOrder(30, Money(102), Side.SELL, 0, "C"))
+    market.place_order(LimitOrder(40, Money(103), Side.SELL, 0, "D"))
 
-    market_buy = MarketOrder(75, Side.BUY, 0, "")
+    market_buy = MarketOrder(75, Side.BUY, 0, "E")
     trades = market.place_order(market_buy)
 
     assert len(trades) == 4
@@ -398,10 +399,10 @@ def test_market_order_partial_fill_insufficient_liquidity(market: OrderBook) -> 
     Verify that a market order partially fills when available liquidity is
     insufficient. The unfilled portion is cancelled, not posted to the book.
     """
-    market.place_order(LimitOrder(50, Money(100), Side.SELL, 0, ""))
-    market.place_order(LimitOrder(30, Money(101), Side.SELL, 0, ""))
+    market.place_order(LimitOrder(50, Money(100), Side.SELL, 0, "A"))
+    market.place_order(LimitOrder(30, Money(101), Side.SELL, 0, "B"))
 
-    market_buy = MarketOrder(100, Side.BUY, 0, "")
+    market_buy = MarketOrder(100, Side.BUY, 0, "C")
     trades = market.place_order(market_buy)
 
     assert len(trades) == 2
@@ -414,10 +415,10 @@ def test_market_sell_into_bids(market: OrderBook) -> None:
     Verify that a market sell order executes against bid orders, starting
     with the best (highest) bid and walking down through price levels.
     """
-    market.place_order(LimitOrder(40, Money(99), Side.BUY, 0, ""))
-    market.place_order(LimitOrder(30, Money(98), Side.BUY, 0, ""))
+    market.place_order(LimitOrder(40, Money(99), Side.BUY, 0, "A"))
+    market.place_order(LimitOrder(30, Money(98), Side.BUY, 0, "B"))
 
-    market_sell = MarketOrder(50, Side.SELL, 0, "")
+    market_sell = MarketOrder(50, Side.SELL, 0, "C")
     trades = market.place_order(market_sell)
 
     assert len(trades) == 2
@@ -433,12 +434,12 @@ def test_market_sell_walks_down_bid_levels(market: OrderBook) -> None:
     Verify that a market sell order walks down through multiple bid levels,
     matching against progressively lower prices until fully filled.
     """
-    market.place_order(LimitOrder(25, Money(100), Side.BUY, 0, ""))
-    market.place_order(LimitOrder(25, Money(99), Side.BUY, 0, ""))
-    market.place_order(LimitOrder(25, Money(98), Side.BUY, 0, ""))
-    market.place_order(LimitOrder(25, Money(97), Side.BUY, 0, ""))
+    market.place_order(LimitOrder(25, Money(100), Side.BUY, 0, "A"))
+    market.place_order(LimitOrder(25, Money(99), Side.BUY, 0, "B"))
+    market.place_order(LimitOrder(25, Money(98), Side.BUY, 0, "C"))
+    market.place_order(LimitOrder(25, Money(97), Side.BUY, 0, "D"))
 
-    market_sell = MarketOrder(80, Side.SELL, 0, "")
+    market_sell = MarketOrder(80, Side.SELL, 0, "E")
     trades = market.place_order(market_sell)
 
     assert len(trades) == 4
@@ -453,9 +454,9 @@ def test_market_order_exact_liquidity_match(market: OrderBook) -> None:
     Verify that a market order matching exactly the available liquidity fills
     completely, leaving the opposite side of the book empty.
     """
-    market.place_order(LimitOrder(100, Money(100), Side.SELL, 0, ""))
+    market.place_order(LimitOrder(100, Money(100), Side.SELL, 0, "A"))
 
-    market_buy = MarketOrder(100, Side.BUY, 0, "")
+    market_buy = MarketOrder(100, Side.BUY, 0, "B")
     trades = market.place_order(market_buy)
 
     assert len(trades) == 1
@@ -468,9 +469,9 @@ def test_market_order_tiny_quantity(market: OrderBook) -> None:
     Verify that a very small market order executes correctly against large
     resting liquidity, consuming only the required minimal quantity.
     """
-    market.place_order(LimitOrder(1000, Money(100), Side.SELL, 0, ""))
+    market.place_order(LimitOrder(1000, Money(100), Side.SELL, 0, "A"))
 
-    market_buy = MarketOrder(1, Side.BUY, 0, "")
+    market_buy = MarketOrder(1, Side.BUY, 0, "B")
     trades = market.place_order(market_buy)
 
     assert len(trades) == 1
@@ -483,10 +484,10 @@ def test_market_order_clears_level_completely(market: OrderBook) -> None:
     Verify that when a market order completely exhausts a price level, the
     best price immediately moves to the next available level, creating a gap.
     """
-    market.place_order(LimitOrder(60, Money(100), Side.SELL, 0, ""))
-    market.place_order(LimitOrder(40, Money(105), Side.SELL, 0, ""))
+    market.place_order(LimitOrder(60, Money(100), Side.SELL, 0, "A"))
+    market.place_order(LimitOrder(40, Money(105), Side.SELL, 0, "B"))
 
-    market_buy = MarketOrder(60, Side.BUY, 0, "")
+    market_buy = MarketOrder(60, Side.BUY, 0, "C")
     trades = market.place_order(market_buy)
 
     assert len(trades) == 1
@@ -494,7 +495,7 @@ def test_market_order_clears_level_completely(market: OrderBook) -> None:
     assert trades[0].volume == 60
 
     # Verify best ask is now at 105
-    next_order = MarketOrder(1, Side.BUY, 0, "")
+    next_order = MarketOrder(1, Side.BUY, 0, "D")
     next_trades = market.place_order(next_order)
     assert next_trades[0].price == Money(105)
 
@@ -504,15 +505,15 @@ def test_multiple_small_market_orders_sequential(market: OrderBook) -> None:
     Verify that multiple sequential market orders execute correctly against
     a single large resting order, gradually consuming it over time.
     """
-    market.place_order(LimitOrder(100, Money(100), Side.SELL, 0, ""))
+    market.place_order(LimitOrder(100, Money(100), Side.SELL, 0, "A"))
 
-    trades1 = market.place_order(MarketOrder(30, Side.BUY, 0, ""))
+    trades1 = market.place_order(MarketOrder(30, Side.BUY, 0, "B"))
     assert len(trades1) == 1 and trades1[0].volume == 30
 
-    trades2 = market.place_order(MarketOrder(30, Side.BUY, 0, ""))
+    trades2 = market.place_order(MarketOrder(30, Side.BUY, 0, "C"))
     assert len(trades2) == 1 and trades2[0].volume == 30
 
-    trades3 = market.place_order(MarketOrder(30, Side.BUY, 0, ""))
+    trades3 = market.place_order(MarketOrder(30, Side.BUY, 0, "D"))
     assert len(trades3) == 1 and trades3[0].volume == 30
 
     # All should execute at price 100
@@ -524,11 +525,11 @@ def test_market_order_large_size_minimal_liquidity(market: OrderBook) -> None:
     Verify that a large market order against minimal liquidity fills only
     the available quantity, with the unfilled remainder cancelled.
     """
-    market.place_order(LimitOrder(5, Money(100), Side.SELL, 0, ""))
-    market.place_order(LimitOrder(5, Money(110), Side.SELL, 0, ""))
-    market.place_order(LimitOrder(5, Money(120), Side.SELL, 0, ""))
+    market.place_order(LimitOrder(5, Money(100), Side.SELL, 0, "A"))
+    market.place_order(LimitOrder(5, Money(110), Side.SELL, 0, "B"))
+    market.place_order(LimitOrder(5, Money(120), Side.SELL, 0, "C"))
 
-    market_buy = MarketOrder(1000, Side.BUY, 0, "")
+    market_buy = MarketOrder(1000, Side.BUY, 0, "D")
     trades = market.place_order(market_buy)
 
     assert len(trades) == 3
@@ -541,15 +542,15 @@ def test_market_orders_alternating_sides_with_spread(market: OrderBook) -> None:
     Verify that market orders on alternating sides execute correctly when a
     spread exists. Each order matches against its opposite side's best price.
     """
-    market.place_order(LimitOrder(50, Money(95), Side.BUY, 0, ""))
-    market.place_order(LimitOrder(50, Money(105), Side.SELL, 0, ""))
+    market.place_order(LimitOrder(50, Money(95), Side.BUY, 0, "A"))
+    market.place_order(LimitOrder(50, Money(105), Side.SELL, 0, "B"))
 
-    buy_trades = market.place_order(MarketOrder(20, Side.BUY, 0, ""))
+    buy_trades = market.place_order(MarketOrder(20, Side.BUY, 0, "C"))
     assert len(buy_trades) == 1
     assert buy_trades[0].price == Money(105)
     assert buy_trades[0].volume == 20
 
-    sell_trades = market.place_order(MarketOrder(20, Side.SELL, 0, ""))
+    sell_trades = market.place_order(MarketOrder(20, Side.SELL, 0, "D"))
     assert len(sell_trades) == 1
     assert sell_trades[0].price == Money(95)
     assert sell_trades[0].volume == 20
