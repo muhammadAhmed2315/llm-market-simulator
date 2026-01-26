@@ -88,6 +88,7 @@ class OrderBook:
 
             # Self-trade protection policy (Cancel Newest)
             if order.agent_id == best_order.agent_id:
+                logger.info("Self-trade detected, cancelling newest order")
                 self_trade = True
                 break
 
