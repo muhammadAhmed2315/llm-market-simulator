@@ -48,6 +48,10 @@ class MarketData:
         event_bus.subscribe(VolumeUpdated, self._on_volume_updated)
 
     @property
+    def current_price(self) -> Money | None:
+        return self._trades[-1].price if self._trades else None
+
+    @property
     def trade_views(self) -> list[TradeView]:
         return self._trade_views
 
@@ -158,5 +162,5 @@ class MarketData:
         else:
             return Signal.HOLD
 
-    def get_agent_trade_views(self, agent_id: str) -> list[TradeView]:
+    def get_agent_trade_views(self, agent_id: str) -> list[AgentTradeView]:
         return self._agent_trade_views[agent_id]
