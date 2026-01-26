@@ -60,6 +60,7 @@ class OrderBook:
         logger.info("Placing order: %s", order)
         fills: list[Trade] = []
         original_order_volume = order.volume
+        self_trade = False
 
         # Simplifies logic
         same_book = self._bid_side if order.side == Side.BUY else self._ask_side
@@ -83,6 +84,11 @@ class OrderBook:
             # If no matching price, can break out of the loop
             if not price_match:
                 logger.info("No matching orders remaining")
+                break
+
+            # Self-trade protection policy (Cancel Newest)
+            if order.agent_id == best_order.agent_id:
+                self_trade = True
                 break
 
             # Otherwise execute the trade
@@ -136,7 +142,7 @@ class OrderBook:
         # add it as a partial order onto the order book
         volume_filled = original_order_volume - order.volume
 
-        if isinstance(order, LimitOrder):
+        if isinstance(order, LimitOrder) and not self_trade:
             if order.volume > 0:
                 self._add_order_to_book(order, same_book)
                 logger.info(
