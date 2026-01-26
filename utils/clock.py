@@ -8,6 +8,11 @@ class TimeView(Protocol):
 
 class Clock:
     def __init__(self, initial_time: int = 0) -> None:
+        if not isinstance(initial_time, int) or isinstance(initial_time, bool):
+            raise TypeError("initial_time must be an int")
+        if initial_time < 0:
+            raise ValueError("initial_time must be non-negative")
+
         self._time = initial_time
 
     @property
