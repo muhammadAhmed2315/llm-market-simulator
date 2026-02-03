@@ -13,6 +13,7 @@ from market_engine.api.order_book import OrderBook
 from market_engine.events.event_bus import EventBus
 from simulation.agents import Agent
 from utils.clock import Clock
+import random
 
 
 class Simulation:
@@ -22,6 +23,22 @@ class Simulation:
     Manages time progression, agents, order book execution, news events, and market
     data updates.
     """
+
+    class NewsProcess:
+        """
+        Gaussian-based process for generating random news event values.
+        """
+
+        def __init__(self, mean: float, std_dev: float) -> None:
+            self._mean = mean
+            self._std_dev = std_dev
+
+        def generate_event(self) -> float:
+            """
+            Generate a single random event sampled from the configured Gaussian
+            distribution.
+            """
+            return random.gauss(self._mean, self._std_dev)
 
     def __init__(self) -> None:
         self.clock = Clock()
