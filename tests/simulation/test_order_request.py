@@ -7,12 +7,12 @@ from simulation.order_request import OrderRequest
 # ==============================
 # VALID ORDERS
 # ==============================
-def test_valid_hold_orders() -> None:
-    """Test that hold orders are valid with various attribute combinations."""
-    OrderRequest(side="hold")
-    OrderRequest(intent=None, side="hold")
-    OrderRequest(side="hold", size=None)
-    OrderRequest(side="hold", price=None)
+def test_valid_none_orders() -> None:
+    """Test that none orders are valid with various attribute combinations."""
+    OrderRequest(side="none")
+    OrderRequest(intent=None, side="none")
+    OrderRequest(side="none", size=None)
+    OrderRequest(side="none", price=None)
 
 
 def test_valid_market_buy_orders() -> None:
@@ -49,7 +49,7 @@ def test_invalid_side_orders() -> None:
         OrderRequest(side="SELL")
 
     with pytest.raises(ValueError):
-        OrderRequest(side="HOLD")
+        OrderRequest(side="NONE")
 
     with pytest.raises(ValueError):
         OrderRequest(side="random")
@@ -58,16 +58,16 @@ def test_invalid_side_orders() -> None:
         OrderRequest(side="")
 
 
-def test_invalid_hold_orders() -> None:
-    """Test that hold orders with intent or size/price parameters raise ValueError."""
+def test_invalid_none_orders() -> None:
+    """Test that none orders with intent or size/price parameters raise ValueError."""
     with pytest.raises(ValueError):
-        OrderRequest(intent="market", side="hold")
+        OrderRequest(intent="market", side="none")
 
     with pytest.raises(ValueError):
-        OrderRequest(side="hold", size=10)
+        OrderRequest(side="none", size=10)
 
     with pytest.raises(ValueError):
-        OrderRequest(side="hold", price=10)
+        OrderRequest(side="none", price=10)
 
 
 def test_invalid_intent_orders() -> None:

@@ -9,21 +9,21 @@ class OrderRequest:
     """
     Instruction from an agent to the simulator.
 
-    Specifies whether to buy, sell, or hold, and if applicable, the order type
+    Specifies whether to buy, sell, or none, and if applicable, the order type
     (market or limit) with the required parameters to construct an Order.
     """
 
-    side: Literal["buy", "sell", "hold"]
+    side: Literal["buy", "sell", "none"]
     intent: Literal["market", "limit", None] = None
     size: int | None = None
     price: Money | None = None
 
     def __post_init__(self):
-        """Enforces invariants for hold, market, and limit requests."""
-        if self.side not in ("buy", "sell", "hold"):
+        """Enforces invariants for none, market, and limit requests."""
+        if self.side not in ("buy", "sell", "none"):
             raise ValueError(f"invalid side for OrderRequest: {self.side}")
 
-        if self.side == "hold":
+        if self.side == "none":
             invalid = [
                 name
                 for name, value in {
@@ -36,7 +36,7 @@ class OrderRequest:
 
             if invalid:
                 raise ValueError(
-                    f"hold side of an OrderRequest cannot have values for: {', '.join(invalid)}"
+                    f"none side of an OrderRequest cannot have values for: {', '.join(invalid)}"
                 )
 
             return
