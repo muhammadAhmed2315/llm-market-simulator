@@ -110,7 +110,7 @@ class MarketData:
         Calculates the difference between a short and a long simple moving average of
         recent prices and generates a signal when the oscillator crosses zero:
         BUY on negative→positive crossover, SELL on positive→negative crossover,
-        otherwise HOLD.
+        otherwise NONE.
         """
         if short <= 0 or long <= 0:
             raise ValueError(
@@ -122,9 +122,9 @@ class MarketData:
             )
 
         # If not enough historical data to compute either short or long window, return
-        # HOLD signal
+        # NONE signal
         if len(self._trades) < short or len(self._trades) < long:
-            return TradeSignal.HOLD
+            return TradeSignal.NONE
 
         prices = [trade.price for trade in self._trades]
 
@@ -150,7 +150,7 @@ class MarketData:
         # If no previous value
         if (short, long) not in self._mao_previous:
             self._mao_previous[(short, long)] = oscillator
-            return TradeSignal.HOLD
+            return TradeSignal.NONE
 
         # If previous value, update previous and compute signal
         prev, curr = self._mao_previous[(short, long)], oscillator
@@ -161,7 +161,7 @@ class MarketData:
         elif prev > 0 and curr < 0:
             return TradeSignal.SELL
         else:
-            return TradeSignal.HOLD
+            return TradeSignal.NONE
 
     def get_agent_trade_views(self, agent_id: str) -> list[AgentTradeView]:
         return self._agent_trade_views[agent_id]
