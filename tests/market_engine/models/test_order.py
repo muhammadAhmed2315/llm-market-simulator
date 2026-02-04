@@ -27,7 +27,7 @@ def test_properties() -> None:
     """Verify that Order properties are correctly initialized and accessible."""
     order = LimitOrder(100, Money(100), Side.BUY, 0, "")
 
-    assert order.volume == 100
+    assert order.size == 100
     assert order.price == Money(100)
     assert order.side == Side.BUY
 
@@ -37,10 +37,10 @@ def test_valid_fills() -> None:
     order = LimitOrder(100, Money(100), Side.BUY, 0, "")
 
     order.fill(50)
-    assert order.volume == 50
+    assert order.size == 50
 
     order.fill(50)
-    assert order.volume == 0
+    assert order.size == 0
 
 
 def test_invalid_fills() -> None:

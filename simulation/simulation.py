@@ -8,6 +8,7 @@
 #    - Agent submits the order
 #    - Immediately process it in the order book
 # 5. End timestep, record closing price, returns, etc.
+import math
 import random
 from dataclasses import dataclass
 from typing import Callable
@@ -17,7 +18,7 @@ import numpy as np
 from market_engine.api.market_data import MarketData
 from market_engine.api.order_book import OrderBook
 from market_engine.events.event_bus import EventBus
-from simulation.agents import Agent
+from simulation.agents.agent import Agent
 from utils.clock import Clock
 
 
@@ -82,6 +83,7 @@ class Simulation:
         self, quantity: int, agent_class: type[Agent], agent_kwargs: dict
     ) -> None:
         """
+        # TODO: Is this really even necessary?
         Create and add multiple agents of the same class.
 
         Args:
@@ -118,7 +120,6 @@ class Simulation:
         Execute the simulation for a fixed number of timesteps.
         """
         news_events = self._generate_news_events(steps)
-        print(news_events)
 
     # =================
     # == PRIVATE API ==
@@ -131,10 +132,10 @@ class Simulation:
         curr_time = 0
         news_times = []
 
-        while curr_time < steps + 1:
+        while curr_time < steps:
             diff = self.news.timing_generator()
             curr_time += diff
-            if curr_time <= steps:
+            if curr_time < steps:
                 news_times.append(curr_time)
 
         return news_times
@@ -153,15 +154,19 @@ class Simulation:
         return res
 
 
-def testing():
+def main():
     # rng = np.random.default_rng(seed=42)
     # random.seed(42)
 
     simulation = Simulation()
-    foo = lambda: random.gauss(0, 0.1)
+    foo = lambda: random.gauss(mu=0, sigma=math.sqrt(0.1))
     bar = lambda: np.random.poisson(lam=10)
 
     news_config = NewsConfig(event_generator=foo, timing_generator=bar)
     simulation.configure_news(news_config)
 
     simulation.run(100)
+
+
+if __name__ == "__main__":
+    main()
