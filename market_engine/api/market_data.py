@@ -30,7 +30,7 @@ class MarketData:
         #   create an event for this
 
         # Core market data state: trade history, BBO, and order book depth
-        self.clock = clock_view
+        self._clock = clock_view
         self._trades: list[Trade] = []
         self._trade_views: list[TradeView] = []
         self._agent_trade_views: dict[str, list[AgentTradeView]] = defaultdict(list)
@@ -48,12 +48,19 @@ class MarketData:
         event_bus.subscribe(BBOUpdated, self._on_order_placed)
         event_bus.subscribe(VolumeUpdated, self._on_volume_updated)
 
+    # ================
+    # == PUBLIC API ==
+    # ================
     @property
     def current_price(self) -> Money | None:
         return self._trades[-1].price if self._trades else None
 
     @property
-    def trade_views(self) -> list[TradeView]:
+    def now(self) -> int:
+        return self._clock.now
+
+    @property
+    def all_trades(self) -> list[TradeView]:
         return self._trade_views
 
     @property
@@ -72,36 +79,8 @@ class MarketData:
     def ask_depth(self) -> VolumeMapView:
         return self._ask_depth
 
-    def _on_trade(self, event: TradeExecuted) -> None:
-        """
-        Handle a TradeExecuted event.
-
-        Appends the executed trade to the internal trade history.
-        """
-        self._trades.append(event.trade)
-        self._trade_views.append(event.trade.to_view())
-
-        maker_id, taker_id = event.trade.maker_agent_id, event.trade.taker_agent_id
-        self._agent_trade_views[maker_id].append(event.trade.to_agent_view(maker_id))
-        self._agent_trade_views[taker_id].append(event.trade.to_agent_view(taker_id))
-
-    def _on_order_placed(self, event: BBOUpdated) -> None:
-        """
-        Handle a BBOUpdated event.
-
-        Updates the best bid and best ask based on the latest order book state.
-        """
-        self._best_bid = event.best_bid
-        self._best_ask = event.best_ask
-
-    def _on_volume_updated(self, event: VolumeUpdated) -> None:
-        """
-        Handle a VolumeUpdated event.
-
-        Updates the bid and ask volume depth maps.
-        """
-        self._bid_depth = event.bid_depth
-        self._ask_depth = event.ask_depth
+    def get_personal_trades(self, agent_id: str) -> list[AgentTradeView]:
+        return self._agent_trade_views[agent_id]
 
     def moving_average_oscillator(self, short: int, long: int) -> TradeSignal:
         """
@@ -163,5 +142,36 @@ class MarketData:
         else:
             return TradeSignal.NONE
 
-    def get_agent_trade_views(self, agent_id: str) -> list[AgentTradeView]:
-        return self._agent_trade_views[agent_id]
+    # =================
+    # == PRIVATE API ==
+    # =================
+    def _on_trade(self, event: TradeExecuted) -> None:
+        """
+        Handle a TradeExecuted event.
+
+        Appends the executed trade to the internal trade history.
+        """
+        self._trades.append(event.trade)
+        self._trade_views.append(event.trade.to_view())
+
+        maker_id, taker_id = event.trade.maker_agent_id, event.trade.taker_agent_id
+        self._agent_trade_views[maker_id].append(event.trade.to_agent_view(maker_id))
+        self._agent_trade_views[taker_id].append(event.trade.to_agent_view(taker_id))
+
+    def _on_order_placed(self, event: BBOUpdated) -> None:
+        """
+        Handle a BBOUpdated event.
+
+        Updates the best bid and best ask based on the latest order book state.
+        """
+        self._best_bid = event.best_bid
+        self._best_ask = event.best_ask
+
+    def _on_volume_updated(self, event: VolumeUpdated) -> None:
+        """
+        Handle a VolumeUpdated event.
+
+        Updates the bid and ask volume depth maps.
+        """
+        self._bid_depth = event.bid_depth
+        self._ask_depth = event.ask_depth
