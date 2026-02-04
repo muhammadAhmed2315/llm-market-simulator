@@ -2,6 +2,8 @@ from dataclasses import dataclass
 from typing import Literal
 
 from market_engine.models.money import Money
+from utils.order import LimitOrder, MarketOrder, OrderBase
+from utils.side import Side
 
 
 @dataclass
@@ -70,4 +72,27 @@ class OrderRequest:
         if self.intent == "limit" and self.price <= Money(0):
             raise ValueError(
                 f"price must be strictly positive for limit {self.side} OrderRequests: {self.price}"
+            )
+
+    def to_order(self, timestamp: int, agent_id: str) -> OrderBase | None:
+        """
+        Converts the OrderRequest into an executable Order.
+        """
+        if self.side == "none":
+            return None
+
+        if self.intent == "market":
+            return MarketOrder(
+                volume=self.size,
+                side=Side.BUY if self.side == "buy" else Side.SELL,
+                timestamp=timestamp,
+                agent_id=agent_id,
+            )
+        elif self.intent == "limit":
+            return LimitOrder(
+                volume=self.size,
+                price=self.price,
+                side=Side.BUY if self.side == "buy" else Side.SELL,
+                timestamp=timestamp,
+                agent_id=agent_id,
             )
