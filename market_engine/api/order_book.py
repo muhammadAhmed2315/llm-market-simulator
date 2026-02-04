@@ -59,7 +59,7 @@ class OrderBook:
         """
         logger.info("Placing order: %s", order)
         fills: list[Trade] = []
-        original_order_volume = order.volume
+        original_order_size = order.size
         self_trade = False
 
         # Simplifies logic
@@ -68,7 +68,7 @@ class OrderBook:
 
         # While the order is not filled and there are orders on the opposite side of
         # the order book
-        while order.volume > 0 and len(opposite_book) > 0:
+        while order.size > 0 and len(opposite_book) > 0:
             # Find out if there is a matching price on the other side of the book
             best_order = (
                 self._get_best_ask() if order.side == Side.BUY else self._get_best_bid()
@@ -94,11 +94,9 @@ class OrderBook:
 
             # Otherwise execute the trade
             trade_price = best_order.price
-            trade_volume = min(order.volume, best_order.volume)
+            trade_volume = min(order.size, best_order.size)
             order_count_decrement = (
-                1
-                if trade_volume == order.volume and isinstance(order, LimitOrder)
-                else 0
+                1 if trade_volume == order.size and isinstance(order, LimitOrder) else 0
             )
             order.fill(trade_volume)
             best_order.fill(trade_volume)
@@ -135,52 +133,52 @@ class OrderBook:
 
             # If the opposite order has been fulfilled, then remove it from the order
             # book
-            if best_order.volume == 0:
+            if best_order.size == 0:
                 logger.info("Order filled: %s", best_order.short_id)
                 self._cancel_order(best_order.id)
 
         # If the current order is a limit order and it has not been fully filled, then
         # add it as a partial order onto the order book
-        volume_filled = original_order_volume - order.volume
+        volume_filled = original_order_size - order.size
 
         if isinstance(order, LimitOrder) and not self_trade:
-            if order.volume > 0:
+            if order.size > 0:
                 self._add_order_to_book(order, same_book)
                 logger.info(
                     "Adding remaining order to the OrderBook: %s (filled %s/%s)",
                     order.short_id,
                     volume_filled,
-                    original_order_volume,
+                    original_order_size,
                 )
             else:
                 logger.info(
                     "Order filled: %s (filled %s/%s)",
                     order.short_id,
                     volume_filled,
-                    original_order_volume,
+                    original_order_size,
                 )
         else:
-            if order.volume == original_order_volume:
+            if order.size == original_order_size:
                 logger.info(
                     "No depth on %s side of the order book, cancelling order: %s (filled %s/%s)",
                     order.side,
                     order.short_id,
                     volume_filled,
-                    original_order_volume,
+                    original_order_size,
                 )
-            elif order.volume > 0:
+            elif order.size > 0:
                 logger.info(
                     "Cancelling remaining order: %s (filled %s/%s)",
                     order.short_id,
                     volume_filled,
-                    original_order_volume,
+                    original_order_size,
                 )
             else:
                 logger.info(
                     "Order filled: %s (filled %s/%s)",
                     order.short_id,
                     volume_filled,
-                    original_order_volume,
+                    original_order_size,
                 )
 
         # Emit an event to the MarketData class
@@ -217,7 +215,7 @@ class OrderBook:
         volume_map = self._bid_depth if order.side == Side.BUY else self._ask_depth
 
         # Update the volume_map
-        volume_map.increment(order.price, order.volume, 1)
+        volume_map.increment(order.price, order.size, 1)
 
         logger.debug(
             "Updated volume: %s | orders: %d @ %s (%s)",
@@ -281,9 +279,9 @@ class OrderBook:
 
         # Remove volume
         if order.side == Side.BUY:
-            self._bid_depth.decrement(order.price, order.volume, 1)
+            self._bid_depth.decrement(order.price, order.size, 1)
         else:
-            self._ask_depth.decrement(order.price, order.volume, 1)
+            self._ask_depth.decrement(order.price, order.size, 1)
 
         # Delete the queue if its length == 0
         book = self._bid_side if order.side == Side.BUY else self._ask_side
@@ -312,7 +310,7 @@ class OrderBook:
             node = queue._head.next
             while node is not None:
                 order = node.value
-                sell_rows.append(f"{order.volume} @ {price} ({order.id[:8]})")
+                sell_rows.append(f"{order.size} @ {price} ({order.id[:8]})")
                 node = node.next
 
         # Collect buy orders (descending prices)
@@ -320,7 +318,7 @@ class OrderBook:
             node = queue._head.next
             while node is not None:
                 order = node.value
-                buy_rows.append(f"{order.volume} @ {price} ({order.id[:8]})")
+                buy_rows.append(f"{order.size} @ {price} ({order.id[:8]})")
                 node = node.next
 
         max_rows = max(len(buy_rows), len(sell_rows), 1)
