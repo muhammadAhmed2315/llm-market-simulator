@@ -81,7 +81,7 @@ class TechnicalAgent(Agent):
         self._profit_taking_active = False
 
     @override
-    def decide(self, market_data: MarketData) -> OrderRequest:
+    def decide(self, market_data: MarketData, news: NewsEvent | None) -> OrderRequest:
         """
         Make a trading decision based on the Moving Average Oscillator strategy and
         profit-taking logic.
@@ -189,6 +189,7 @@ class FundamentalAgent(Agent):
         x_market: float,
         lambda_limit: float,
     ):
+        super().__init__()
         self.p_active = p_active
         self.p_f = intial_p_f
         self.sigma_delta_p_f = sigma_delta_p_f
@@ -259,7 +260,7 @@ class FundamentalAgent(Agent):
                 return OrderRequest(
                     side="buy",
                     intent="limit",
-                    price=self._compute_limit_price(mu_spread, "buy"),
+                    price=Money(self._compute_limit_price(mu_spread, TradeSignal.BUY)),
                     size=1,
                 )
 
@@ -270,7 +271,7 @@ class FundamentalAgent(Agent):
                 return OrderRequest(
                     side="sell",
                     intent="limit",
-                    price=self._compute_limit_price(mu_spread, "sell"),
+                    price=Money(self._compute_limit_price(mu_spread, TradeSignal.SELL)),
                     size=1,
                 )
 
