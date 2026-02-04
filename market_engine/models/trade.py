@@ -1,7 +1,6 @@
 from dataclasses import dataclass
 
-from market_engine.models.side import Side
-
+from utils.side import Side
 from .money import Money
 
 

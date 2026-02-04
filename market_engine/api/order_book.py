@@ -10,9 +10,9 @@ from ..datastructures.volume_map import VolumeMap
 from ..events.event_bus import EventBus
 from ..events.event_types import BBOUpdated, TradeExecuted, VolumeUpdated
 from ..models.money import Money
-from ..models.order import LimitOrder, MarketOrder, OrderBase
-from ..models.order_view import TView
-from ..models.side import Side
+from utils.order import LimitOrder, MarketOrder, OrderBase
+from utils.order_view import TView
+from utils.side import Side
 from ..models.trade import Trade
 
 logger = logging.getLogger(__name__)

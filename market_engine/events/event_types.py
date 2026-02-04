@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 
 from ..datastructures.volume_map import VolumeMapView
-from ..models.order_view import TView
+from utils.order_view import TView
 from ..models.trade import Trade
 
 

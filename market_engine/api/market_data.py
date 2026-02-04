@@ -1,6 +1,4 @@
 from collections import defaultdict
-from enum import Enum
-from typing import Literal
 
 from sortedcontainers import SortedDict
 
@@ -11,7 +9,7 @@ from ..datastructures.volume_map import VolumeMapView
 from ..events.event_bus import EventBus
 from ..events.event_types import BBOUpdated, TradeExecuted, VolumeUpdated
 from ..models.money import Money
-from ..models.order_view import TView
+from utils.order_view import TView
 from ..models.trade import AgentTradeView, Trade, TradeView
 
 

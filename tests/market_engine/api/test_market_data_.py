@@ -4,8 +4,8 @@ from market_engine.api.market_data import MarketData
 from market_engine.api.order_book import OrderBook
 from market_engine.events.event_bus import EventBus
 from market_engine.models.money import Money
-from market_engine.models.order import LimitOrder, MarketOrder
-from market_engine.models.side import Side
+from utils.order import LimitOrder, MarketOrder
+from utils.side import Side
 from market_engine.models.trade import Trade
 from market_engine.models.trade_signal import TradeSignal
 from utils.clock import Clock
