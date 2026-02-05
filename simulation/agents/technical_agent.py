@@ -1,12 +1,11 @@
-from decimal import Decimal
 from typing import override
 
 from market_engine.api.market_data import MarketData
-from utils.side import Side
 from market_engine.models.trade_signal import TradeSignal
 from simulation.agents.agent import Agent, MaoExecutionState
+from simulation.news_event import NewsEvent
 from simulation.order_request import OrderRequest
-from simulation.simulation import NewsEvent
+from utils.side import Side
 
 
 class TechnicalAgent(Agent):
@@ -26,7 +25,7 @@ class TechnicalAgent(Agent):
         Window size for the fast moving average; captures short-term trends.
     long_window : int
         Window size for the slow moving average; captures long-term trends.
-    gamma (γ) : Decimal
+    gamma (γ) : float
         Profit taking threshold. Used to compute whether an agent should engage in
         profit taking or not.
     t_wait : int
@@ -45,7 +44,7 @@ class TechnicalAgent(Agent):
         self,
         short_window: int,
         long_window: int,
-        gamma: Decimal,
+        gamma: float,
         t_wait: int,
     ):
         super().__init__()
