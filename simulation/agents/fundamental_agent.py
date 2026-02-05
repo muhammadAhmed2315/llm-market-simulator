@@ -6,8 +6,8 @@ from market_engine.api.market_data import MarketData
 from market_engine.models.money import Money
 from market_engine.models.trade_signal import TradeSignal
 from simulation.agents.agent import Agent
+from simulation.news_event import NewsEvent
 from simulation.order_request import OrderRequest
-from simulation.simulation import NewsEvent
 
 
 class FundamentalAgent(Agent):
@@ -65,13 +65,13 @@ class FundamentalAgent(Agent):
     ):
         super().__init__()
         self.p_active = p_active
-        self.p_f = intial_p_f
+        self.p_f = Money(intial_p_f)
         self.sigma_delta_p_f = sigma_delta_p_f
         self.x_opinion = x_opinion
         self.x_market = x_market
         self.lambda_limit = lambda_limit
 
-    def _compute_limit_price(self, mu_spread: float, order_type: TradeSignal) -> float:
+    def _compute_limit_price(self, mu_spread: float, order_type: TradeSignal) -> Money:
         """
         Compute the price for a limit order using a shifted exponential distribution,
         as described in the paper.
@@ -81,19 +81,20 @@ class FundamentalAgent(Agent):
             raise ValueError("order_type cannot be TradeSignal.NONE")
 
         # exponential distance
-        d = random.expovariate(self.lambda_limit)
+        d = Money(random.expovariate(self.lambda_limit))
 
         if order_type == TradeSignal.BUY:
             price = mu_spread - d
-            while price < 0:  # matches their reflection loop
-                d = random.expovariate(self.lambda_limit)
+            while price < Money(0):  # matches their reflection loop
+                d = Money(random.expovariate(self.lambda_limit))
                 price = mu_spread - d
         else:
             price = mu_spread + d
 
-        return round(price, 2)  # Is rounding necessary?
+        return price
+        # return round(price, 2)  # Is rounding necessary?
 
-    @override
+    @override  # TODO: Update `news` to be float instead of NewsEvent
     def decide(self, market_data: MarketData, news: NewsEvent | None) -> OrderRequest:
         """
         Make a trading decision based on the agent's estimated fundamental price of the
@@ -113,6 +114,10 @@ class FundamentalAgent(Agent):
             return OrderRequest("none")
 
         # Store for later
+        # TODO: Figure out if the following two lines should exist
+        if market_data.best_ask is None or market_data.best_bid is None:
+            return OrderRequest("none")
+
         best_ask = market_data.best_ask.price
         best_bid = market_data.best_bid.price
 
@@ -134,7 +139,7 @@ class FundamentalAgent(Agent):
                 return OrderRequest(
                     side="buy",
                     intent="limit",
-                    price=Money(self._compute_limit_price(mu_spread, TradeSignal.BUY)),
+                    price=self._compute_limit_price(mu_spread, TradeSignal.BUY),
                     size=1,
                 )
 
@@ -145,7 +150,7 @@ class FundamentalAgent(Agent):
                 return OrderRequest(
                     side="sell",
                     intent="limit",
-                    price=Money(self._compute_limit_price(mu_spread, TradeSignal.SELL)),
+                    price=self._compute_limit_price(mu_spread, TradeSignal.SELL),
                     size=1,
                 )
 
