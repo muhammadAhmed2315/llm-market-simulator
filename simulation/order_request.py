@@ -83,14 +83,14 @@ class OrderRequest:
 
         if self.intent == "market":
             return MarketOrder(
-                volume=self.size,
+                size=self.size,
                 side=Side.BUY if self.side == "buy" else Side.SELL,
                 timestamp=timestamp,
                 agent_id=agent_id,
             )
         elif self.intent == "limit":
             return LimitOrder(
-                volume=self.size,
+                size=self.size,
                 price=self.price,
                 side=Side.BUY if self.side == "buy" else Side.SELL,
                 timestamp=timestamp,
