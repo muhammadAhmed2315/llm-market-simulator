@@ -4,8 +4,9 @@ from typing import Mapping
 
 from sortedcontainers import SortedDict
 
-from ..models.money import Money
 from utils.side import Side
+
+from ..models.money import Money
 
 type VolumeMapView = Mapping[Money, VolumeStats]
 

@@ -2,10 +2,10 @@ import uuid
 from abc import ABC, abstractmethod
 from typing import Generic, override
 
-
 from market_engine.models.money import Money
-from .order_view import LimitOrderView, MarketOrderView, TView
 from utils.side import Side
+
+from .order_view import LimitOrderView, MarketOrderView, TView
 
 
 class OrderBase(ABC, Generic[TView]):

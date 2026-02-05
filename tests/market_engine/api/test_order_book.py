@@ -3,9 +3,9 @@ import pytest
 from market_engine.api.order_book import OrderBook
 from market_engine.events.event_bus import EventBus
 from market_engine.models.money import Money
+from utils.clock import Clock
 from utils.order import LimitOrder, MarketOrder
 from utils.side import Side
-from utils.clock import Clock
 
 
 # ==============================

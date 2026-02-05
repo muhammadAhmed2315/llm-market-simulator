@@ -3,6 +3,9 @@ import logging
 from sortedcontainers import SortedDict
 
 from utils.clock import ClockView
+from utils.order import LimitOrder, MarketOrder, OrderBase
+from utils.order_view import TView
+from utils.side import Side
 
 from ..datastructures.dll_node import DLLNode
 from ..datastructures.time_priority_queue import TimePriorityQueue
@@ -10,9 +13,6 @@ from ..datastructures.volume_map import VolumeMap
 from ..events.event_bus import EventBus
 from ..events.event_types import BBOUpdated, TradeExecuted, VolumeUpdated
 from ..models.money import Money
-from utils.order import LimitOrder, MarketOrder, OrderBase
-from utils.order_view import TView
-from utils.side import Side
 from ..models.trade import Trade
 
 logger = logging.getLogger(__name__)

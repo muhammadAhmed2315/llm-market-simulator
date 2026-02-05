@@ -4,12 +4,12 @@ from sortedcontainers import SortedDict
 
 from market_engine.models.trade_signal import TradeSignal
 from utils.clock import ClockView
+from utils.order_view import TView
 
 from ..datastructures.volume_map import VolumeMapView
 from ..events.event_bus import EventBus
 from ..events.event_types import BBOUpdated, TradeExecuted, VolumeUpdated
 from ..models.money import Money
-from utils.order_view import TView
 from ..models.trade import AgentTradeView, Trade, TradeView
 
 
