@@ -55,6 +55,11 @@ class OrderBook:
         priority. Executes trades until the order is filled, no matching prices remain,
         or the opposite book is empty.
 
+        Self-trade cancellation policy: Cancel Newest (CN). The incoming order may
+        be partially filled against orders from other agents. If the order would
+        then match against an existing order from the same agent, the remaining
+        unfilled portion is cancelled and not added to the book.
+
         Remaining volume is added to the appropriate book.
         """
         logger.info("Placing order: %s", order)
@@ -69,11 +74,13 @@ class OrderBook:
         # While the order is not filled and there are orders on the opposite side of
         # the order book
         while order.size > 0 and len(opposite_book) > 0:
-            # Find out if there is a matching price on the other side of the book
+            # Get best order on opposite side of the book
             best_order = (
                 self._get_best_ask() if order.side == Side.BUY else self._get_best_bid()
             )
 
+            # Find out if there is a price match with the best order (on the opposite
+            # side of the book)
             if isinstance(order, MarketOrder):
                 price_match = True
             elif order.side == Side.BUY:
@@ -81,7 +88,7 @@ class OrderBook:
             else:
                 price_match = best_order.price >= order.price
 
-            # If no matching price, can break out of the loop
+            # If no matching price, break out of the loop
             if not price_match:
                 logger.info("No matching orders remaining")
                 break
