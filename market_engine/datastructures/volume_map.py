@@ -52,7 +52,9 @@ class VolumeStats:
 class VolumeMap:
     def __init__(self, side: Side) -> None:
         """Create a volume map for a specific market side."""
-        self._volume_map: SortedDict[Money, _MutableVolumeStats] = SortedDict()
+        self._volume_map: SortedDict[Money, _MutableVolumeStats] = SortedDict(
+            lambda x: -x.amount if side == Side.BUY else x.amount
+        )
         self._side = side
 
     def get_volume(self, money: Money) -> int:
@@ -91,8 +93,11 @@ class VolumeMap:
         - values are immutable VolumeStats
         """
         snapshot = SortedDict(
-            (money, VolumeStats(stats.total_volume, stats.order_count))
-            for money, stats in self._volume_map.items()
+            lambda key: -key.amount if self._side == Side.BUY else key.amount,
+            (
+                (money, VolumeStats(stats.total_volume, stats.order_count))
+                for money, stats in self._volume_map.items()
+            ),
         )
         return MappingProxyType(snapshot)
 
