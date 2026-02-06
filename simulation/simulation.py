@@ -8,18 +8,21 @@
 #    - Agent submits the order
 #    - Immediately process it in the order book
 # 5. End timestep, record closing price, returns, etc.
-import math
 import random
 from dataclasses import dataclass
 from typing import Callable
 
-import numpy as np
-
 from market_engine.api.market_data import MarketData
 from market_engine.api.order_book import OrderBook
 from market_engine.events.event_bus import EventBus
+from market_engine.models.money import Money
 from simulation.agents.agent import Agent
+from simulation.agents.fundamental_agent import FundamentalAgent
+from simulation.news_event import NewsEvent
+from simulation.simulation_stats import SimulationStats
 from utils.clock import Clock
+from utils.order import LimitOrder, OrderBase
+from utils.side import Side
 
 
 @dataclass
@@ -39,23 +42,6 @@ class NewsConfig:
     timing_generator: Callable[..., int]
 
 
-@dataclass
-class NewsEvent:
-    """
-    Represents a single news occurrence.
-
-    Attributes
-    ----------
-    time : int
-        Simulation timestep at which the news occurs.
-    value : float
-        Magnitude or signal of the event.
-    """
-
-    time: int
-    value: float
-
-
 class Simulation:
     """
     Coordinates the full market simulation.
@@ -71,6 +57,7 @@ class Simulation:
         self.market_data = MarketData(self.event_bus, self.clock.get_clock_view())
         self.agents: list[Agent] = []
         self.news: NewsConfig | None = None
+        self.stats = SimulationStats()
 
     # ================
     # == PUBLIC API ==
@@ -119,11 +106,103 @@ class Simulation:
         """
         Execute the simulation for a fixed number of timesteps.
         """
+        # Shuffle list of agents
+        shuffled_agents = random.sample(self.agents, k=len(self.agents))
+
+        # Create empty order queue (.append and .popleft)
+        # TODO: Maybe make this a dataclass
+        order_queue: list[OrderBase] = []
+
+        # Generate news events
         news_events = self._generate_news_events(steps)
+        news_pointer = 0
+
+        self._initialise_order_book()
+
+        # Main simulation loop
+        for i in range(steps):
+            if i % 1000 == 0:
+                print(f"{i}/{steps}")
+
+            # print("BID SIDE")
+            # print(self.order_book._bid_depth)
+            # print("ASK SIDE")
+            # print(self.order_book._ask_depth)
+
+            # Get the news event
+            news = None
+            if news_pointer < len(news_events) and news_events[news_pointer].time == i:
+                news = news_events[news_pointer]
+                news_pointer += 1
+
+            # Iterate over each agent and call `decide()`
+            for agent in shuffled_agents:
+                order_request = agent.decide(market_data=self.market_data, news=news)
+                order = order_request.to_order(timestamp=i, agent_id=agent.id)
+                if order is not None:
+                    order_queue.append(order)
+
+            # Shuffle the order queue
+            random.shuffle(order_queue)
+
+            # TODO: Consider using a queue instead (though orders are shuffled); maybe
+            #       could just replace with a stack
+            open, high, low, close = Money(0), Money(0), Money(10000000), Money(0)
+            for j, order in enumerate(order_queue):
+                self.order_book.place_order(order)
+                if j == 0:
+                    open = self.market_data.current_price
+                elif j == len(order_queue) - 1:
+                    close = self.market_data.current_price
+
+                if self.market_data.current_price is not None:
+                    high = max(high, self.market_data.current_price)
+                    low = min(low, self.market_data.current_price)
+
+            self.stats.record_closing_price(
+                timestamp=i, price=self.market_data.current_price
+            )
+            self.stats.record_ohlc_price(i, open, high, low, close)
+
+            order_queue.clear()
+
+        print("Done")
 
     # =================
     # == PRIVATE API ==
     # =================
+    def _initialise_order_book(self) -> None:
+        offset: float = 1  # TODO: Figure out this configuration variable
+
+        fundamental_agents = [
+            agent for agent in self.agents if isinstance(agent, FundamentalAgent)
+        ]
+        mid_price = sum([agent.p_f for agent in fundamental_agents]) / len(
+            fundamental_agents
+        )
+
+        for agent in fundamental_agents:
+            if agent.p_f > mid_price:
+                self.order_book.place_order(
+                    LimitOrder(
+                        size=1,
+                        price=mid_price - Money(random.uniform(0, offset)),
+                        side=Side.BUY,
+                        timestamp=0,
+                        agent_id=agent.id,
+                    )
+                )
+            else:
+                self.order_book.place_order(
+                    LimitOrder(
+                        size=1,
+                        price=mid_price + Money(random.uniform(0, offset)),
+                        side=Side.SELL,
+                        timestamp=0,
+                        agent_id=agent.id,
+                    )
+                )
+
     def _generate_news_times(self, steps: int) -> list[int]:
         """
         Given a simulation running for `steps` steps, this function returns a list of
@@ -152,21 +231,3 @@ class Simulation:
             value = self.news.event_generator()
             res.append(NewsEvent(time, value))
         return res
-
-
-def main():
-    # rng = np.random.default_rng(seed=42)
-    # random.seed(42)
-
-    simulation = Simulation()
-    foo = lambda: random.gauss(mu=0, sigma=math.sqrt(0.1))
-    bar = lambda: np.random.poisson(lam=10)
-
-    news_config = NewsConfig(event_generator=foo, timing_generator=bar)
-    simulation.configure_news(news_config)
-
-    simulation.run(100)
-
-
-if __name__ == "__main__":
-    main()
