@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from itertools import islice
 from types import MappingProxyType
 from typing import Mapping
 
@@ -94,9 +95,12 @@ class VolumeMap:
         """
         snapshot = SortedDict(
             lambda key: -key.amount if self._side == Side.BUY else key.amount,
-            (
-                (money, VolumeStats(stats.total_volume, stats.order_count))
-                for money, stats in self._volume_map.items()
+            islice(
+                (
+                    (money, VolumeStats(stats.total_volume, stats.order_count))
+                    for money, stats in self._volume_map.items()
+                ),
+                5,  # CONFIG VALUE
             ),
         )
         return MappingProxyType(snapshot)
