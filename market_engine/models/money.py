@@ -1,12 +1,14 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from decimal import Decimal, getcontext
+from decimal import ROUND_HALF_EVEN, Decimal, getcontext
 from functools import total_ordering
 from typing import Any
 
 # sensible default precision for money
 getcontext().prec = 28
+
+TWO_PLACES = Decimal("0.01")
 
 
 @total_ordering
@@ -16,20 +18,26 @@ class Money:
     Immutable value object used to represent a monetary amount.
 
     Internally uses Decimal for exact arithmetic and predictable behaviour.
-    Supports comparison, addition, subtraction, and multiplication (by integers).
+    Values are always stored quantized to two decimal places; intermediate
+    arithmetic is carried out at full Decimal precision before the result
+    is quantized on construction.
+
+    Supports comparison, addition, subtraction, and multiplication (by scalars).
 
     Attributes:
-        amount (Decimal): The monetary value represented by this object.
+        amount (Decimal): The monetary value, always quantized to 2 d.p.
     """
 
     amount: Decimal
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
         """
-        Normalises and validates the monetary amount after initialisation.
+        Normalises, validates, and quantizes the monetary amount after
+        initialisation.
 
-        Ensures the provided value is a `Decimal` instance, and ensures the value is
-        not a NaN or infinite value.
+        Ensures the provided value is converted to a `Decimal`, rejects NaN
+        and infinite values, and rounds to two decimal places using
+        banker's rounding (ROUND_HALF_EVEN).
         """
         if isinstance(self.amount, bool):
             raise TypeError("Money cannot be constructed from bool")
@@ -40,12 +48,17 @@ class Money:
             value = Decimal(str(self.amount))
         else:
             value = Decimal(self.amount)
-        object.__setattr__(self, "amount", value)
 
-        if self.amount.is_nan():
+        if value.is_nan():
             raise ValueError("Money amount cannot be NaN")
-        if self.amount.is_infinite():
+        if value.is_infinite():
             raise ValueError("Money amount must be finite")
+
+        object.__setattr__(
+            self, "amount", value.quantize(TWO_PLACES, rounding=ROUND_HALF_EVEN)
+        )
+
+    # --- comparison -----------------------------------------------------------
 
     def __eq__(self, other: Any) -> bool:
         if isinstance(other, Money):
@@ -57,6 +70,8 @@ class Money:
             return self.amount < other.amount
         return NotImplemented
 
+    # --- arithmetic -----------------------------------------------------------
+
     def __add__(self, other: Money) -> Money:
         if isinstance(other, Money):
             return Money(self.amount + other.amount)
@@ -65,7 +80,7 @@ class Money:
     def __radd__(self, other: Money | int) -> Money:
         if other == 0:
             return self
-        elif isinstance(other, Money):
+        if isinstance(other, Money):
             return self.__add__(other)
         return NotImplemented
 
@@ -74,25 +89,42 @@ class Money:
             return Money(self.amount - other.amount)
         return NotImplemented
 
-    def __mul__(self, other: int | Decimal) -> Money:
+    def __mul__(self, other: int | Decimal | float) -> Money:
         if isinstance(other, bool):
             return NotImplemented
-        if isinstance(other, (int, Decimal)):
-            multiplier = Decimal(other)
+        if isinstance(other, (int, Decimal, float)):
+            multiplier = (
+                Decimal(str(other)) if isinstance(other, float) else Decimal(other)
+            )
             return Money(self.amount * multiplier)
         return NotImplemented
 
-    def __rmul__(self, other: int | Decimal) -> Money:
+    def __rmul__(self, other: int | Decimal | float) -> Money:
         if isinstance(other, bool):
             return NotImplemented
-        if isinstance(other, (int, Decimal)):
+        if isinstance(other, (int, Decimal, float)):
             return self.__mul__(other)
         return NotImplemented
 
-    def __truediv__(self, other: int) -> Money:
-        if isinstance(other, int):
-            return self.amount / other
+    def __truediv__(self, other: int | Decimal | float | Money) -> Money | Decimal:
+        if isinstance(other, bool):
+            return NotImplemented
+        if isinstance(other, Money):
+            # ratio – full precision, not Money
+            return self.amount / other.amount
+        if isinstance(other, (int, Decimal, float)):
+            divisor = (
+                Decimal(str(other)) if isinstance(other, float) else Decimal(other)
+            )
+            return Money(self.amount / divisor)
         return NotImplemented
 
+    # --- display --------------------------------------------------------------
+
     def __str__(self) -> str:
-        return f"Money({self.amount})"
+        # return f"Money({self.amount})"
+        return f"${self.amount}"
+
+    def __repr__(self) -> str:
+        # return f"Money({self.amount})"
+        return f"${self.amount}"
