@@ -107,7 +107,7 @@ class FundamentalAgent(Agent):
             news_impact = random.gauss(
                 mu=news.value, sigma=math.sqrt(self.sigma_delta_p_f)
             )
-            self.p_f += news_impact
+            self.p_f += Money(news_impact)
 
         # Decide if the agent is active
         if not random.random() < self.p_active:
