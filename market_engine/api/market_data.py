@@ -180,4 +180,10 @@ class MarketData:
         self._ask_depth = event.ask_depth
 
     def _on_tick(self, event: TimestepTick) -> None:
+        """
+        Handle a TimestepTick event.
+
+        Clears the moving average oscillator cache so that values are
+        recomputed fresh each timestep.
+        """
         self._mao_cache.clear()

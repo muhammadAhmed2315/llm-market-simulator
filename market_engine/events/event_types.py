@@ -8,6 +8,16 @@ from ..models.trade import Trade
 
 @dataclass(frozen=True)
 class TimestepTick:
+    """
+    Event representing the advancement of the simulation clock.
+
+    This event is emitted at the start of each new timestep, allowing subscribers
+    to perform per-tick updates such as clearing caches or recording state.
+
+    Attributes:
+        step (int): The current simulation timestep index.
+    """
+
     step: int
 
 
