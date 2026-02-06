@@ -15,6 +15,7 @@ from typing import Callable
 from market_engine.api.market_data import MarketData
 from market_engine.api.order_book import OrderBook
 from market_engine.events.event_bus import EventBus
+from market_engine.events.event_types import TimestepTick
 from market_engine.models.money import Money
 from simulation.agents.agent import Agent
 from simulation.agents.fundamental_agent import FundamentalAgent
@@ -124,10 +125,9 @@ class Simulation:
             if i % 1000 == 0:
                 print(f"{i}/{steps}")
 
-            # print("BID SIDE")
-            # print(self.order_book._bid_depth)
-            # print("ASK SIDE")
-            # print(self.order_book._ask_depth)
+            # Publish an event to let MarketData know that the simulation has moved to
+            # the next timestep
+            self.event_bus.publish(TimestepTick(step=i))
 
             # Get the news event
             news = None

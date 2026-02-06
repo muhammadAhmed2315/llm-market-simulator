@@ -8,7 +8,7 @@ from utils.order_view import TView
 
 from ..datastructures.volume_map import VolumeMapView
 from ..events.event_bus import EventBus
-from ..events.event_types import BBOUpdated, TradeExecuted, VolumeUpdated
+from ..events.event_types import BBOUpdated, TimestepTick, TradeExecuted, VolumeUpdated
 from ..models.money import Money
 from ..models.trade import AgentTradeView, Trade, TradeView
 
@@ -23,10 +23,6 @@ class MarketData:
     """
 
     def __init__(self, event_bus: EventBus, clock_view: ClockView):
-        # TODO:
-        # - self._mao_cache needs to be cleared on every new tick of the simulation, so
-        #   create an event for this
-
         # Core market data state: trade history, BBO, and order book depth
         self._clock = clock_view
         self._trades: list[Trade] = []
@@ -45,6 +41,7 @@ class MarketData:
         event_bus.subscribe(TradeExecuted, self._on_trade)
         event_bus.subscribe(BBOUpdated, self._on_order_placed)
         event_bus.subscribe(VolumeUpdated, self._on_volume_updated)
+        event_bus.subscribe(TimestepTick, self._on_tick)
 
     # ================
     # == PUBLIC API ==
@@ -181,3 +178,6 @@ class MarketData:
         """
         self._bid_depth = event.bid_depth
         self._ask_depth = event.ask_depth
+
+    def _on_tick(self, event: TimestepTick) -> None:
+        self._mao_cache.clear()

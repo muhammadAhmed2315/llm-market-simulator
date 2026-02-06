@@ -7,6 +7,11 @@ from ..models.trade import Trade
 
 
 @dataclass(frozen=True)
+class TimestepTick:
+    step: int
+
+
+@dataclass(frozen=True)
 class TradeExecuted:
     """
     Event representing the execution of a trade.
