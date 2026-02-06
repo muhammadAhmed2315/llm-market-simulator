@@ -108,6 +108,7 @@ class MarketData:
         if len(self._trades) < long:
             long = len(self._trades)
 
+        # Compute long and short window averages
         trades = self._trades
         cache = self._mao_cache
         n = len(trades)

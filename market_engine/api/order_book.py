@@ -47,7 +47,7 @@ class OrderBook:
         self._event_bus = event_bus
         logger.info("Initialised new OrderBook")
 
-    def place_order(self, order: OrderBase) -> list[Trade]:
+    def place_order(self, order: OrderBase, publish_depth: bool = True) -> list[Trade]:
         """
         Place an order into the order book.
 
@@ -192,9 +192,10 @@ class OrderBook:
         self._event_bus.publish(
             BBOUpdated(self._get_best_bid_view(), self._get_best_ask_view())
         )
-        self._event_bus.publish(
-            VolumeUpdated(self._bid_depth.to_view(), self._ask_depth.to_view())
-        )
+        if publish_depth:
+            self._event_bus.publish(
+                VolumeUpdated(self._bid_depth.to_view(), self._ask_depth.to_view())
+            )
 
         return fills
 

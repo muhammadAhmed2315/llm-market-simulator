@@ -149,7 +149,7 @@ class Simulation:
             #       could just replace with a stack
             open, high, low, close = Money(0), Money(0), Money(10000000), Money(0)
             for j, order in enumerate(order_queue):
-                self.order_book.place_order(order)
+                self.order_book.place_order(order=order, publish_depth=False)
                 if j == 0:
                     open = self.market_data.current_price
                 elif j == len(order_queue) - 1:
