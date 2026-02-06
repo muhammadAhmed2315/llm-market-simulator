@@ -122,14 +122,16 @@ def test_mul_money_and_decimal() -> None:
     assert Decimal("10") * Money(20) == Money(200)
 
 
+def test_mul_money_and_float() -> None:
+    """Money can be multiplied by floats from either side."""
+    assert Money(20) * float(10.05) == Money(201)
+    assert float(10.05) * Money(20) == Money(201)
+
+
 def test_mul_money_and_others() -> None:
     """Multiplication with non-integer or Money operands raises TypeError."""
     with pytest.raises(TypeError):
         Money(10) * Money(10)
-    with pytest.raises(TypeError):
-        Money(20) * 10.05
-    with pytest.raises(TypeError):
-        10.05 * Money(20)
     with pytest.raises(TypeError):
         Money(20) * True
     with pytest.raises(TypeError):

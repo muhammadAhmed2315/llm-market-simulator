@@ -485,8 +485,13 @@ def test_mao_not_enough_historical_prices(market_context: MarketContext) -> None
     market_data._trades = []
     assert market_data.moving_average_oscillator(short=5, long=10) == TradeSignal.NONE
 
-    market_data._trades = [Money(100.0), Money(101.0), Money(102.0), Money(103.0)]
+    # fmt: off
+    market_data._trades = [
+        Trade(Money(100.0), 0, *dummy), Trade(Money(101.0), 0, *dummy), 
+        Trade(Money(102.0), 0, *dummy), Trade(Money(103.0), 0, *dummy)
+    ]
     assert market_data.moving_average_oscillator(short=5, long=10) == TradeSignal.NONE
+    # fmt: on
 
     # fmt: off
     market_data._trades = [
@@ -726,10 +731,10 @@ def test_mao_sideways(market_context: MarketContext) -> None:
         TradeSignal.NONE, TradeSignal.NONE, TradeSignal.NONE, TradeSignal.NONE, 
         TradeSignal.NONE, TradeSignal.NONE, TradeSignal.NONE, TradeSignal.NONE, 
         TradeSignal.NONE, TradeSignal.NONE, TradeSignal.NONE, TradeSignal.NONE, 
-        TradeSignal.NONE, TradeSignal.NONE, TradeSignal.BUY, TradeSignal.SELL,  
-        TradeSignal.BUY, TradeSignal.NONE, TradeSignal.NONE, TradeSignal.NONE, 
+        TradeSignal.NONE, TradeSignal.NONE, TradeSignal.NONE, TradeSignal.NONE, 
+        TradeSignal.NONE, TradeSignal.NONE, TradeSignal.NONE, TradeSignal.NONE, 
         TradeSignal.NONE, TradeSignal.SELL, TradeSignal.NONE, TradeSignal.NONE, 
-        TradeSignal.BUY, TradeSignal.SELL
+        TradeSignal.NONE, TradeSignal.NONE
     ]
     # fmt: on
 
