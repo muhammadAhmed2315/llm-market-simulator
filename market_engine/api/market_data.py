@@ -98,10 +98,17 @@ class MarketData:
                 f"long moving average window ({long}) cannot be shorter than short moving average window ({short})"
             )
 
-        # If not enough historical data to compute either short or long window, return
-        # NONE signal
-        if len(self._trades) < short or len(self._trades) < long:
+        # If not enough price data to compute either the short or long window, compute
+        # the windows using all available data. If no data is available, then just
+        # return a NONE signal.
+        if len(self._trades) == 0:
             return TradeSignal.NONE
+
+        if len(self._trades) < short:
+            short = len(self._trades)
+
+        if len(self._trades) < long:
+            long = len(self._trades)
 
         prices = [trade.price for trade in self._trades]
 
@@ -133,9 +140,10 @@ class MarketData:
         prev, curr = self._mao_previous[(short, long)], oscillator
         self._mao_previous[(short, long)] = oscillator
 
-        if prev < 0 and curr > 0:
+        # Return TradeSignal based on computed values
+        if prev < Money(0) and curr > Money(0):
             return TradeSignal.BUY
-        elif prev > 0 and curr < 0:
+        elif prev > Money(0) and curr < Money(0):
             return TradeSignal.SELL
         else:
             return TradeSignal.NONE
