@@ -79,7 +79,7 @@ class MarketOrder(OrderBase[MarketOrderView]):
 
     @override
     def __str__(self) -> str:
-        return f"MarketOrder ({self.short_agent_id} @ {self._timestamp}): {self._size} ({self.short_id})"
+        return f"Market{self.side.name} Order [ID: {self.short_id}, Agent: {self.short_agent_id}, Time: {self._timestamp}, Size: {self._size}]"
 
 
 class LimitOrder(OrderBase[LimitOrderView]):
@@ -101,4 +101,4 @@ class LimitOrder(OrderBase[LimitOrderView]):
 
     @override
     def __str__(self) -> str:
-        return f"LimitOrder ({self.short_agent_id} @ {self._timestamp}): {self._size} @ {self._price} ({self.short_id})"
+        return f"Limit{self.side.name} Order [ID: {self.short_id}, Agent: {self.short_agent_id}, Time: {self._timestamp}, Size: {self._size}, Price: {self._price}]"
