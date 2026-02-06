@@ -8,8 +8,7 @@ from utils.order_view import TView
 
 from ..datastructures.volume_map import VolumeMapView
 from ..events.event_bus import EventBus
-from ..events.event_types import (BBOUpdated, TimestepTick, TradeExecuted,
-                                  VolumeUpdated)
+from ..events.event_types import BBOUpdated, TimestepTick, TradeExecuted, VolumeUpdated
 from ..models.money import Money
 from ..models.trade import AgentTradeView, Trade, TradeView
 
@@ -108,23 +107,17 @@ class MarketData:
         if len(self._trades) < long:
             long = len(self._trades)
 
-        prices = [trade.price for trade in self._trades]
-
         # Compute short average
         if short not in self._mao_cache:
-            self._mao_cache[short] = sum(prices[-short:]) / short
+            short_window_total = sum(trade.price for trade in self._trades[-short:])
+            self._mao_cache[short] = short_window_total / short
         short_average = self._mao_cache[short]
 
         # Compute long average
         if long not in self._mao_cache:
-            self._mao_cache[long] = sum(prices[-long:]) / long
+            long_window_total = sum(trade.price for trade in self._trades[-long:])
+            self._mao_cache[long] = long_window_total / long
         long_average = self._mao_cache[long]
-
-        # Update the cache
-        if short not in self._mao_cache:
-            self._mao_cache[short] = short_average
-        if long not in self._mao_cache:
-            self._mao_cache[long] = long_average
 
         # Compute oscillator value
         oscillator = short_average - long_average
