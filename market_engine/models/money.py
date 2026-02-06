@@ -39,23 +39,22 @@ class Money:
         and infinite values, and rounds to two decimal places using
         banker's rounding (ROUND_HALF_EVEN).
         """
-        if isinstance(self.amount, bool):
+        amount = self.amount
+
+        if isinstance(amount, bool):
             raise TypeError("Money cannot be constructed from bool")
 
-        if isinstance(self.amount, Decimal):
-            value = self.amount
-        elif isinstance(self.amount, float):
-            value = Decimal(str(self.amount))
-        else:
-            value = Decimal(self.amount)
+        if not isinstance(amount, Decimal):
+            if isinstance(amount, float):
+                amount = Decimal.from_float(amount)
+            else:
+                amount = Decimal(amount)
 
-        if value.is_nan():
-            raise ValueError("Money amount cannot be NaN")
-        if value.is_infinite():
-            raise ValueError("Money amount must be finite")
+        if not amount.is_finite():
+            raise ValueError("Money amount must be finite (not NaN or Infinity)")
 
         object.__setattr__(
-            self, "amount", value.quantize(TWO_PLACES, rounding=ROUND_HALF_EVEN)
+            self, "amount", amount.quantize(TWO_PLACES, rounding=ROUND_HALF_EVEN)
         )
 
     # --- comparison -----------------------------------------------------------
