@@ -1,3 +1,4 @@
+from decimal import Decimal
 import math
 import random
 from typing import override
@@ -31,7 +32,8 @@ class FundamentalAgent(Agent):
         Initial estimate of the asset's fundamental price
     sigma_delta_p_f : float
         Variance parameter for how news impacts this agent's fundamental price estimate.
-        Higher values mean more diverse interpretations of news.
+        Higher values mean more diverse interpretations of news. This is square rooted
+        (converted to standard deviation) so it can be used with `random.gauss()`.
     x_opinion : float
         Opinion threshold (χ_opinion). If |1 - p_f/μ_spread| > x_opinion, the agent
         adjusts p_f towards the market consensus (herding behavior).
@@ -56,22 +58,24 @@ class FundamentalAgent(Agent):
 
     def __init__(
         self,
-        p_active: float,
-        intial_p_f: float,
-        sigma_delta_p_f: float,
-        x_opinion: float,
-        x_market: float,
-        lambda_limit: float,
+        p_active: Decimal,
+        intial_p_f: Decimal,
+        sigma_delta_p_f: Decimal,
+        x_opinion: Decimal,
+        x_market: Decimal,
+        lambda_limit: Decimal,
     ):
         super().__init__()
         self.p_active = p_active
         self.p_f = Money(intial_p_f)
-        self.sigma_delta_p_f = sigma_delta_p_f
+        self.sigma_delta_p_f = math.sqrt(sigma_delta_p_f)
         self.x_opinion = x_opinion
         self.x_market = x_market
         self.lambda_limit = lambda_limit
 
-    def _compute_limit_price(self, mu_spread: float, order_type: TradeSignal) -> Money:
+    def _compute_limit_price(
+        self, mu_spread: Decimal, order_type: TradeSignal
+    ) -> Money:
         """
         Compute the price for a limit order using a shifted exponential distribution,
         as described in the paper.
@@ -81,18 +85,17 @@ class FundamentalAgent(Agent):
             raise ValueError("order_type cannot be TradeSignal.NONE")
 
         # exponential distance
-        d = Money(random.expovariate(self.lambda_limit))
+        d = Decimal(random.expovariate(self.lambda_limit))
 
         if order_type == TradeSignal.BUY:
             price = mu_spread - d
-            while price < Money(0):  # matches their reflection loop
-                d = Money(random.expovariate(self.lambda_limit))
+            while price < 0:  # matches their reflection loop
+                d = random.expovariate(self.lambda_limit)
                 price = mu_spread - d
         else:
             price = mu_spread + d
 
-        return price
-        # return round(price, 2)  # Is rounding necessary?
+        return Money(price)
 
     @override  # TODO: Update `news` to be float instead of NewsEvent
     def decide(self, market_data: MarketData, news: NewsEvent | None) -> OrderRequest:
@@ -104,9 +107,7 @@ class FundamentalAgent(Agent):
 
         # Update agent's current estimate of stock's intrinsic value
         if news is not None:
-            news_impact = random.gauss(
-                mu=news.value, sigma=math.sqrt(self.sigma_delta_p_f)
-            )
+            news_impact = random.gauss(mu=news.value, sigma=self.sigma_delta_p_f)
             self.p_f += Money(news_impact)
 
         # Decide if the agent is active
@@ -118,22 +119,24 @@ class FundamentalAgent(Agent):
         if market_data.best_ask is None or market_data.best_bid is None:
             return OrderRequest("none")
 
-        best_ask = market_data.best_ask.price
-        best_bid = market_data.best_bid.price
+        best_ask = market_data.best_ask.price.amount
+        best_bid = market_data.best_bid.price.amount
 
         # Incorporate herding behaviour
+        current_estimate = self.p_f.amount
         mu_spread = (best_ask + best_bid) / 2
-        consensus_gap = abs(1 - (self.p_f / mu_spread))
+        consensus_gap = abs(1 - (current_estimate / mu_spread))
 
         if self.x_opinion < consensus_gap:
-            if self.p_f < mu_spread:
-                self.p_f = mu_spread * (1 - self.x_opinion)
+            if current_estimate < mu_spread:
+                self.p_f = Money(mu_spread * (1 - self.x_opinion))
             else:
-                self.p_f = mu_spread * (1 + self.x_opinion)
+                self.p_f = Money(mu_spread * (1 + self.x_opinion))
 
         # Decide order type
-        if self.p_f > best_ask:  # BUY order
-            if self.p_f > best_ask * (1 + self.x_market):
+        current_estimate = self.p_f.amount
+        if current_estimate > best_ask:  # BUY order
+            if current_estimate > best_ask * (1 + self.x_market):
                 return OrderRequest(side="buy", intent="market", size=1)
             else:
                 return OrderRequest(
@@ -143,8 +146,8 @@ class FundamentalAgent(Agent):
                     size=1,
                 )
 
-        elif self.p_f < best_bid:  # SELL order
-            if self.p_f < best_bid * (1 - self.x_market):
+        elif current_estimate < best_bid:  # SELL order
+            if current_estimate < best_bid * (1 - self.x_market):
                 return OrderRequest(side="sell", intent="market", size=1)
             else:
                 return OrderRequest(
