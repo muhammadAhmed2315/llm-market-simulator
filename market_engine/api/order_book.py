@@ -41,7 +41,7 @@ class OrderBook:
         self._bid_side: SortedDict[Money, TimePriorityQueue] = SortedDict(
             lambda x: -x.amount
         )
-        self._order_map: dict[str, tuple[DLLNode, TimePriorityQueue]] = {}
+        self._order_map: dict[int, tuple[DLLNode, TimePriorityQueue]] = {}
         self._bid_depth: VolumeMap = VolumeMap(Side.BUY)
         self._ask_depth: VolumeMap = VolumeMap(Side.SELL)
         self._event_bus = event_bus
@@ -133,7 +133,7 @@ class OrderBook:
 
             logger.info(
                 "Executing order: %s for %d @ %s",
-                best_order.short_id,
+                best_order.id,
                 trade_volume,
                 trade_price,
             )
@@ -141,7 +141,7 @@ class OrderBook:
             # If the opposite order has been fulfilled, then remove it from the order
             # book
             if best_order.size == 0:
-                logger.info("Order filled: %s", best_order.short_id)
+                logger.info("Order filled: %s", best_order.id)
                 self._cancel_order(order_id=best_order.id)
 
         # If the current order is a limit order and it has not been fully filled, then
@@ -153,14 +153,14 @@ class OrderBook:
                 self._add_order_to_book(order, same_book)
                 logger.info(
                     "Adding remaining order to the OrderBook: %s (filled %s/%s)",
-                    order.short_id,
+                    order.id,
                     volume_filled,
                     original_order_size,
                 )
             else:
                 logger.info(
                     "Order filled: %s (filled %s/%s)",
-                    order.short_id,
+                    order.id,
                     volume_filled,
                     original_order_size,
                 )
@@ -169,21 +169,21 @@ class OrderBook:
                 logger.info(
                     "No depth on %s side of the order book, cancelling order: %s (filled %s/%s)",
                     order.side,
-                    order.short_id,
+                    order.id,
                     volume_filled,
                     original_order_size,
                 )
             elif order.size > 0:
                 logger.info(
                     "Cancelling remaining order: %s (filled %s/%s)",
-                    order.short_id,
+                    order.id,
                     volume_filled,
                     original_order_size,
                 )
             else:
                 logger.info(
                     "Order filled: %s (filled %s/%s)",
-                    order.short_id,
+                    order.id,
                     volume_filled,
                     original_order_size,
                 )
@@ -208,7 +208,7 @@ class OrderBook:
         Creates a new price level if necessary, enqueues the order at the tail of the
         time-priority queue, and updates lookup maps.
         """
-        logger.info("Adding order to OrderBook: %s (%s)", order.short_id, order.side)
+        logger.info("Adding order to OrderBook: %s (%s)", order.id, order.side)
 
         # Initialise dictionary key-value if necessary
         if order.price not in book:
@@ -268,7 +268,7 @@ class OrderBook:
         best_ask = self._get_best_ask()
         return None if best_ask is None else best_ask.to_view()
 
-    def _cancel_order(self, order_id: str) -> None:
+    def _cancel_order(self, order_id: int) -> None:
         """
         Cancel an existing order in the book using its ID.
 
@@ -280,7 +280,7 @@ class OrderBook:
 
         order_node, order_queue = self._order_map[order_id]
         order = order_node.value
-        logger.info("Cancelling order: %s", order.short_id)
+        logger.info("Cancelling order: %s", order.id)
 
         # Delete from the queue
         order_queue.remove_node(order_node)

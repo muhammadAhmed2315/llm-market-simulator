@@ -57,17 +57,17 @@ class Trade:
     price: Money
     volume: int
     timestamp: int
-    maker_order_id: str
-    taker_order_id: str
-    maker_agent_id: str
-    taker_agent_id: str
+    maker_order_id: int
+    taker_order_id: int
+    maker_agent_id: int
+    taker_agent_id: int
     maker_side: Side
     taker_side: Side
 
     def to_view(self) -> TradeView:
         return TradeView(self.price, self.volume, self.timestamp)
 
-    def to_agent_view(self, agent_id: str) -> AgentTradeView:
+    def to_agent_view(self, agent_id: int) -> AgentTradeView:
         if self.maker_agent_id == agent_id:
             return AgentTradeView(
                 self.price, self.volume, self.timestamp, self.maker_side

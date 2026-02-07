@@ -1,5 +1,5 @@
-import uuid
 from abc import ABC, abstractmethod
+from itertools import count
 from typing import Generic, override
 
 from market_engine.models.money import Money
@@ -7,27 +7,25 @@ from utils.side import Side
 
 from .order_view import LimitOrderView, MarketOrderView, TView
 
+_order_ids = count()
+
 
 class OrderBase(ABC, Generic[TView]):
     __slots__ = ("_id", "_size", "_side", "_timestamp", "_agent_id")
 
-    def __init__(self, size: int, side: Side, timestamp: int, agent_id: str) -> None:
+    def __init__(self, size: int, side: Side, timestamp: int, agent_id: int) -> None:
         if size <= 0:
             raise ValueError(f"order size must be positive: {size}")
 
-        self._id = str(uuid.uuid4())
+        self._id = next(_order_ids)
         self._size = size
         self._side = side
         self._timestamp = timestamp
         self._agent_id = agent_id
 
     @property
-    def id(self) -> str:
+    def id(self) -> int:
         return self._id
-
-    @property
-    def short_id(self) -> str:
-        return self._id[:8]
 
     @property
     def size(self) -> int:
@@ -42,12 +40,8 @@ class OrderBase(ABC, Generic[TView]):
         return self._timestamp
 
     @property
-    def agent_id(self) -> str:
+    def agent_id(self) -> int:
         return self._agent_id
-
-    @property
-    def short_agent_id(self) -> str:
-        return self._agent_id[:8]
 
     def fill(self, qty: int) -> None:
         """
@@ -83,14 +77,14 @@ class MarketOrder(OrderBase[MarketOrderView]):
 
     @override
     def __str__(self) -> str:
-        return f"Market{self.side.name} Order [ID: {self.short_id}, Agent: {self.short_agent_id}, Time: {self._timestamp}, Size: {self._size}]"
+        return f"Market{self.side.name} Order [ID: {self.id}, Agent: {self.agent_id}, Time: {self._timestamp}, Size: {self._size}]"
 
 
 class LimitOrder(OrderBase[LimitOrderView]):
     __slots__ = ("_price",)
 
     def __init__(
-        self, size: int, price: Money, side: Side, timestamp: int, agent_id: str
+        self, size: int, price: Money, side: Side, timestamp: int, agent_id: int
     ) -> None:
         if price.amount <= 0:
             raise ValueError(f"order price must be positive: {price.amount}")
@@ -107,4 +101,4 @@ class LimitOrder(OrderBase[LimitOrderView]):
 
     @override
     def __str__(self) -> str:
-        return f"Limit{self.side.name} Order [ID: {self.short_id}, Agent: {self.short_agent_id}, Time: {self._timestamp}, Size: {self._size}, Price: {self._price}]"
+        return f"Limit{self.side.name} Order [ID: {self.id}, Agent: {self.agent_id}, Time: {self._timestamp}, Size: {self._size}, Price: {self._price}]"

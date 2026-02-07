@@ -52,7 +52,7 @@ class OrderRequest:
                 f"price must be strictly positive for limit {self.side} OrderRequests: {self.price}"
             )
 
-    def to_order(self, timestamp: int, agent_id: str) -> OrderBase | None:
+    def to_order(self, timestamp: int, agent_id: int) -> OrderBase | None:
         """
         Converts the OrderRequest into an executable Order.
         """

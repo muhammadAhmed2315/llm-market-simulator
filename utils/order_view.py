@@ -17,7 +17,7 @@ class MarketOrderView:  # TODO: Is this even needed?
         timestamp: Timestamp of when the order was executed.
     """
 
-    id: str
+    id: int
     size: int
     side: Side
     timestamp: int
@@ -36,7 +36,7 @@ class LimitOrderView:
         timestamp: Timestamp of when the order was executed.
     """
 
-    id: str
+    id: int
     size: int
     price: Money
     side: Side

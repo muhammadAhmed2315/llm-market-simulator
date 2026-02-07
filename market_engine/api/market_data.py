@@ -32,7 +32,7 @@ class MarketData:
         self._clock = clock_view
         self._trades: list[Trade] = []
         self._trade_views: list[TradeView] = []
-        self._agent_trade_views: dict[str, list[AgentTradeView]] = defaultdict(list)
+        self._agent_trade_views: dict[int, list[AgentTradeView]] = defaultdict(list)
         self._best_bid: TView | None = None
         self._best_ask: TView | None = None
         self._bid_depth: VolumeMapView = SortedDict()
@@ -41,7 +41,7 @@ class MarketData:
         # Moving Average Oscillator (MAO) caching for performance optimization
         self._mao_previous: dict[tuple[int, int], Decimal] = {}  # (fast,slow)->Decimal
         self._mao_cache: dict[int, Money] = {}
-        self._cum_sum: list[Decimal] = [Decimal(0)]
+        self._cum_sums: list[Decimal] = [Decimal(0)]
 
         # Subscribe to relevant market events to keep state in sync
         event_bus.subscribe(TradeExecuted, self._on_trade)
@@ -80,7 +80,7 @@ class MarketData:
     def ask_depth(self) -> VolumeMapView:
         return self._ask_depth
 
-    def get_personal_trades(self, agent_id: str) -> list[AgentTradeView]:
+    def get_personal_trades(self, agent_id: int) -> list[AgentTradeView]:
         return self._agent_trade_views[agent_id]
 
     def moving_average_oscillator(self, short: int, long: int) -> TradeSignal:
@@ -115,7 +115,7 @@ class MarketData:
 
         # Compute long and short window averages
         n = len(self._trades)
-        total = self._cum_sum
+        total = self._cum_sums
         cache = self._mao_cache
 
         if short not in cache:
@@ -155,7 +155,7 @@ class MarketData:
         """
         self._trades.append(event.trade)
         self._trade_views.append(event.trade.to_view())
-        self._cum_sum.append(self._cum_sum[-1] + event.trade.price.amount)
+        self._cum_sums.append(self._cum_sums[-1] + event.trade.price.amount)
 
         maker_id, taker_id = event.trade.maker_agent_id, event.trade.taker_agent_id
         self._agent_trade_views[maker_id].append(event.trade.to_agent_view(maker_id))

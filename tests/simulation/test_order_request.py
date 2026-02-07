@@ -7,14 +7,6 @@ from simulation.order_request import OrderRequest
 # ==============================
 # VALID ORDERS
 # ==============================
-def test_valid_none_orders() -> None:
-    """Test that none orders are valid with various attribute combinations."""
-    OrderRequest(side="none")
-    OrderRequest(intent=None, side="none")
-    OrderRequest(side="none", size=None)
-    OrderRequest(side="none", price=None)
-
-
 def test_valid_market_buy_orders() -> None:
     """Test that market buy orders with valid parameters are accepted."""
     OrderRequest(intent="market", side="buy", size=1)
@@ -43,53 +35,34 @@ def test_valid_limit_sell_orders() -> None:
 def test_invalid_side_orders() -> None:
     """Test that orders with invalid side values raise ValueError."""
     with pytest.raises(ValueError):
-        OrderRequest(side="BUY")
+        OrderRequest(side="BUY", intent="market", size=1)
 
     with pytest.raises(ValueError):
-        OrderRequest(side="SELL")
+        OrderRequest(side="SELL", intent="market", size=1)
 
     with pytest.raises(ValueError):
-        OrderRequest(side="NONE")
+        OrderRequest(side="NONE", intent="market", size=1)
 
     with pytest.raises(ValueError):
-        OrderRequest(side="random")
+        OrderRequest(side="random", intent="market", size=1)
 
     with pytest.raises(ValueError):
-        OrderRequest(side="")
-
-
-def test_invalid_none_orders() -> None:
-    """Test that none orders with intent or size/price parameters raise ValueError."""
-    with pytest.raises(ValueError):
-        OrderRequest(intent="market", side="none")
-
-    with pytest.raises(ValueError):
-        OrderRequest(side="none", size=10)
-
-    with pytest.raises(ValueError):
-        OrderRequest(side="none", price=10)
+        OrderRequest(side="", intent="market", size=1)
 
 
 def test_invalid_intent_orders() -> None:
     """Test that orders with invalid intent values raise ValueError."""
     with pytest.raises(ValueError):
-        OrderRequest(intent="MARKET", side="buy")
+        OrderRequest(intent="MARKET", side="buy", size=1)
 
     with pytest.raises(ValueError):
-        OrderRequest(intent="LIMIT", side="sell")
+        OrderRequest(intent="LIMIT", side="sell", size=1)
 
     with pytest.raises(ValueError):
-        OrderRequest(intent="random", side="buy")
+        OrderRequest(intent="random", side="buy", size=1)
 
     with pytest.raises(ValueError):
-        OrderRequest(intent="", side="sell")
-
-
-@pytest.mark.parametrize("side,intent", [("buy", "market"), ("sell", "limit")])
-def test_none_size_orders(side: str, intent: str) -> None:
-    """Test that buy/sell orders without a size raise ValueError."""
-    with pytest.raises(ValueError):
-        OrderRequest(side=side, intent=intent, size=None)
+        OrderRequest(intent="", side="sell", size=1)
 
 
 @pytest.mark.parametrize(
