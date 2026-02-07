@@ -1,3 +1,6 @@
+from decimal import Decimal
+from itertools import accumulate
+
 import pytest
 
 from market_engine.api.market_data import MarketData
@@ -11,6 +14,14 @@ from utils.order import LimitOrder, MarketOrder
 from utils.side import Side
 
 type MarketContext = tuple[OrderBook, MarketData]
+
+
+# ==============================
+# HELPER FUNCTIONS
+# ==============================
+def build_cum_sums(trades: list[Trade]) -> list[Decimal]:
+    values = [trade.price.amount for trade in trades]
+    return [*accumulate(values)]
 
 
 # ==============================
@@ -490,6 +501,7 @@ def test_mao_not_enough_historical_prices(market_context: MarketContext) -> None
         Trade(Money(100.0), 0, *dummy), Trade(Money(101.0), 0, *dummy), 
         Trade(Money(102.0), 0, *dummy), Trade(Money(103.0), 0, *dummy)
     ]
+    market_data._cum_sums = [Decimal(0)] + build_cum_sums(market_data._trades)
     assert market_data.moving_average_oscillator(short=5, long=10) == TradeSignal.NONE
     # fmt: on
 
@@ -499,6 +511,7 @@ def test_mao_not_enough_historical_prices(market_context: MarketContext) -> None
         (Trade(Money(102.0), 0, *dummy)), (Trade(Money(103.0), 0, *dummy)),
         (Trade(Money(104.0), 0, *dummy)),
     ]
+    market_data._cum_sums = [Decimal(0)] + build_cum_sums(market_data._trades)
     # fmt: on
 
     assert market_data.moving_average_oscillator(short=5, long=10) == TradeSignal.NONE
@@ -509,6 +522,7 @@ def test_mao_not_enough_historical_prices(market_context: MarketContext) -> None
         (Trade(Money(102.0), 0, *dummy)), (Trade(Money(103.0), 0, *dummy)),
         (Trade(Money(104.0), 0, *dummy)), (Trade(Money(105.0), 0, *dummy))
     ]
+    market_data._cum_sums = [Decimal(0)] + build_cum_sums(market_data._trades)
     # fmt: on
 
     assert market_data.moving_average_oscillator(short=5, long=10) == TradeSignal.NONE
@@ -521,8 +535,9 @@ def test_mao_not_enough_historical_prices(market_context: MarketContext) -> None
         (Trade(Money(106.0), 0, *dummy)), (Trade(Money(107.0), 0, *dummy)),
         (Trade(Money(108.0), 0, *dummy))
     ]
-
+    market_data._cum_sums = [Decimal(0)] + build_cum_sums(market_data._trades)
     # fmt: on
+
     assert market_data.moving_average_oscillator(short=5, long=10) == TradeSignal.NONE
 
 
@@ -542,12 +557,13 @@ def test_mao_uptrend(market_context: MarketContext, fast: int, slow: int) -> Non
         (Trade(Money(44.02), 0, *dummy)), (Trade(Money(44.35), 0, *dummy)), 
         (Trade(Money(44.75), 0, *dummy)), (Trade(Money(45.22), 0, *dummy))
     ]
-
+    uptrend_cum_sums = build_cum_sums(upward_trend)
     # fmt: on
     trading_signals = []
 
-    for val in upward_trend:
-        market_data._trades.append(val)
+    for i in range(len(upward_trend)):
+        market_data._trades.append(upward_trend[i])
+        market_data._cum_sums.append(uptrend_cum_sums[i])
         market_data._mao_cache.clear()
         trading_signals.append(market_data.moving_average_oscillator(fast, slow))
 
@@ -570,12 +586,13 @@ def test_mao_downtrend(market_context: MarketContext, fast: int, slow: int) -> N
         (Trade(Money(57.28), 0, *dummy)), (Trade(Money(56.98), 0, *dummy)), 
         (Trade(Money(56.72), 0, *dummy)), (Trade(Money(56.48), 0, *dummy))
     ]
-
+    downtrend_cum_sums = build_cum_sums(downward_trend)
     # fmt: on
     trading_signals = []
 
-    for val in downward_trend:
-        market_data._trades.append(val)
+    for i in range(len(downward_trend)):
+        market_data._trades.append(downward_trend[i])
+        market_data._cum_sums.append(downtrend_cum_sums[i])
         market_data._mao_cache.clear()
         trading_signals.append(market_data.moving_average_oscillator(fast, slow))
 
@@ -597,7 +614,7 @@ def test_mao_bull_trap(market_context: MarketContext) -> None:
         (Trade(Money(51.85), 0, *dummy)), (Trade(Money(50.98), 0, *dummy)), 
         (Trade(Money(50.15), 0, *dummy)), (Trade(Money(49.25), 0, *dummy))
     ]
-
+    bull_trap_cum_sums = build_cum_sums(bull_trap)
     expected_result = [
         TradeSignal.NONE, TradeSignal.NONE, TradeSignal.NONE, TradeSignal.NONE, 
         TradeSignal.NONE, TradeSignal.NONE, TradeSignal.SELL, TradeSignal.NONE,
@@ -606,8 +623,9 @@ def test_mao_bull_trap(market_context: MarketContext) -> None:
     # fmt: on
     trading_signals = []
 
-    for val in bull_trap:
-        market_data._trades.append(val)
+    for i in range(len(bull_trap)):
+        market_data._trades.append(bull_trap[i])
+        market_data._cum_sums.append(bull_trap_cum_sums[i])
         market_data._mao_cache.clear()
         trading_signals.append(market_data.moving_average_oscillator(1, 2))
 
@@ -630,11 +648,13 @@ def test_mao_choppy(market_context: MarketContext, fast: int, slow: int) -> None
         (Trade(Money(89.05), 0, *dummy)), (Trade(Money(91.25), 0, *dummy)),
         (Trade(Money(89.75), 0, *dummy)), (Trade(Money(92.05), 0, *dummy))
     ]
+    choppy_cum_sums = build_cum_sums(choppy)
     # fmt: on
     trading_signals = []
 
-    for val in choppy:
-        market_data._trades.append(val)
+    for i in range(len(choppy)):
+        market_data._trades.append(choppy[i])
+        market_data._cum_sums.append(choppy_cum_sums[i])
         market_data._mao_cache.clear()
         trading_signals.append(market_data.moving_average_oscillator(fast, slow))
 
@@ -655,6 +675,7 @@ def test_mao_choppy_short_windows(market_context: MarketContext) -> None:
         (Trade(Money(89.05), 0, *dummy)), (Trade(Money(91.25), 0, *dummy)), (Trade(Money(89.75), 0, *dummy)),
         (Trade(Money(92.05), 0, *dummy))
     ]
+    choppy_cum_sums = build_cum_sums(choppy)
     expected_results = [
         TradeSignal.NONE, TradeSignal.NONE, TradeSignal.SELL, TradeSignal.BUY, 
         TradeSignal.SELL, TradeSignal.BUY, TradeSignal.SELL, TradeSignal.BUY, 
@@ -663,8 +684,9 @@ def test_mao_choppy_short_windows(market_context: MarketContext) -> None:
     # fmt: on
     trading_signals = []
 
-    for val in choppy:
-        market_data._trades.append(val)
+    for i in range(len(choppy)):
+        market_data._trades.append(choppy[i])
+        market_data._cum_sums.append(choppy_cum_sums[i])
         market_data._mao_cache.clear()
         trading_signals.append(market_data.moving_average_oscillator(1, 2))
 
@@ -685,6 +707,7 @@ def test_mao_v_recovery(market_context: MarketContext) -> None:
         (Trade(Money(54.68), 0, *dummy)), (Trade(Money(56.78), 0, *dummy)), (Trade(Money(59.85), 0, *dummy)),
         (Trade(Money(62.38), 0, *dummy))
     ]
+    v_recovery_cum_sums = build_cum_sums(v_recovery)
     expected_result = [
         TradeSignal.NONE, TradeSignal.NONE, TradeSignal.NONE, TradeSignal.NONE, 
         TradeSignal.NONE, TradeSignal.NONE, TradeSignal.BUY, TradeSignal.NONE,
@@ -693,8 +716,9 @@ def test_mao_v_recovery(market_context: MarketContext) -> None:
     # fmt: on
     trading_signals = []
 
-    for val in v_recovery:
-        market_data._trades.append(val)
+    for i in range(len(v_recovery)):
+        market_data._trades.append(v_recovery[i])
+        market_data._cum_sums.append(v_recovery_cum_sums[i])
         market_data._mao_cache.clear()
         trading_signals.append(market_data.moving_average_oscillator(2, 5))
 
@@ -726,22 +750,24 @@ def test_mao_sideways(market_context: MarketContext) -> None:
         (Trade(Money(76.51), 0, *dummy)), (Trade(Money(76.47), 0, *dummy)),
         (Trade(Money(76.50), 0, *dummy)), (Trade(Money(76.46), 0, *dummy))
     ]
+    sideways_cum_sums = build_cum_sums(sideways)
     expected_result = [
-        TradeSignal.NONE, TradeSignal.NONE, TradeSignal.NONE, TradeSignal.NONE, 
-        TradeSignal.NONE, TradeSignal.NONE, TradeSignal.NONE, TradeSignal.NONE, 
-        TradeSignal.NONE, TradeSignal.NONE, TradeSignal.NONE, TradeSignal.NONE, 
-        TradeSignal.NONE, TradeSignal.NONE, TradeSignal.NONE, TradeSignal.NONE, 
-        TradeSignal.NONE, TradeSignal.NONE, TradeSignal.NONE, TradeSignal.NONE, 
-        TradeSignal.NONE, TradeSignal.NONE, TradeSignal.NONE, TradeSignal.NONE, 
-        TradeSignal.NONE, TradeSignal.SELL, TradeSignal.NONE, TradeSignal.NONE, 
-        TradeSignal.NONE, TradeSignal.NONE
+        TradeSignal.NONE, TradeSignal.NONE, TradeSignal.NONE, TradeSignal.NONE,
+        TradeSignal.NONE, TradeSignal.NONE, TradeSignal.NONE, TradeSignal.NONE,
+        TradeSignal.NONE, TradeSignal.NONE, TradeSignal.NONE, TradeSignal.NONE,
+        TradeSignal.NONE, TradeSignal.NONE, TradeSignal.NONE, TradeSignal.NONE,
+        TradeSignal.NONE, TradeSignal.NONE, TradeSignal.BUY, TradeSignal.SELL,
+        TradeSignal.BUY, TradeSignal.NONE, TradeSignal.NONE, TradeSignal.NONE,
+        TradeSignal.NONE, TradeSignal.SELL, TradeSignal.NONE, TradeSignal.NONE,
+        TradeSignal.BUY, TradeSignal.SELL
     ]
     # fmt: on
 
     trading_signals = []
 
-    for val in sideways:
-        market_data._trades.append(val)
+    for i in range(len(sideways)):
+        market_data._trades.append(sideways[i])
+        market_data._cum_sums.append(sideways_cum_sums[i])
         market_data._mao_cache.clear()
         trading_signals.append(market_data.moving_average_oscillator(3, 17))
 
