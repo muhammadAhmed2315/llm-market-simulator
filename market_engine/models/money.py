@@ -2,7 +2,6 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from decimal import ROUND_HALF_EVEN, Decimal, getcontext
-from functools import total_ordering
 from typing import Any
 
 # sensible default precision for money
@@ -11,7 +10,6 @@ getcontext().prec = 28
 TWO_PLACES = Decimal("0.01")
 
 
-@total_ordering
 @dataclass(frozen=True)
 class Money:
     """
@@ -67,6 +65,21 @@ class Money:
     def __lt__(self, other: Money) -> bool:
         if isinstance(other, Money):
             return self.amount < other.amount
+        return NotImplemented
+
+    def __le__(self, other):
+        if isinstance(other, Money):
+            return self.amount <= other.amount
+        return NotImplemented
+
+    def __gt__(self, other):
+        if isinstance(other, Money):
+            return self.amount > other.amount
+        return NotImplemented
+
+    def __ge__(self, other):
+        if isinstance(other, Money):
+            return self.amount >= other.amount
         return NotImplemented
 
     # --- arithmetic -----------------------------------------------------------
