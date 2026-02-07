@@ -9,6 +9,8 @@ from .order_view import LimitOrderView, MarketOrderView, TView
 
 
 class OrderBase(ABC, Generic[TView]):
+    __slots__ = ("_id", "_size", "_side", "_timestamp", "_agent_id")
+
     def __init__(self, size: int, side: Side, timestamp: int, agent_id: str) -> None:
         if size <= 0:
             raise ValueError(f"order size must be positive: {size}")
@@ -73,6 +75,8 @@ class OrderBase(ABC, Generic[TView]):
 
 
 class MarketOrder(OrderBase[MarketOrderView]):
+    __slots__ = ()
+
     @override
     def to_view(self) -> MarketOrderView:
         return MarketOrderView(self.id, self.size, self.side, self.timestamp)
@@ -83,6 +87,8 @@ class MarketOrder(OrderBase[MarketOrderView]):
 
 
 class LimitOrder(OrderBase[LimitOrderView]):
+    __slots__ = ("_price",)
+
     def __init__(
         self, size: int, price: Money, side: Side, timestamp: int, agent_id: str
     ) -> None:
