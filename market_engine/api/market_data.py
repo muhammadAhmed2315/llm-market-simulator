@@ -1,4 +1,5 @@
 from collections import defaultdict
+from decimal import Decimal
 
 import numpy as np
 from sortedcontainers import SortedDict
@@ -21,6 +22,9 @@ class MarketData:
     The MarketData class listens to events on the EventBus and updates its internal
     state to reflect executed trades, best bid and offer (BBO), and order book volume
     depth.
+
+    TODO: Complete this docstring to also describe what the different attributes of
+          this class do
     """
 
     def __init__(self, event_bus: EventBus, clock_view: ClockView):
@@ -35,8 +39,9 @@ class MarketData:
         self._ask_depth: VolumeMapView = SortedDict()
 
         # Moving Average Oscillator (MAO) caching for performance optimization
-        self._mao_previous: dict[tuple[int, int], Money] = {}  # (fast, slow) → money
+        self._mao_previous: dict[tuple[int, int], Decimal] = {}  # (fast,slow)->Decimal
         self._mao_cache: dict[int, Money] = {}
+        self._cum_sum: list[Decimal] = [Decimal(0)]
 
         # Subscribe to relevant market events to keep state in sync
         event_bus.subscribe(TradeExecuted, self._on_trade)
@@ -84,7 +89,7 @@ class MarketData:
 
         Calculates the difference between a short and a long simple moving average of
         recent prices and generates a signal when the oscillator crosses zero:
-        BUY on negative→positive crossover, SELL on positive→negative crossover,
+        BUY on negative -> positive crossover, SELL on positive -> negative crossover,
         otherwise NONE.
         """
         if short <= 0 or long <= 0:
@@ -109,28 +114,18 @@ class MarketData:
             long = len(self._trades)
 
         # Compute long and short window averages
-        trades = self._trades
+        n = len(self._trades)
+        total = self._cum_sum
         cache = self._mao_cache
-        n = len(trades)
-        need_short = short not in cache
-        need_long = long not in cache
 
-        if need_short or need_long:
-            prices = np.fromiter(
-                (t.price.amount for t in trades[n - long : n]),
-                dtype=np.float64,
-                count=long,
-            )
-            if need_long:
-                cache[long] = Money(prices.sum() / long)
-            if need_short:
-                cache[short] = Money(prices[-short:].sum() / short)
+        if short not in cache:
+            cache[short] = (total[n] - total[n - short]) / short
 
-        short_average = cache[short]
-        long_average = cache[long]
+        if long not in cache:
+            cache[long] = (total[n] - total[n - long]) / long
 
         # Compute oscillator value
-        oscillator = short_average - long_average
+        oscillator = cache[short] - cache[long]
 
         # If no previous value
         if (short, long) not in self._mao_previous:
@@ -142,9 +137,9 @@ class MarketData:
         self._mao_previous[(short, long)] = oscillator
 
         # Return TradeSignal based on computed values
-        if prev < Money(0) and curr > Money(0):
+        if prev < 0 and curr > 0:
             return TradeSignal.BUY
-        elif prev > Money(0) and curr < Money(0):
+        elif prev > 0 and curr < 0:
             return TradeSignal.SELL
         else:
             return TradeSignal.NONE
@@ -160,6 +155,7 @@ class MarketData:
         """
         self._trades.append(event.trade)
         self._trade_views.append(event.trade.to_view())
+        self._cum_sum.append(self._cum_sum[-1] + event.trade.price.amount)
 
         maker_id, taker_id = event.trade.maker_agent_id, event.trade.taker_agent_id
         self._agent_trade_views[maker_id].append(event.trade.to_agent_view(maker_id))
