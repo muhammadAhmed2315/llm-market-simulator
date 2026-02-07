@@ -142,7 +142,7 @@ class OrderBook:
             # book
             if best_order.size == 0:
                 logger.info("Order filled: %s", best_order.short_id)
-                self._cancel_order(best_order.id)
+                self._cancel_order(order_id=best_order.id)
 
         # If the current order is a limit order and it has not been fully filled, then
         # add it as a partial order onto the order book
@@ -299,13 +299,14 @@ class OrderBook:
         # Delete from the order_map
         del self._order_map[order_id]
 
+        # PERHAPS NEEDED IN THE FUTURE:
         # Emit an event to the MarketData class
-        self._event_bus.publish(
-            BBOUpdated(self._get_best_bid_view(), self._get_best_ask_view())
-        )
-        self._event_bus.publish(
-            VolumeUpdated(self._bid_depth.to_view(), self._ask_depth.to_view())
-        )
+        # self._event_bus.publish(
+        #     BBOUpdated(self._get_best_bid_view(), self._get_best_ask_view())
+        # )
+        # self._event_bus.publish(
+        #     VolumeUpdated(self._bid_depth.to_view(), self._ask_depth.to_view())
+        # )
 
     def __str__(self) -> str:
         COL_WIDTH = 35
