@@ -491,15 +491,15 @@ def test_mao_not_enough_historical_prices(market_context: MarketContext) -> None
     price history to compute either of the averages.
     """
     _, market_data = market_context
-    dummy = [0, "", "", "", "", Side.BUY, Side.SELL]
+    dummy = [0, 0, "", "", "", "", Side.BUY, Side.SELL]
 
     market_data._trades = []
     assert market_data.moving_average_oscillator(short=5, long=10) == TradeSignal.NONE
 
     # fmt: off
     market_data._trades = [
-        Trade(Money(100.0), 0, *dummy), Trade(Money(101.0), 0, *dummy), 
-        Trade(Money(102.0), 0, *dummy), Trade(Money(103.0), 0, *dummy)
+        Trade(Money(100.0), *dummy), Trade(Money(101.0), *dummy), 
+        Trade(Money(102.0), *dummy), Trade(Money(103.0), *dummy)
     ]
     market_data._cum_sums = [Decimal(0)] + build_cum_sums(market_data._trades)
     assert market_data.moving_average_oscillator(short=5, long=10) == TradeSignal.NONE
@@ -507,20 +507,9 @@ def test_mao_not_enough_historical_prices(market_context: MarketContext) -> None
 
     # fmt: off
     market_data._trades = [
-        (Trade(Money(100.0), 0, *dummy)), (Trade(Money(101.0), 0, *dummy)),
-        (Trade(Money(102.0), 0, *dummy)), (Trade(Money(103.0), 0, *dummy)),
-        (Trade(Money(104.0), 0, *dummy)),
-    ]
-    market_data._cum_sums = [Decimal(0)] + build_cum_sums(market_data._trades)
-    # fmt: on
-
-    assert market_data.moving_average_oscillator(short=5, long=10) == TradeSignal.NONE
-
-    # fmt: off
-    market_data._trades = [
-        (Trade(Money(100.0), 0, *dummy)), (Trade(Money(101.0), 0, *dummy)),
-        (Trade(Money(102.0), 0, *dummy)), (Trade(Money(103.0), 0, *dummy)),
-        (Trade(Money(104.0), 0, *dummy)), (Trade(Money(105.0), 0, *dummy))
+        (Trade(Money(100.0), *dummy)), (Trade(Money(101.0), *dummy)),
+        (Trade(Money(102.0), *dummy)), (Trade(Money(103.0), *dummy)),
+        (Trade(Money(104.0), *dummy)),
     ]
     market_data._cum_sums = [Decimal(0)] + build_cum_sums(market_data._trades)
     # fmt: on
@@ -529,11 +518,22 @@ def test_mao_not_enough_historical_prices(market_context: MarketContext) -> None
 
     # fmt: off
     market_data._trades = [
-        (Trade(Money(100.0), 0, *dummy)), (Trade(Money(101.0), 0, *dummy)),
-        (Trade(Money(102.0), 0, *dummy)), (Trade(Money(103.0), 0, *dummy)),
-        (Trade(Money(104.0), 0, *dummy)), (Trade(Money(105.0), 0, *dummy)),
-        (Trade(Money(106.0), 0, *dummy)), (Trade(Money(107.0), 0, *dummy)),
-        (Trade(Money(108.0), 0, *dummy))
+        (Trade(Money(100.0), *dummy)), (Trade(Money(101.0), *dummy)),
+        (Trade(Money(102.0), *dummy)), (Trade(Money(103.0), *dummy)),
+        (Trade(Money(104.0), *dummy)), (Trade(Money(105.0), *dummy))
+    ]
+    market_data._cum_sums = [Decimal(0)] + build_cum_sums(market_data._trades)
+    # fmt: on
+
+    assert market_data.moving_average_oscillator(short=5, long=10) == TradeSignal.NONE
+
+    # fmt: off
+    market_data._trades = [
+        (Trade(Money(100.0), *dummy)), (Trade(Money(101.0), *dummy)),
+        (Trade(Money(102.0), *dummy)), (Trade(Money(103.0), *dummy)),
+        (Trade(Money(104.0), *dummy)), (Trade(Money(105.0), *dummy)),
+        (Trade(Money(106.0), *dummy)), (Trade(Money(107.0), *dummy)),
+        (Trade(Money(108.0), *dummy))
     ]
     market_data._cum_sums = [Decimal(0)] + build_cum_sums(market_data._trades)
     # fmt: on
@@ -548,14 +548,14 @@ def test_mao_uptrend(market_context: MarketContext, fast: int, slow: int) -> Non
     sustained upward trend, avoiding premature BUY signals.
     """
     _, market_data = market_context
-    dummy = [0, "", "", "", "", Side.BUY, Side.SELL]
+    dummy = [0, 0, "", "", "", "", Side.BUY, Side.SELL]
     # fmt: off
     upward_trend = [
-        (Trade(Money(42.15), 0, *dummy)), (Trade(Money(42.35), 0, *dummy)), 
-        (Trade(Money(42.68), 0, *dummy)), (Trade(Money(42.93), 0, *dummy)), 
-        (Trade(Money(43.22), 0, *dummy)), (Trade(Money(43.61), 0, *dummy)), 
-        (Trade(Money(44.02), 0, *dummy)), (Trade(Money(44.35), 0, *dummy)), 
-        (Trade(Money(44.75), 0, *dummy)), (Trade(Money(45.22), 0, *dummy))
+        (Trade(Money(42.15), *dummy)), (Trade(Money(42.35), *dummy)), 
+        (Trade(Money(42.68), *dummy)), (Trade(Money(42.93), *dummy)), 
+        (Trade(Money(43.22), *dummy)), (Trade(Money(43.61), *dummy)), 
+        (Trade(Money(44.02), *dummy)), (Trade(Money(44.35), *dummy)), 
+        (Trade(Money(44.75), *dummy)), (Trade(Money(45.22), *dummy))
     ]
     uptrend_cum_sums = build_cum_sums(upward_trend)
     # fmt: on
@@ -577,14 +577,14 @@ def test_mao_downtrend(market_context: MarketContext, fast: int, slow: int) -> N
     sustained downward trend, avoiding premature SELL signals.
     """
     _, market_data = market_context
-    dummy = [0, "", "", "", "", Side.BUY, Side.SELL]
+    dummy = [0, 0, "", "", "", "", Side.BUY, Side.SELL]
     # fmt: off
     downward_trend = [
-        (Trade(Money(58.92), 0, *dummy)), (Trade(Money(58.65), 0, *dummy)), 
-        (Trade(Money(58.35), 0, *dummy)), (Trade(Money(58.05), 0, *dummy)), 
-        (Trade(Money(57.75), 0, *dummy)), (Trade(Money(57.52), 0, *dummy)),
-        (Trade(Money(57.28), 0, *dummy)), (Trade(Money(56.98), 0, *dummy)), 
-        (Trade(Money(56.72), 0, *dummy)), (Trade(Money(56.48), 0, *dummy))
+        (Trade(Money(58.92), *dummy)), (Trade(Money(58.65), *dummy)), 
+        (Trade(Money(58.35), *dummy)), (Trade(Money(58.05), *dummy)), 
+        (Trade(Money(57.75), *dummy)), (Trade(Money(57.52), *dummy)),
+        (Trade(Money(57.28), *dummy)), (Trade(Money(56.98), *dummy)), 
+        (Trade(Money(56.72), *dummy)), (Trade(Money(56.48), *dummy))
     ]
     downtrend_cum_sums = build_cum_sums(downward_trend)
     # fmt: on
@@ -605,14 +605,14 @@ def test_mao_bull_trap(market_context: MarketContext) -> None:
     signal after a failed upward breakout.
     """
     _, market_data = market_context
-    dummy = [0, "", "", "", "", Side.BUY, Side.SELL]
+    dummy = [0, 0, "", "", "", "", Side.BUY, Side.SELL]
     # fmt: off
     bull_trap = [
-        (Trade(Money(49.20), 0, *dummy)), (Trade(Money(49.82), 0, *dummy)), 
-        (Trade(Money(50.48), 0, *dummy)), (Trade(Money(51.22), 0, *dummy)), 
-        (Trade(Money(52.10), 0, *dummy)), (Trade(Money(52.45), 0, *dummy)),
-        (Trade(Money(51.85), 0, *dummy)), (Trade(Money(50.98), 0, *dummy)), 
-        (Trade(Money(50.15), 0, *dummy)), (Trade(Money(49.25), 0, *dummy))
+        (Trade(Money(49.20), *dummy)), (Trade(Money(49.82), *dummy)), 
+        (Trade(Money(50.48), *dummy)), (Trade(Money(51.22), *dummy)), 
+        (Trade(Money(52.10), *dummy)), (Trade(Money(52.45), *dummy)),
+        (Trade(Money(51.85), *dummy)), (Trade(Money(50.98), *dummy)), 
+        (Trade(Money(50.15), *dummy)), (Trade(Money(49.25), *dummy))
     ]
     bull_trap_cum_sums = build_cum_sums(bull_trap)
     expected_result = [
@@ -639,14 +639,14 @@ def test_mao_choppy(market_context: MarketContext, fast: int, slow: int) -> None
     conditions when using longer window lengths.
     """
     _, market_data = market_context
-    dummy = [0, "", "", "", "", Side.BUY, Side.SELL]
+    dummy = [0, 0, "", "", "", "", Side.BUY, Side.SELL]
     # fmt: off
     choppy = [
-        (Trade(Money(88.45), 0, *dummy)), (Trade(Money(89.50), 0, *dummy)),
-        (Trade(Money(87.85), 0, *dummy)), (Trade(Money(90.15), 0, *dummy)),
-        (Trade(Money(88.35), 0, *dummy)), (Trade(Money(90.45), 0, *dummy)),
-        (Trade(Money(89.05), 0, *dummy)), (Trade(Money(91.25), 0, *dummy)),
-        (Trade(Money(89.75), 0, *dummy)), (Trade(Money(92.05), 0, *dummy))
+        (Trade(Money(88.45), *dummy)), (Trade(Money(89.50), *dummy)),
+        (Trade(Money(87.85), *dummy)), (Trade(Money(90.15), *dummy)),
+        (Trade(Money(88.35), *dummy)), (Trade(Money(90.45), *dummy)),
+        (Trade(Money(89.05), *dummy)), (Trade(Money(91.25), *dummy)),
+        (Trade(Money(89.75), *dummy)), (Trade(Money(92.05), *dummy))
     ]
     choppy_cum_sums = build_cum_sums(choppy)
     # fmt: on
@@ -667,13 +667,14 @@ def test_mao_choppy_short_windows(market_context: MarketContext) -> None:
     in choppy markets when using very short window lengths.
     """
     _, market_data = market_context
-    dummy = [0, "", "", "", "", Side.BUY, Side.SELL]
+    dummy = [0, 0, "", "", "", "", Side.BUY, Side.SELL]
     # fmt: off
     choppy = [
-        (Trade(Money(88.45), 0, *dummy)), (Trade(Money(89.50), 0, *dummy)), (Trade(Money(87.85), 0, *dummy)),
-        (Trade(Money(90.15), 0, *dummy)), (Trade(Money(88.35), 0, *dummy)), (Trade(Money(90.45), 0, *dummy)),
-        (Trade(Money(89.05), 0, *dummy)), (Trade(Money(91.25), 0, *dummy)), (Trade(Money(89.75), 0, *dummy)),
-        (Trade(Money(92.05), 0, *dummy))
+        (Trade(Money(88.45), *dummy)), (Trade(Money(89.50), *dummy)), 
+        (Trade(Money(87.85), *dummy)), (Trade(Money(90.15), *dummy)), 
+        (Trade(Money(88.35), *dummy)), (Trade(Money(90.45), *dummy)),
+        (Trade(Money(89.05), *dummy)), (Trade(Money(91.25), *dummy)), 
+        (Trade(Money(89.75), *dummy)), (Trade(Money(92.05), *dummy))
     ]
     choppy_cum_sums = build_cum_sums(choppy)
     expected_results = [
@@ -699,13 +700,14 @@ def test_mao_v_recovery(market_context: MarketContext) -> None:
     V-shaped recovery after a sustained decline.
     """
     _, market_data = market_context
-    dummy = [0, "", "", "", "", Side.BUY, Side.SELL]
+    dummy = [0, 0, "", "", "", "", Side.BUY, Side.SELL]
     # fmt: off
     v_recovery = [
-        (Trade(Money(55.80), 0, *dummy)), (Trade(Money(54.68), 0, *dummy)), (Trade(Money(53.42), 0, *dummy)),
-        (Trade(Money(52.15), 0, *dummy)), (Trade(Money(51.78), 0, *dummy)), (Trade(Money(52.88), 0, *dummy)),
-        (Trade(Money(54.68), 0, *dummy)), (Trade(Money(56.78), 0, *dummy)), (Trade(Money(59.85), 0, *dummy)),
-        (Trade(Money(62.38), 0, *dummy))
+        (Trade(Money(55.80), *dummy)), (Trade(Money(54.68), *dummy)), 
+        (Trade(Money(53.42), *dummy)), (Trade(Money(52.15), *dummy)), 
+        (Trade(Money(51.78), *dummy)), (Trade(Money(52.88), *dummy)),
+        (Trade(Money(54.68), *dummy)), (Trade(Money(56.78), *dummy)), 
+        (Trade(Money(59.85), *dummy)), (Trade(Money(62.38), *dummy))
     ]
     v_recovery_cum_sums = build_cum_sums(v_recovery)
     expected_result = [
@@ -731,24 +733,24 @@ def test_mao_sideways(market_context: MarketContext) -> None:
     sideways market, with occasional BUY and SELL signals from minor crossovers.
     """
     _, market_data = market_context
-    dummy = [0, "", "", "", "", Side.BUY, Side.SELL]
+    dummy = [0, 0, "", "", "", "", Side.BUY, Side.SELL]
     # fmt: off
     sideways = [
-        (Trade(Money(76.45), 0, *dummy)), (Trade(Money(76.52), 0, *dummy)),
-        (Trade(Money(76.38), 0, *dummy)), (Trade(Money(76.48), 0, *dummy)),
-        (Trade(Money(76.55), 0, *dummy)), (Trade(Money(76.42), 0, *dummy)),
-        (Trade(Money(76.51), 0, *dummy)), (Trade(Money(76.48), 0, *dummy)),
-        (Trade(Money(76.39), 0, *dummy)), (Trade(Money(76.46), 0, *dummy)),
-        (Trade(Money(76.53), 0, *dummy)), (Trade(Money(76.41), 0, *dummy)),
-        (Trade(Money(76.49), 0, *dummy)), (Trade(Money(76.52), 0, *dummy)),
-        (Trade(Money(76.44), 0, *dummy)), (Trade(Money(76.50), 0, *dummy)),
-        (Trade(Money(76.47), 0, *dummy)), (Trade(Money(76.43), 0, *dummy)),
-        (Trade(Money(76.51), 0, *dummy)), (Trade(Money(76.48), 0, *dummy)),
-        (Trade(Money(76.45), 0, *dummy)), (Trade(Money(76.52), 0, *dummy)),
-        (Trade(Money(76.46), 0, *dummy)), (Trade(Money(76.49), 0, *dummy)),
-        (Trade(Money(76.48), 0, *dummy)), (Trade(Money(76.44), 0, *dummy)),
-        (Trade(Money(76.51), 0, *dummy)), (Trade(Money(76.47), 0, *dummy)),
-        (Trade(Money(76.50), 0, *dummy)), (Trade(Money(76.46), 0, *dummy))
+        (Trade(Money(76.45), *dummy)), (Trade(Money(76.52), *dummy)),
+        (Trade(Money(76.38), *dummy)), (Trade(Money(76.48), *dummy)),
+        (Trade(Money(76.55), *dummy)), (Trade(Money(76.42), *dummy)),
+        (Trade(Money(76.51), *dummy)), (Trade(Money(76.48), *dummy)),
+        (Trade(Money(76.39), *dummy)), (Trade(Money(76.46), *dummy)),
+        (Trade(Money(76.53), *dummy)), (Trade(Money(76.41), *dummy)),
+        (Trade(Money(76.49), *dummy)), (Trade(Money(76.52), *dummy)),
+        (Trade(Money(76.44), *dummy)), (Trade(Money(76.50), *dummy)),
+        (Trade(Money(76.47), *dummy)), (Trade(Money(76.43), *dummy)),
+        (Trade(Money(76.51), *dummy)), (Trade(Money(76.48), *dummy)),
+        (Trade(Money(76.45), *dummy)), (Trade(Money(76.52), *dummy)),
+        (Trade(Money(76.46), *dummy)), (Trade(Money(76.49), *dummy)),
+        (Trade(Money(76.48), *dummy)), (Trade(Money(76.44), *dummy)),
+        (Trade(Money(76.51), *dummy)), (Trade(Money(76.47), *dummy)),
+        (Trade(Money(76.50), *dummy)), (Trade(Money(76.46), *dummy))
     ]
     sideways_cum_sums = build_cum_sums(sideways)
     expected_result = [
