@@ -11,44 +11,22 @@ class OrderRequest:
     """
     Instruction from an agent to the simulator.
 
-    Specifies whether to buy, sell, or none, and if applicable, the order type
-    (market or limit) with the required parameters to construct an Order.
+    Specifies whether to buy or sell, and the order type (market or limit) with the
+    required parameters to construct an Order.
     """
 
-    side: Literal["buy", "sell", "none"]
-    intent: Literal["market", "limit", None] = None
-    size: int | None = None
+    side: Literal["buy", "sell"]
+    intent: Literal["market", "limit"]
+    size: int
     price: Money | None = None
 
     def __post_init__(self):
         """Enforces invariants for none, market, and limit requests."""
-        if self.side not in ("buy", "sell", "none"):
+        if self.side not in ("buy", "sell"):
             raise ValueError(f"invalid side for OrderRequest: {self.side}")
 
-        if self.side == "none":
-            invalid = [
-                name
-                for name, value in {
-                    "intent": self.intent,
-                    "size": self.size,
-                    "price": self.price,
-                }.items()
-                if value is not None
-            ]
-
-            if invalid:
-                raise ValueError(
-                    f"none side of an OrderRequest cannot have values for: {', '.join(invalid)}"
-                )
-
-            return
-
-        # buy / sell
         if self.intent not in ("market", "limit"):
             raise ValueError(f"invalid intent for OrderRequest: {self.intent}")
-
-        if self.size is None:
-            raise ValueError(f"size cannot be None for {self.side} OrderRequests")
 
         if not isinstance(self.size, int):
             raise TypeError(f"size must be int, got {type(self.size).__name__}")
@@ -78,9 +56,6 @@ class OrderRequest:
         """
         Converts the OrderRequest into an executable Order.
         """
-        if self.side == "none":
-            return None
-
         if self.intent == "market":
             return MarketOrder(
                 size=self.size,

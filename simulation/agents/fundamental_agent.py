@@ -1,6 +1,6 @@
-from decimal import Decimal
 import math
 import random
+from decimal import Decimal
 from typing import override
 
 from market_engine.api.market_data import MarketData
@@ -98,7 +98,9 @@ class FundamentalAgent(Agent):
         return Money(price)
 
     @override  # TODO: Update `news` to be float instead of NewsEvent
-    def decide(self, market_data: MarketData, news: NewsEvent | None) -> OrderRequest:
+    def decide(
+        self, market_data: MarketData, news: NewsEvent | None
+    ) -> OrderRequest | None:
         """
         Make a trading decision based on the agent's estimated fundamental price of the
         asset and the best bid and best asks. Also updates agent's estimated
@@ -112,12 +114,12 @@ class FundamentalAgent(Agent):
 
         # Decide if the agent is active
         if not random.random() < self.p_active:
-            return OrderRequest("none")
+            return None
 
         # Store for later
         # TODO: Figure out if the following two lines should exist
         if market_data.best_ask is None or market_data.best_bid is None:
-            return OrderRequest("none")
+            return None
 
         best_ask = market_data.best_ask.price.amount
         best_bid = market_data.best_bid.price.amount
@@ -158,4 +160,4 @@ class FundamentalAgent(Agent):
                 )
 
         else:
-            return OrderRequest("none")  # Abstain
+            return None  # Abstain

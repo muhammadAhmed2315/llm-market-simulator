@@ -1,5 +1,5 @@
 # High-level loop:
-# 1. Increment time step t → t + 1
+# 1. Increment time step t -> t + 1
 # 2. Generate news (possibly) and update all fundamental agents' p_f
 # 3. Determine which agents are active this step
 # 4. Iterate over those agents (in a random order)
@@ -138,9 +138,10 @@ class Simulation:
             # Iterate over each agent and call `decide()`
             for agent in shuffled_agents:
                 order_request = agent.decide(market_data=self.market_data, news=news)
-                order = order_request.to_order(timestamp=i, agent_id=agent.id)
-                if order is not None:
-                    order_queue.append(order)
+                if order_request is not None:
+                    order_queue.append(
+                        order_request.to_order(timestamp=i, agent_id=agent.id)
+                    )
 
             # Shuffle the order queue
             random.shuffle(order_queue)
@@ -206,7 +207,7 @@ class Simulation:
     def _generate_news_times(self, steps: int) -> list[int]:
         """
         Given a simulation running for `steps` steps, this function returns a list of
-        timestamps at which news events will occur.
+        timestamps at wh"none"ich news events will occur.
         """
         curr_time = 0
         news_times = []

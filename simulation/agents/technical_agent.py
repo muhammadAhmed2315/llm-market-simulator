@@ -57,7 +57,9 @@ class TechnicalAgent(Agent):
         self._profit_taking_active = False
 
     @override
-    def decide(self, market_data: MarketData, news: NewsEvent | None) -> OrderRequest:
+    def decide(
+        self, market_data: MarketData, news: NewsEvent | None
+    ) -> OrderRequest | None:
         """
         Make a trading decision based on the Moving Average Oscillator strategy and
         profit-taking logic.
@@ -109,4 +111,4 @@ class TechnicalAgent(Agent):
                 return OrderRequest(side="sell", intent="market", size=1)
 
         # Else no action is required at this time step
-        return OrderRequest(side="none")
+        return None
