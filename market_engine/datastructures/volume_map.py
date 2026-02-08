@@ -68,10 +68,11 @@ class VolumeMap:
 
     def increment(self, money: Money, volume: int, order_count: int) -> None:
         """Increase volume and order count at the given price level."""
-        if money not in self._volume_map:
-            self._volume_map[money] = _MutableVolumeStats()
-
-        stats = self._volume_map[money]
+        try:
+            stats = self._volume_map[money]
+        except KeyError:
+            stats = _MutableVolumeStats()
+            self._volume_map[money] = stats
         stats.total_volume += volume
         stats.order_count += order_count
 
