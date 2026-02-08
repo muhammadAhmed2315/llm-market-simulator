@@ -35,7 +35,7 @@ class OrderRequest:
             if self.price is None:
                 raise ValueError("price must be set for limit OrderRequests")
 
-            if not isinstance(self.price, Money):
+            if type(self.price) is not Money:
                 raise TypeError(f"price must be Money, got {type(self.price).__name__}")
 
         if self.intent == "market" and self.price is not None:

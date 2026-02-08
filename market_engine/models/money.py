@@ -58,46 +58,46 @@ class Money:
     # --- comparison -----------------------------------------------------------
 
     def __eq__(self, other: Any) -> bool:
-        if isinstance(other, Money):
+        if type(other) is Money:
             return self.amount == other.amount
         return NotImplemented
 
     def __lt__(self, other: Money) -> bool:
-        if isinstance(other, Money):
+        if type(other) is Money:
             return self.amount < other.amount
         return NotImplemented
 
     def __le__(self, other):
-        if isinstance(other, Money):
+        if type(other) is Money:
             return self.amount <= other.amount
         return NotImplemented
 
     def __gt__(self, other):
-        if isinstance(other, Money):
+        if type(other) is Money:
             return self.amount > other.amount
         return NotImplemented
 
     def __ge__(self, other):
-        if isinstance(other, Money):
+        if type(other) is Money:
             return self.amount >= other.amount
         return NotImplemented
 
     # --- arithmetic -----------------------------------------------------------
 
     def __add__(self, other: Money) -> Money:
-        if isinstance(other, Money):
+        if type(other) is Money:
             return Money(self.amount + other.amount)
         return NotImplemented
 
     def __radd__(self, other: Money | int) -> Money:
         if other == 0:
             return self
-        if isinstance(other, Money):
+        if type(other) is Money:
             return self.__add__(other)
         return NotImplemented
 
     def __sub__(self, other: Money) -> Money:
-        if isinstance(other, Money):
+        if type(other) is Money:
             return Money(self.amount - other.amount)
         return NotImplemented
 
@@ -121,7 +121,7 @@ class Money:
     def __truediv__(self, other: int | Decimal | float | Money) -> Money | Decimal:
         if isinstance(other, bool):
             return NotImplemented
-        if isinstance(other, Money):
+        if type(other) is Money:
             # ratio – full precision, not Money
             return self.amount / other.amount
         if isinstance(other, (int, Decimal, float)):
@@ -134,9 +134,7 @@ class Money:
     # --- display --------------------------------------------------------------
 
     def __str__(self) -> str:
-        # return f"Money({self.amount})"
-        return f"${self.amount}"
+        return f"${self.amount / 100}"
 
     def __repr__(self) -> str:
-        # return f"Money({self.amount})"
-        return f"${self.amount}"
+        return f"${self.amount / 100}"
