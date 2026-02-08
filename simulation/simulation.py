@@ -179,7 +179,7 @@ class Simulation:
         fundamental_agents = [
             agent for agent in self.agents if isinstance(agent, FundamentalAgent)
         ]
-        mid_price = sum([agent.p_f for agent in fundamental_agents]) / len(
+        mid_price = sum(agent.p_f for agent in fundamental_agents) / len(
             fundamental_agents
         )
 

@@ -74,6 +74,7 @@ import csv
 import math
 import random
 import time
+from decimal import Decimal
 
 import numpy as np
 
@@ -82,7 +83,7 @@ from simulation.agents.technical_agent import TechnicalAgent
 from simulation.simulation import NewsConfig, Simulation
 
 
-def main():
+def main() -> float:
     # Initialise the simulation
     simulation = Simulation()
 
@@ -97,11 +98,11 @@ def main():
         quantity=100,
         agent_class=FundamentalAgent,
         agent_kwargs={
-            "p_active": 0.15,
-            "intial_p_f": lambda: random.uniform(20.0, 25.0),
-            "sigma_delta_p_f": 0.2,
-            "x_opinion": lambda: random.uniform(0.01, 0.1),
-            "x_market": lambda: random.uniform(0.005, 0.25),
+            "p_active": Decimal(0.15),
+            "intial_p_f": lambda: Decimal(random.uniform(20.0, 25.0)),
+            "sigma_delta_p_f": Decimal(0.2),
+            "x_opinion": lambda: Decimal(random.uniform(0.01, 0.1)),
+            "x_market": lambda: Decimal(random.uniform(0.005, 0.25)),
             "lambda_limit": 3,
         },
     )
@@ -129,8 +130,10 @@ def main():
         },
     )
 
+    start = time.perf_counter()
     simulation.run(10_000)
-    print(simulation.stats.closing_prices)
+    end = time.perf_counter()
+    print(f"Took {end - start:.6f} seconds")
 
     with open("closing_prices.csv", "w", newline="") as f:
         writer = csv.writer(f)
@@ -146,7 +149,4 @@ def main():
 
 
 if __name__ == "__main__":
-    start = time.perf_counter()
     main()
-    end = time.perf_counter()
-    print(f"Took {end - start:.6f} seconds")

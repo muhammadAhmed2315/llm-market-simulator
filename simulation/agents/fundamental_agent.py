@@ -63,7 +63,7 @@ class FundamentalAgent(Agent):
         sigma_delta_p_f: Decimal,
         x_opinion: Decimal,
         x_market: Decimal,
-        lambda_limit: Decimal,
+        lambda_limit: float,
     ):
         super().__init__()
         self.p_active = p_active
