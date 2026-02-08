@@ -135,13 +135,13 @@ def main() -> float:
     end = time.perf_counter()
     print(f"Took {end - start:.6f} seconds")
 
-    with open("closing_prices.csv", "w", newline="") as f:
+    with open("statistics/results/closing_prices.csv", "w", newline="") as f:
         writer = csv.writer(f)
         writer.writerow(["tick", "closing_price"])
         for foo in simulation.stats.closing_prices:
             writer.writerow([foo.timestamp, foo.price])
 
-    with open("ohlc_prices.csv", "w", newline="") as f:
+    with open("statistics/results/ohlc_prices.csv", "w", newline="") as f:
         writer = csv.writer(f)
         writer.writerow(["tick", "open", "high", "low", "close"])
         for foo in simulation.stats.ohlc_prices:

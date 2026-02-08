@@ -134,7 +134,7 @@ class Money:
     # --- display --------------------------------------------------------------
 
     def __str__(self) -> str:
-        return f"${self.amount / 100}"
+        return f"${self.amount}"
 
     def __repr__(self) -> str:
-        return f"${self.amount / 100}"
+        return f"${self.amount}"

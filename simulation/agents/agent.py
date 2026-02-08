@@ -14,13 +14,6 @@ if TYPE_CHECKING:
 _agent_ids = count()
 
 
-@dataclass
-class MaoExecutionState:
-    pending: bool = False
-    execution_time: int = -1
-    order_type: TradeSignal = TradeSignal.NONE
-
-
 class Agent(ABC):
     def __init__(self):
         self.cash = Money(0)

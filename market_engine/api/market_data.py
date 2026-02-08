@@ -39,7 +39,9 @@ class MarketData:
         # Moving Average Oscillator (MAO) caching for performance optimization
         self._mao_previous: dict[tuple[int, int], Decimal] = {}  # (fast,slow)->Decimal
         self._mao_cache: dict[int, Money] = {}
-        self._cum_sums: list[Decimal] = [Decimal(0)]
+        # TODO: Limit the size of this in the future (especially important for memory
+        #       usage of longer simulations)
+        self._cum_sums: list[Money] = [0]
 
         # Subscribe to relevant market events to keep state in sync
         event_bus.subscribe(TradeExecuted, self._on_trade)

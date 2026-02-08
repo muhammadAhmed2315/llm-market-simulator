@@ -10,7 +10,8 @@ from ..datastructures.dll_node import DLLNode
 from ..datastructures.time_priority_queue import TimePriorityQueue
 from ..datastructures.volume_map import VolumeMap
 from ..events.event_bus import EventBus
-from ..events.event_types import BBOUpdated, TimestepTick, TradeExecuted, VolumeUpdated
+from ..events.event_types import (BBOUpdated, TimestepTick, TradeExecuted,
+                                  VolumeUpdated)
 from ..models.money import Money
 from ..models.trade import Trade
 
