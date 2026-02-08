@@ -114,8 +114,9 @@ class Simulation:
         order_queue: list[OrderBase] = []
 
         # Generate news events
-        news_events = self._generate_news_events(steps)
-        news_pointer = 0
+        if self.news is not None:
+            news_events = self._generate_news_events(steps)
+            news_pointer = 0
 
         self._initialise_order_book()
 
@@ -126,9 +127,10 @@ class Simulation:
 
             # Get the news event
             news = None
-            if news_pointer < len(news_events) and news_events[news_pointer].time == i:
-                news = news_events[news_pointer]
-                news_pointer += 1
+            if self.news is not None:
+                if news_pointer < len(news_events) and news_events[news_pointer].time == i:
+                    news = news_events[news_pointer]
+                    news_pointer += 1
 
             # Iterate over each agent and call `decide()`
             for agent in shuffled_agents:
