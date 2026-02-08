@@ -10,7 +10,6 @@ from market_engine.events.event_types import BBOUpdated, VolumeUpdated
 from market_engine.models.money import Money
 from market_engine.models.trade import Trade
 from market_engine.models.trade_signal import TradeSignal
-from utils.clock import Clock
 from utils.order import LimitOrder, MarketOrder
 from utils.side import Side
 
@@ -32,10 +31,8 @@ def build_cum_sums(trades: list[Trade]) -> list[Decimal]:
 def market_context() -> MarketContext:
     """Creates a fresh OrderBook and MarketData instance for each test (limit orders only)."""
     event_bus = EventBus()
-    clock = Clock()
-    clock_view = clock.get_clock_view()
-    market = OrderBook(event_bus, clock_view)
-    market_data = MarketData(event_bus, clock_view)
+    market = OrderBook(event_bus)
+    market_data = MarketData(event_bus)
     return market, market_data
 
 

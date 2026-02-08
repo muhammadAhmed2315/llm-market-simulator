@@ -21,7 +21,6 @@ from simulation.agents.agent import Agent
 from simulation.agents.fundamental_agent import FundamentalAgent
 from simulation.news_event import NewsEvent
 from simulation.simulation_stats import SimulationStats
-from utils.clock import Clock
 from utils.order import LimitOrder, OrderBase
 from utils.side import Side
 
@@ -52,10 +51,10 @@ class Simulation:
     """
 
     def __init__(self) -> None:
-        self.clock = Clock()
+        self.clock: int = 0
         self.event_bus = EventBus()
-        self.order_book = OrderBook(self.event_bus, self.clock.get_clock_view())
-        self.market_data = MarketData(self.event_bus, self.clock.get_clock_view())
+        self.order_book = OrderBook(self.event_bus)
+        self.market_data = MarketData(self.event_bus)
         self.agents: list[Agent] = []
         self.news: NewsConfig | None = None
         self.stats = SimulationStats()
@@ -125,10 +124,6 @@ class Simulation:
             if i % 1000 == 0:
                 print(f"{i}/{steps}")
 
-            # Publish an event to let MarketData know that the simulation has moved to
-            # the next timestep
-            self.event_bus.publish(TimestepTick(step=i))
-
             # Get the news event
             news = None
             if news_pointer < len(news_events) and news_events[news_pointer].time == i:
@@ -166,6 +161,12 @@ class Simulation:
             self.stats.record_ohlc_price(i, open, high, low, close)
 
             order_queue.clear()
+
+            self.clock += 1
+
+            # Publish an event to let MarketData know that the simulation has moved to
+            # the next timestep
+            self.event_bus.publish(TimestepTick(step=self.clock))
 
         print("Done")
 

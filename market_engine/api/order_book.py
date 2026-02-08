@@ -2,7 +2,6 @@ import logging
 
 from sortedcontainers import SortedDict
 
-from utils.clock import ClockView
 from utils.order import LimitOrder, MarketOrder, OrderBase
 from utils.order_view import TView
 from utils.side import Side
@@ -11,7 +10,7 @@ from ..datastructures.dll_node import DLLNode
 from ..datastructures.time_priority_queue import TimePriorityQueue
 from ..datastructures.volume_map import VolumeMap
 from ..events.event_bus import EventBus
-from ..events.event_types import BBOUpdated, TradeExecuted, VolumeUpdated
+from ..events.event_types import BBOUpdated, TimestepTick, TradeExecuted, VolumeUpdated
 from ..models.money import Money
 from ..models.trade import Trade
 
@@ -26,7 +25,7 @@ class OrderBook:
     tracks active orders, and aggregates volume per price level and side.
     """
 
-    def __init__(self, event_bus: EventBus, clock: ClockView):
+    def __init__(self, event_bus: EventBus, clock: int = 0):
         """
         Initialise empty bid and ask books along with supporting lookup maps.
 
@@ -36,7 +35,7 @@ class OrderBook:
         - _bid_depth: tracks total volume at each price at the bid side
         - _ask_depth: tracks total volume at each price at the ask side
         """
-        self.clock = clock
+        self._clock: int = clock
         self._ask_side: SortedDict[Money, TimePriorityQueue] = SortedDict()
         self._bid_side: SortedDict[Money, TimePriorityQueue] = SortedDict(
             lambda x: -x.amount
@@ -45,6 +44,10 @@ class OrderBook:
         self._bid_depth: VolumeMap = VolumeMap(Side.BUY)
         self._ask_depth: VolumeMap = VolumeMap(Side.SELL)
         self._event_bus = event_bus
+
+        # Subscribe to relevant market events to keep state in sync
+        event_bus.subscribe(TimestepTick, self._on_tick)
+
         logger.info("Initialised new OrderBook")
 
     def place_order(self, order: OrderBase, publish_depth: bool = True) -> list[Trade]:
@@ -118,7 +121,7 @@ class OrderBook:
             # Save the trade
             new_trade = Trade(
                 *key,
-                self.clock.now,
+                self._clock,
                 best_order.id,
                 order.id,
                 best_order.agent_id,
@@ -348,3 +351,12 @@ class OrderBook:
 
         lines.append(border)
         return "\n".join(lines)
+
+    def _on_tick(self, event: TimestepTick) -> None:
+        """
+        Handle a TimestepTick event.
+
+        Sets the current value of the clock to be aligned with the value of the
+        simulation clock.
+        """
+        self._clock = event.step

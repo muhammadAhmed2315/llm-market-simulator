@@ -1,11 +1,9 @@
 from collections import defaultdict
 from decimal import Decimal
 
-import numpy as np
 from sortedcontainers import SortedDict
 
 from market_engine.models.trade_signal import TradeSignal
-from utils.clock import ClockView
 from utils.order_view import TView
 
 from ..datastructures.volume_map import VolumeMapView
@@ -27,9 +25,9 @@ class MarketData:
           this class do
     """
 
-    def __init__(self, event_bus: EventBus, clock_view: ClockView):
+    def __init__(self, event_bus: EventBus, clock: int = 0):
         # Core market data state: trade history, BBO, and order book depth
-        self._clock = clock_view
+        self._clock: int = clock
         self._trades: list[Trade] = []
         self._trade_views: list[TradeView] = []
         self._agent_trade_views: dict[int, list[AgentTradeView]] = defaultdict(list)
@@ -58,7 +56,7 @@ class MarketData:
 
     @property
     def now(self) -> int:
-        return self._clock.now
+        return self._clock
 
     @property
     def all_trades(self) -> list[TradeView]:
@@ -187,3 +185,4 @@ class MarketData:
         recomputed fresh each timestep.
         """
         self._mao_cache.clear()
+        self._clock = event.step
