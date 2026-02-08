@@ -1,5 +1,6 @@
 import logging
 
+from itertools import count
 from sortedcontainers import SortedDict
 
 from utils.order import LimitOrder, MarketOrder, OrderBase
@@ -45,6 +46,7 @@ class OrderBook:
         self._bid_depth: VolumeMap = VolumeMap(Side.BUY)
         self._ask_depth: VolumeMap = VolumeMap(Side.SELL)
         self._event_bus = event_bus
+        self._trade_ids = count()
 
         # Subscribe to relevant market events to keep state in sync
         event_bus.subscribe(TimestepTick, self._on_tick)
@@ -113,15 +115,16 @@ class OrderBook:
             best_order.fill(trade_volume)
 
             # Update the depth of the correct side of the order book
-            key = (trade_price, trade_volume)
             if best_order.side == Side.BUY:
-                self._bid_depth.decrement(*key, order_count_decrement)
+                self._bid_depth.decrement(trade_price, trade_volume, order_count_decrement)
             else:
-                self._ask_depth.decrement(*key, order_count_decrement)
+                self._ask_depth.decrement(trade_price, trade_volume, order_count_decrement)
 
             # Save the trade
             new_trade = Trade(
-                *key,
+                next(self._trade_ids),
+                trade_price, 
+                trade_volume,
                 self._clock,
                 best_order.id,
                 order.id,

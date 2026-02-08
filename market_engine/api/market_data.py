@@ -41,7 +41,7 @@ class MarketData:
         self._mao_cache: dict[int, Money] = {}
         # TODO: Limit the size of this in the future (especially important for memory
         #       usage of longer simulations)
-        self._cum_sums: list[Money] = [0]
+        self._cum_sums: list[Decimal] = [Decimal(0)]
 
         # Subscribe to relevant market events to keep state in sync
         event_bus.subscribe(TradeExecuted, self._on_trade)

@@ -54,6 +54,7 @@ class Trade:
         taker_agent_id: ID of the agent who placed the taker order.
     """
 
+    id: int
     price: Money
     volume: int
     timestamp: int
