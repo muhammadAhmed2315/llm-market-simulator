@@ -1,6 +1,6 @@
 import logging
-
 from itertools import count
+
 from sortedcontainers import SortedDict
 
 from utils.order import LimitOrder, MarketOrder, OrderBase

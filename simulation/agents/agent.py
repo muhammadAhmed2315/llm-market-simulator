@@ -1,11 +1,9 @@
 from abc import ABC, abstractmethod
-from dataclasses import dataclass
 from itertools import count
 from typing import TYPE_CHECKING
 
 from market_engine.api.market_data import MarketData
 from market_engine.models.money import Money
-from market_engine.models.trade_signal import TradeSignal
 from simulation.order_request import OrderRequest
 
 if TYPE_CHECKING:

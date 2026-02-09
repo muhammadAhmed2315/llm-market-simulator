@@ -1,0 +1,38 @@
+from dataclasses import dataclass
+from decimal import Decimal
+
+
+@dataclass(frozen=True, slots=True)
+class SimSettings:
+    """
+    Configuration settings for the market simulation.
+
+    This frozen dataclass defines all configurable parameters for running
+    the trading simulation, including news generation, order book
+    initialization, and precision settings for monetary calculations.
+
+    Attributes:
+        MU_NEWS: Mean of the normal distribution for news impact values
+        SIGMA_NEWS: Standard deviation of the normal distribution for news impact
+        LAMBDA_NEWS: Rate parameter for Poisson distribution controlling news frequency
+        INITIAL_ORDER_BOOK_SPREAD: Initial price spread between limit bid and limit ask
+            orders in the order book
+        VOLUME_MAP_VIEW_DEPTH: Number of price levels to display in 'VolumeMapView'
+            objects
+        DEFAULT_ORDER_SIZE: Default quantity for orders when size is not specified
+        MONEY_QUANTIZATION_TEMPLATE: Decimal template defining precision for monetary
+            values
+        MONEY_DECIMAL_PRECISION: Total decimal precision used in money calculations
+    """
+
+    MU_NEWS: float = 0
+    SIGMA_NEWS: float = 0.1
+    LAMBDA_NEWS: int = 50
+    INITIAL_ORDER_BOOK_SPREAD: float = 1
+    VOLUME_MAP_VIEW_DEPTH: int = 5
+    DEFAULT_ORDER_SIZE: int = 1
+    MONEY_QUANTIZATION_TEMPLATE: Decimal = Decimal("0.01")
+    MONEY_DECIMAL_PRECISION: int = 28
+
+
+settings = SimSettings()

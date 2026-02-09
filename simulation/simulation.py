@@ -12,6 +12,7 @@ import random
 from dataclasses import dataclass
 from typing import Callable
 
+from config import settings
 from market_engine.api.market_data import MarketData
 from market_engine.api.order_book import OrderBook
 from market_engine.events.event_bus import EventBus
@@ -128,7 +129,10 @@ class Simulation:
             # Get the news event
             news = None
             if self.news is not None:
-                if news_pointer < len(news_events) and news_events[news_pointer].time == i:
+                if (
+                    news_pointer < len(news_events)
+                    and news_events[news_pointer].time == i
+                ):
                     news = news_events[news_pointer]
                     news_pointer += 1
 
@@ -176,7 +180,7 @@ class Simulation:
     # == PRIVATE API ==
     # =================
     def _initialise_order_book(self) -> None:
-        offset: float = 1  # TODO: Figure out this configuration variable
+        offset = settings.INITIAL_ORDER_BOOK_SPREAD
 
         fundamental_agents = [
             agent for agent in self.agents if isinstance(agent, FundamentalAgent)

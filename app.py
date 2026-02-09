@@ -78,6 +78,7 @@ from decimal import Decimal
 
 import numpy as np
 
+from config import settings
 from simulation.agents.fundamental_agent import FundamentalAgent
 from simulation.agents.technical_agent import TechnicalAgent
 from simulation.simulation import NewsConfig, Simulation
@@ -88,8 +89,11 @@ def main() -> float:
     simulation = Simulation()
 
     # Configure news
-    foo = lambda: random.gauss(mu=0, sigma=math.sqrt(0.1))
-    bar = lambda: np.random.poisson(lam=50)  # TODO: Figure out how this works (f_news)
+    sigma_news_sqrt = math.sqrt(settings.SIGMA_NEWS)
+    foo = lambda: random.gauss(mu=settings.MU_NEWS, sigma=sigma_news_sqrt)
+    bar = lambda: np.random.poisson(
+        lam=settings.LAMBDA_NEWS
+    )  # TODO: Figure out how this works (f_news)
     news_config = NewsConfig(event_generator=foo, timing_generator=bar)
     simulation.configure_news(news_config)
 

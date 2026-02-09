@@ -4,10 +4,12 @@ from dataclasses import dataclass
 from decimal import ROUND_HALF_EVEN, Decimal, getcontext
 from typing import Any
 
-# sensible default precision for money
-getcontext().prec = 28
+from config import settings
 
-TWO_PLACES = Decimal("0.01")
+# sensible default precision for money
+getcontext().prec = settings.MONEY_DECIMAL_PRECISION
+
+TWO_PLACES = settings.MONEY_QUANTIZATION_TEMPLATE
 
 
 @dataclass(frozen=True)

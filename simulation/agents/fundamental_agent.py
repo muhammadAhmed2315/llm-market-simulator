@@ -3,6 +3,7 @@ import random
 from decimal import Decimal
 from typing import override
 
+from config import settings
 from market_engine.api.market_data import MarketData
 from market_engine.models.money import Money
 from market_engine.models.trade_signal import TradeSignal
@@ -139,24 +140,28 @@ class FundamentalAgent(Agent):
         current_estimate = self.p_f.amount
         if current_estimate > best_ask:  # BUY order
             if current_estimate > best_ask * (1 + self.x_market):
-                return OrderRequest(side="buy", intent="market", size=1)
+                return OrderRequest(
+                    side="buy", intent="market", size=settings.DEFAULT_ORDER_SIZE
+                )
             else:
                 return OrderRequest(
                     side="buy",
                     intent="limit",
                     price=self._compute_limit_price(mu_spread, TradeSignal.BUY),
-                    size=1,
+                    size=settings.DEFAULT_ORDER_SIZE,
                 )
 
         elif current_estimate < best_bid:  # SELL order
             if current_estimate < best_bid * (1 - self.x_market):
-                return OrderRequest(side="sell", intent="market", size=1)
+                return OrderRequest(
+                    side="sell", intent="market", size=settings.DEFAULT_ORDER_SIZE
+                )
             else:
                 return OrderRequest(
                     side="sell",
                     intent="limit",
                     price=self._compute_limit_price(mu_spread, TradeSignal.SELL),
-                    size=1,
+                    size=settings.DEFAULT_ORDER_SIZE,
                 )
 
         else:

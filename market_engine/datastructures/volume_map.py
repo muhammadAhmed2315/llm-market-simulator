@@ -5,6 +5,7 @@ from typing import Mapping
 
 from sortedcontainers import SortedDict
 
+from config import settings
 from utils.side import Side
 
 from ..models.money import Money
@@ -101,7 +102,7 @@ class VolumeMap:
                     (money, VolumeStats(stats.total_volume, stats.order_count))
                     for money, stats in self._volume_map.items()
                 ),
-                5,  # CONFIG VALUE
+                settings.VOLUME_MAP_VIEW_DEPTH,
             ),
         )
         return MappingProxyType(snapshot)
