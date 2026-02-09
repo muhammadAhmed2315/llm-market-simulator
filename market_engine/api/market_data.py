@@ -8,8 +8,7 @@ from utils.order_view import TView
 
 from ..datastructures.volume_map import VolumeMapView
 from ..events.event_bus import EventBus
-from ..events.event_types import (BBOUpdated, TimestepTick, TradeExecuted,
-                                  VolumeUpdated)
+from ..events.event_types import BBOUpdated, TimestepTick, TradeExecuted, VolumeUpdated
 from ..models.money import Money
 from ..models.trade import AgentTradeView, Trade, TradeView
 

@@ -123,7 +123,7 @@ class Simulation:
 
         # Main simulation loop
         for i in range(steps):
-            if i % 1000 == 0:
+            if i % 5000 == 0:
                 print(f"{i}/{steps}")
 
             # Get the news event
@@ -149,22 +149,12 @@ class Simulation:
 
             # TODO: Consider using a queue instead (though orders are shuffled); maybe
             #       could just replace with a stack
-            open, high, low, close = Money(0), Money(0), Money(10000000), Money(0)
             for j, order in enumerate(order_queue):
                 self.order_book.place_order(order=order, publish_depth=False)
-                if j == 0:
-                    open = self.market_data.current_price
-                elif j == len(order_queue) - 1:
-                    close = self.market_data.current_price
-
-                if self.market_data.current_price is not None:
-                    high = max(high, self.market_data.current_price)
-                    low = min(low, self.market_data.current_price)
 
             self.stats.record_closing_price(
                 timestamp=i, price=self.market_data.current_price
             )
-            self.stats.record_ohlc_price(i, open, high, low, close)
 
             order_queue.clear()
 

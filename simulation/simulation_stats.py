@@ -25,8 +25,3 @@ class SimulationStats:
 
     def record_closing_price(self, timestamp: int, price: Money) -> None:
         self.closing_prices.append(PriceTick(timestamp, price))
-
-    def record_ohlc_price(
-        self, timestamp: int, open: Money, high: Money, low: Money, close: Money
-    ) -> None:
-        self.ohlc_prices.append(OHLCTick(timestamp, open, high, low, close))
