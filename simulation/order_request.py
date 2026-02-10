@@ -6,7 +6,7 @@ from utils.order import LimitOrder, MarketOrder, OrderBase
 from utils.side import Side
 
 
-@dataclass
+@dataclass(frozen=True, slots=True)
 class OrderRequest:
     """
     Instruction from an agent to the simulator.

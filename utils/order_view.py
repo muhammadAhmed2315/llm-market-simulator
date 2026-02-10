@@ -5,7 +5,7 @@ from market_engine.models.money import Money
 from utils.side import Side
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class MarketOrderView:  # TODO: Is this even needed?
     """
     Immutable, read-only snapshot of a MarketOrder.
@@ -23,7 +23,7 @@ class MarketOrderView:  # TODO: Is this even needed?
     timestamp: int
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class LimitOrderView:
     """
     Immutable, read-only snapshot of a LimitOrder.

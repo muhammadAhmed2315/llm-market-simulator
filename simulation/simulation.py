@@ -112,8 +112,8 @@ class Simulation:
         Execute the simulation for a fixed number of timesteps.
         """
         # Shuffle list of agents
-        agents = list(self.agents.values())
-        shuffled_agents = random.sample(agents, k=len(agents))
+        shuffled_agents = list(self.agents.values())
+        random.shuffle(shuffled_agents)
 
         # Create empty order queue (.append and .popleft)
         # TODO: Maybe make this a dataclass

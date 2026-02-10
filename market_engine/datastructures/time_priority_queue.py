@@ -13,6 +13,8 @@ class TimePriorityQueue:
     pointer is updated dynamicalyl to track the most recently added node.
     """
 
+    __slots__ = ("_head", "_tail", "_length", "_side")
+
     def __init__(self, side: Side):
         """
         Initialise an empty time-priority queue for a given side.

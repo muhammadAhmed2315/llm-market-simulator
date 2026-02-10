@@ -1,4 +1,3 @@
-from dataclasses import dataclass
 from typing import override
 
 from market_engine.api.market_data import MarketData
@@ -7,13 +6,6 @@ from simulation.agents.agent import Agent
 from simulation.news_event import NewsEvent
 from simulation.order_request import OrderRequest
 from utils.side import Side
-
-
-@dataclass
-class MaoExecutionState:
-    pending: bool = False
-    execution_time: int = -1
-    order_type: TradeSignal = TradeSignal.NONE
 
 
 class TechnicalAgent(Agent):
@@ -48,6 +40,17 @@ class TechnicalAgent(Agent):
     e0170766.
     """
 
+    __slots__ = (
+        "_short_window",
+        "_long_window",
+        "_gamma",
+        "_t_wait",
+        "_mao_pending",
+        "_mao_execution_time",
+        "_mao_order_type",
+        "_profit_taking_active",
+    )
+
     def __init__(
         self,
         short_window: int,
@@ -55,13 +58,25 @@ class TechnicalAgent(Agent):
         gamma: float,
         t_wait: int,
     ):
+        if short_window <= 0 or long_window <= 0:
+            raise ValueError(
+                f"Window sizes must be positive integers (short_window={short_window}, long_window={long_window})."
+            )
+
+        if long_window <= short_window:
+            raise ValueError(
+                f"'long_window' must be greater than 'short_window' (short_window={short_window}, long_window={long_window})."
+            )
+
         super().__init__()
         self._short_window = short_window
         self._long_window = long_window
         self._gamma = gamma
         self._t_wait = t_wait
 
-        self._mao_state = MaoExecutionState()
+        self._mao_pending: bool = False
+        self._mao_execution_time: int = -1
+        self._mao_order_type: TradeSignal = TradeSignal.NONE
         self._profit_taking_active = False
 
     @override
@@ -77,16 +92,20 @@ class TechnicalAgent(Agent):
         signal = market_data.moving_average_oscillator(
             self._short_window, self._long_window
         )
+        # if signal != TradeSignal.NONE:
+        # print(signal)
+
         current_time = market_data.now
         current_price = market_data.current_price
 
         # When the MAO indicator generates a signal, schedule an order for execution
         # after t_wait time steps
         if signal == TradeSignal.BUY or signal == TradeSignal.SELL:
-            self._mao_state.pending = True
-            self._mao_state.execution_time = current_time + self._t_wait
-            self._mao_state.order_type = signal
+            self._mao_pending = True
+            self._mao_execution_time = current_time + self._t_wait
+            self._mao_order_type = signal
             self._profit_taking_active = False
+            # print(f"Scheduled an order for: {self._mao_execution_time}")
 
         # Check if profit-taking conditions are met (only active after a buy order)
         if self._profit_taking_active:
@@ -104,16 +123,17 @@ class TechnicalAgent(Agent):
                 and current_price > (1 + self._gamma) * last_buy_trade_price
             ):
                 self._profit_taking_active = False
-                self._mao_state.pending = False
-                self._mao_state.execution_time = -1
+                self._mao_pending = False
+                self._mao_execution_time = -1
                 return OrderRequest(side="sell", intent="market", size=1)
 
         # Execute pending order if the waiting time has elapsed
-        if self._mao_state.pending and current_time >= self._mao_state.execution_time:
-            self._profit_taking_active = self._mao_state.order_type == TradeSignal.BUY
-            self._mao_state.pending = False
-            self._mao_state.execution_time = -1
-            if self._mao_state.order_type == TradeSignal.BUY:
+        if self._mao_pending and current_time >= self._mao_execution_time:
+            self._profit_taking_active = self._mao_order_type == TradeSignal.BUY
+            self._mao_pending = False
+            self._mao_execution_time = -1
+            # print("Placing an order")
+            if self._mao_order_type == TradeSignal.BUY:
                 return OrderRequest(side="buy", intent="market", size=1)
             else:
                 return OrderRequest(side="sell", intent="market", size=1)

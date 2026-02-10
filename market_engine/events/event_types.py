@@ -6,7 +6,7 @@ from ..datastructures.volume_map import VolumeMapView
 from ..models.trade import Trade
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class TimestepTick:
     """
     Event representing the advancement of the simulation clock.
@@ -21,7 +21,7 @@ class TimestepTick:
     step: int
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class TradeExecuted:
     """
     Event representing the execution of a trade.
@@ -36,7 +36,7 @@ class TradeExecuted:
     trade: Trade
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class BBOUpdated:
     """
     Event representing an update to the current Best Bid and Offer (BBO).
@@ -52,7 +52,7 @@ class BBOUpdated:
     best_ask: TView | None
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class VolumeUpdated:
     """
     Event representing an update to the order book volume.

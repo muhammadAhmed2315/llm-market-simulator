@@ -16,7 +16,7 @@ type VolumeMapView = Mapping[Money, VolumeStats]
 # -----------------------------
 # Internal (mutable) stats
 # -----------------------------
-@dataclass
+@dataclass(slots=True)
 class _MutableVolumeStats:
     """
     Internal mutable volume details for a single price level.
@@ -35,7 +35,7 @@ class _MutableVolumeStats:
 # -----------------------------
 # External (immutable) stats
 # -----------------------------
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class VolumeStats:
     """
     Immutable volume details for a single price level.
@@ -52,6 +52,8 @@ class VolumeStats:
 
 
 class VolumeMap:
+    __slots__ = ("_volume_map", "_side")
+
     def __init__(self, side: Side) -> None:
         """Create a volume map for a specific market side."""
         self._volume_map: SortedDict[Money, _MutableVolumeStats] = SortedDict(

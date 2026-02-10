@@ -57,6 +57,15 @@ class FundamentalAgent(Agent):
     e0170766.
     """
 
+    __slots__ = (
+        "p_active",
+        "p_f",
+        "sigma_delta_p_f",
+        "x_opinion",
+        "x_market",
+        "lambda_limit",
+    )
+
     def __init__(
         self,
         p_active: Decimal,

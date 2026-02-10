@@ -12,7 +12,7 @@ getcontext().prec = settings.MONEY_DECIMAL_PRECISION
 TWO_PLACES = settings.MONEY_QUANTIZATION_TEMPLATE
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class Money:
     """
     Immutable value object used to represent a monetary amount.

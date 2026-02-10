@@ -11,7 +11,7 @@ class DLLNode:
     nodes in the list.
     """
 
-    __slots__ = ("value", "next", "prev")
+    __slots__ = ("value", "prev", "next")
 
     def __init__(
         self,
