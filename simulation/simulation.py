@@ -16,7 +16,7 @@ from config import settings
 from market_engine.api.market_data import MarketData
 from market_engine.api.order_book import OrderBook
 from market_engine.events.event_bus import EventBus
-from market_engine.events.event_types import TimestepTick
+from market_engine.events.event_types import TimestepTick, TradeExecuted
 from market_engine.models.money import Money
 from simulation.agents.agent import Agent
 from simulation.agents.fundamental_agent import FundamentalAgent
@@ -59,6 +59,9 @@ class Simulation:
         self.agents: dict[int, Agent] = {}
         self.news: NewsConfig | None = None
         self.stats = SimulationStats()
+
+        # Subscribe to relevant market events to keep state in sync
+        self.event_bus.subscribe(TradeExecuted, self._on_trade)
 
     # ================
     # == PUBLIC API ==
@@ -233,3 +236,24 @@ class Simulation:
             value = self.news.event_generator()
             res.append(NewsEvent(time, value))
         return res
+
+    # ====================
+    # == EVENT HANDLERS ==
+    # ====================
+    def _on_trade(self, event: TradeExecuted) -> None:
+        trade = event.trade
+        if trade.maker_side == Side.BUY:
+            buyer = self.agents[trade.maker_agent_id]
+            seller = self.agents[trade.taker_agent_id]
+        else:
+            buyer = self.agents[trade.taker_agent_id]
+            seller = self.agents[trade.maker_agent_id]
+
+        # Update buyer + seller's portfolios
+        buyer.portfolio += trade.volume
+        seller.portfolio -= trade.volume
+
+        # Update buyer + seller's cash reserves
+        trade_value = trade.price * trade.volume
+        buyer.cash -= trade_value
+        seller.cash += trade_value
