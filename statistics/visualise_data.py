@@ -1,11 +1,11 @@
 import csv
 
 import matplotlib.pyplot as plt
-import mplfinance as mpf
 import pandas as pd
+from scipy.stats import kurtosis
 
 
-def visualise_closing_prices():
+def visualise_closing_prices(window: int) -> None:
     df = pd.read_csv("results/closing_prices.csv")
 
     # clean price column
@@ -13,56 +13,22 @@ def visualise_closing_prices():
         df["closing_price"].str.replace("$", "", regex=False).astype(float)
     )
 
-    # 20-tick rolling average
-    window = 20
+    # rolling average
     df["smooth"] = df["closing_price"].rolling(window=window).mean()
 
-    # drop NaNs created by rolling window
-    df = df.dropna(subset=["smooth"])
-
-    # plot only the smoothed line
+    # plot both raw and smoothed data
     plt.figure(figsize=(12, 6))
 
+    plt.plot(df["tick"], df["closing_price"], alpha=0.15)
     plt.plot(df["tick"], df["smooth"], linewidth=2)
 
     plt.xlabel("Tick")
     plt.ylabel("Closing Price ($)")
-    plt.title("20-Tick Rolling Average of Closing Price")
+    plt.title(f"Closing Price with {window}-Tick Rolling Average")
     plt.grid(True)
 
     plt.tight_layout()
     plt.show()
-
-
-def visualise_ohlc():
-    df = pd.read_csv("results/ohlc_prices.csv")
-
-    # clean currency symbols
-    for col in ["open", "high", "low", "close"]:
-        df[col] = (
-            df[col]
-            .astype(str)
-            .str.replace("$", "", regex=False)
-            .replace("", None)
-            .astype(float)
-        )
-
-    # drop rows with ANY missing OHLC values
-    df = df.dropna(subset=["open", "high", "low", "close"])
-
-    # create fake time index for spacing
-    df["tick"] = pd.to_datetime(df["tick"], unit="s")
-    df = df.set_index("tick")
-
-    df.columns = ["Open", "High", "Low", "Close"]
-
-    mpf.plot(
-        df,
-        type="candle",
-        style="yahoo",
-        figsize=(14, 7),
-        warn_too_much_data=len(df) + 1,  # silence warning for 10k+ points
-    )
 
 
 def visualise_returns():
@@ -91,6 +57,21 @@ def visualise_returns():
     plt.show()
 
 
+def visualise_returns_histogram():
+    returns = pd.read_csv("results/raw_returns.csv")["raw_return"]
+
+    plt.figure(figsize=(8, 5))
+    plt.hist(returns, bins=50, density=True)
+    plt.yscale("log")  # shows fat tails clearly
+    plt.xlabel("Return")
+    plt.ylabel("Density")
+    plt.title("Return Distribution (Log Scale)")
+    plt.grid(True, alpha=0.3)
+
+    plt.tight_layout()
+    plt.show()
+
+
 def visualise_volatility():
     ticks = []
     volatility = []
@@ -114,3 +95,24 @@ def visualise_volatility():
 
     plt.tight_layout()
     plt.show()
+
+
+def calculate_returns_kurtosis() -> float:
+    """
+    Reads closing prices from results/closing_prices.csv and calculates
+    the kurtosis of the daily returns distribution.
+
+    Returns:
+        float: The kurtosis value (excess kurtosis)
+    """
+    df = pd.read_csv("results/closing_prices.csv")
+    df["closing_price"] = df["closing_price"].str.replace("$", "").astype(float)
+
+    ticks_per_day = 390
+    df["day"] = df.index // ticks_per_day
+    daily = df.groupby("day")["closing_price"].last().reset_index(drop=True)
+    returns = daily.pct_change().dropna()
+
+    kurt = kurtosis(returns, fisher=True)
+    print(f"Excess Kurtosis: {kurt:.4f}")
+    print(f"Kurtosis: {kurt + 3:.4f}")
