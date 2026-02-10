@@ -99,7 +99,7 @@ def main() -> float:
 
     # Add fundamental agents
     simulation.add_population(
-        quantity=100,
+        quantity=1000,
         agent_class=FundamentalAgent,
         agent_kwargs={
             "p_active": Decimal(0.15),
@@ -113,29 +113,29 @@ def main() -> float:
 
     # Add technical agents
     simulation.add_population(
-        quantity=75,
+        quantity=750,
         agent_class=TechnicalAgent,
         agent_kwargs={
-            "short_window": 200,
-            "long_window": 400,
+            "short_window": 2000,
+            "long_window": 4000,
             "gamma": 0.01,
             "t_wait": lambda: random.randint(0, 50),
         },
     )
 
     simulation.add_population(
-        quantity=75,
+        quantity=750,
         agent_class=TechnicalAgent,
         agent_kwargs={
-            "short_window": 100,
-            "long_window": 200,
+            "short_window": 1000,
+            "long_window": 2000,
             "gamma": 0.01,
             "t_wait": lambda: random.randint(0, 50),
         },
     )
 
     start = time.perf_counter()
-    simulation.run(10_000)
+    simulation.run(100_000)
     end = time.perf_counter()
     print(f"Took {end - start:.6f} seconds")
 
@@ -144,12 +144,6 @@ def main() -> float:
         writer.writerow(["tick", "closing_price"])
         for foo in simulation.stats.closing_prices:
             writer.writerow([foo.timestamp, foo.price])
-
-    with open("statistics/results/ohlc_prices.csv", "w", newline="") as f:
-        writer = csv.writer(f)
-        writer.writerow(["tick", "open", "high", "low", "close"])
-        for foo in simulation.stats.ohlc_prices:
-            writer.writerow([foo.timestamp, foo.open, foo.high, foo.low, foo.close])
 
 
 if __name__ == "__main__":
