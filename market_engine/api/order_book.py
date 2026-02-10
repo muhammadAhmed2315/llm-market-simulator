@@ -11,8 +11,7 @@ from ..datastructures.dll_node import DLLNode
 from ..datastructures.time_priority_queue import TimePriorityQueue
 from ..datastructures.volume_map import VolumeMap
 from ..events.event_bus import EventBus
-from ..events.event_types import (BBOUpdated, TimestepTick, TradeExecuted,
-                                  VolumeUpdated)
+from ..events.event_types import BBOUpdated, TimestepTick, TradeExecuted, VolumeUpdated
 from ..models.money import Money
 from ..models.trade import Trade
 
@@ -52,6 +51,10 @@ class OrderBook:
         event_bus.subscribe(TimestepTick, self._on_tick)
 
         logger.info("Initialised new OrderBook")
+
+    # ================
+    # == PUBLIC API ==
+    # ================
 
     def place_order(self, order: OrderBase, publish_depth: bool = True) -> list[Trade]:
         """
@@ -116,14 +119,18 @@ class OrderBook:
 
             # Update the depth of the correct side of the order book
             if best_order.side == Side.BUY:
-                self._bid_depth.decrement(trade_price, trade_volume, order_count_decrement)
+                self._bid_depth.decrement(
+                    trade_price, trade_volume, order_count_decrement
+                )
             else:
-                self._ask_depth.decrement(trade_price, trade_volume, order_count_decrement)
+                self._ask_depth.decrement(
+                    trade_price, trade_volume, order_count_decrement
+                )
 
             # Save the trade
             new_trade = Trade(
                 next(self._trade_ids),
-                trade_price, 
+                trade_price,
                 trade_volume,
                 self._clock,
                 best_order.id,
@@ -135,7 +142,7 @@ class OrderBook:
             )
             fills.append(new_trade)
 
-            # Emit an event to the MarketData class
+            # Emit an event to the MarketData and OrderBook classes
             self._event_bus.publish(TradeExecuted(new_trade))
 
             logger.info(
@@ -205,6 +212,10 @@ class OrderBook:
             )
 
         return fills
+
+    # =================
+    # == PRIVATE API ==
+    # =================
 
     def _add_order_to_book(
         self, order: OrderBase, book: SortedDict[Money, TimePriorityQueue]
@@ -355,6 +366,10 @@ class OrderBook:
 
         lines.append(border)
         return "\n".join(lines)
+
+    # ====================
+    # == EVENT HANDLERS ==
+    # ====================
 
     def _on_tick(self, event: TimestepTick) -> None:
         """

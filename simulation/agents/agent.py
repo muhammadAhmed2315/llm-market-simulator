@@ -15,9 +15,12 @@ _agent_ids = count()
 class Agent(ABC):
     def __init__(self):
         self.cash = Money(0)
-        self.portfolio = {}
+        self.portfolio: int = 0
         self.id = next(_agent_ids)
 
     @abstractmethod
     def decide(self, market_data: MarketData, news: "NewsEvent | None") -> OrderRequest:
         pass
+
+    def __str__(self):
+        return f"Agent(id={self.id}, cash={self.cash}, portfolio={self.portfolio})"

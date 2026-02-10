@@ -144,9 +144,9 @@ class MarketData:
         else:
             return TradeSignal.NONE
 
-    # =================
-    # == PRIVATE API ==
-    # =================
+    # ====================
+    # == EVENT HANDLERS ==
+    # ====================
     def _on_trade(self, event: TradeExecuted) -> None:
         """
         Handle a TradeExecuted event.
