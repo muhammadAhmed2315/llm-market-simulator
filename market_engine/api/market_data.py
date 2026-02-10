@@ -38,7 +38,9 @@ class MarketData:
 
         # Moving Average Oscillator (MAO) caching for performance optimization
         self._mao_previous: dict[tuple[int, int], Decimal] = {}  # (fast,slow)->Decimal
-        self._mao_cache: dict[int, Money] = {}
+        self._mao_window_cache: dict[int, Money] = {}
+        self._mao_signal_cache: dict[tuple[int, int], TradeSignal] = {}
+
         # TODO: Limit the size of this in the future (especially important for memory
         #       usage of longer simulations)
         self._cum_sums: list[Decimal] = [Decimal(0)]
@@ -91,20 +93,20 @@ class MarketData:
         recent prices and generates a signal when the oscillator crosses zero:
         BUY on negative -> positive crossover, SELL on positive -> negative crossover,
         otherwise NONE.
+
+        # TODO: Could make this so that t_wait() is selected on each timestep, like in
+        #       the source code
         """
-        if short <= 0 or long <= 0:
-            raise ValueError(
-                f"Moving average windows must be positive: short={short}, long={long}"
-            )
-        if long <= short:
-            raise ValueError(
-                f"long moving average window ({long}) cannot be shorter than short moving average window ({short})"
-            )
+        # If this signal has already been computed by another agent this timestep
+        original_key = (short, long)
+        if original_key in self._mao_signal_cache:
+            return self._mao_signal_cache[original_key]
 
         # If not enough price data to compute either the short or long window, compute
         # the windows using all available data. If no data is available, then just
         # return a NONE signal.
         if len(self._trades) == 0:
+            self._mao_signal_cache[original_key] = TradeSignal.NONE
             return TradeSignal.NONE
 
         if len(self._trades) < short:
@@ -116,7 +118,7 @@ class MarketData:
         # Compute long and short window averages
         n = len(self._trades)
         total = self._cum_sums
-        cache = self._mao_cache
+        cache = self._mao_window_cache
 
         if short not in cache:
             cache[short] = (total[n] - total[n - short]) / short
@@ -130,6 +132,7 @@ class MarketData:
         # If no previous value
         if (short, long) not in self._mao_previous:
             self._mao_previous[(short, long)] = oscillator
+            self._mao_signal_cache[original_key] = TradeSignal.NONE
             return TradeSignal.NONE
 
         # If previous value, update previous and compute signal
@@ -138,11 +141,14 @@ class MarketData:
 
         # Return TradeSignal based on computed values
         if prev < 0 and curr > 0:
-            return TradeSignal.BUY
+            signal = TradeSignal.BUY
         elif prev > 0 and curr < 0:
-            return TradeSignal.SELL
+            signal = TradeSignal.SELL
         else:
-            return TradeSignal.NONE
+            signal = TradeSignal.NONE
+
+        self._mao_signal_cache[original_key] = signal
+        return signal
 
     # ====================
     # == EVENT HANDLERS ==
@@ -186,5 +192,6 @@ class MarketData:
         Clears the moving average oscillator cache so that values are
         recomputed fresh each timestep.
         """
-        self._mao_cache.clear()
+        self._mao_window_cache.clear()
+        self._mao_signal_cache.clear()
         self._clock = event.step
