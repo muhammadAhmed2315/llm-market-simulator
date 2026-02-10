@@ -56,7 +56,7 @@ class Simulation:
         self.event_bus = EventBus()
         self.order_book = OrderBook(self.event_bus)
         self.market_data = MarketData(self.event_bus)
-        self.agents: list[Agent] = []
+        self.agents: dict[int, Agent] = {}
         self.news: NewsConfig | None = None
         self.stats = SimulationStats()
 
@@ -65,7 +65,7 @@ class Simulation:
     # ================
     def add_agent(self, agent: Agent) -> None:
         """Add a single agent instance to the simulation."""
-        self.agents.append(agent)
+        self.agents[agent.id] = agent
 
     def add_population(
         self, quantity: int, agent_class: type[Agent], agent_kwargs: dict
@@ -90,7 +90,8 @@ class Simulation:
                 else:
                     resolved_kwargs[k] = v
 
-            self.agents.append(agent_class(**resolved_kwargs))
+            agent = agent_class(**resolved_kwargs)
+            self.agents[agent.id] = agent
 
     def configure_news(self, config: NewsConfig) -> None:
         """
@@ -108,7 +109,8 @@ class Simulation:
         Execute the simulation for a fixed number of timesteps.
         """
         # Shuffle list of agents
-        shuffled_agents = random.sample(self.agents, k=len(self.agents))
+        agents = list(self.agents.values())
+        shuffled_agents = random.sample(agents, k=len(agents))
 
         # Create empty order queue (.append and .popleft)
         # TODO: Maybe make this a dataclass
@@ -173,7 +175,9 @@ class Simulation:
         offset = settings.INITIAL_ORDER_BOOK_SPREAD
 
         fundamental_agents = [
-            agent for agent in self.agents if isinstance(agent, FundamentalAgent)
+            agent
+            for agent in self.agents.values()
+            if isinstance(agent, FundamentalAgent)
         ]
         mid_price = sum(agent.p_f for agent in fundamental_agents) / len(
             fundamental_agents
