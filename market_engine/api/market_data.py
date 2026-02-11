@@ -4,8 +4,13 @@ from decimal import Decimal
 from sortedcontainers import SortedDict
 
 from utils.events.event_bus import EventBus
-from utils.events.event_types import (AgentAdded, BBOUpdated, TimestepTick,
-                                      TradeExecuted, VolumeUpdated)
+from utils.events.event_types import (
+    AgentAdded,
+    BBOUpdated,
+    TimestepTick,
+    TradeExecuted,
+    VolumeUpdated,
+)
 from utils.models.money import Money
 from utils.models.order_view import TView
 from utils.models.trade import AgentTradeView, Trade, TradeView
@@ -24,6 +29,10 @@ class MarketData:
 
     TODO: Complete this docstring to also describe what the different attributes of
           this class do
+    POTENTIAL TODO: Implement a low memory mode for the simulation, where you use a
+                    deque() for `self._trade_views` and `self._agent_trade_views` with
+                    a `maxlen` parameter passed in to limit the amount of memory the
+                    simulation uses
     """
 
     def __init__(self, event_bus: EventBus, clock: int = 0):
@@ -107,7 +116,7 @@ class MarketData:
         # If not enough price data to compute either the short or long window, compute
         # the windows using all available data. If no data is available, then just
         # return a NONE signal.
-        if len(self._trades) == 0:
+        if len(self._cum_sums) == 1:
             self._mao_signal_cache[original_key] = TradeSignal.NONE
             return TradeSignal.NONE
 
@@ -133,14 +142,14 @@ class MarketData:
         oscillator = cache[short] - cache[long]
 
         # If no previous value
-        if (short, long) not in self._mao_previous:
-            self._mao_previous[(short, long)] = oscillator
+        if original_key not in self._mao_previous:
+            self._mao_previous[original_key] = oscillator
             self._mao_signal_cache[original_key] = TradeSignal.NONE
             return TradeSignal.NONE
 
         # If previous value, update previous and compute signal
-        prev, curr = self._mao_previous[(short, long)], oscillator
-        self._mao_previous[(short, long)] = oscillator
+        prev, curr = self._mao_previous[original_key], oscillator
+        self._mao_previous[original_key] = oscillator
 
         # Return TradeSignal based on computed values
         if prev < 0 and curr > 0:
@@ -164,7 +173,6 @@ class MarketData:
         """
         self._trades.append(event.trade)
         self._trade_views.append(event.trade.to_view())
-        self._cum_sums.append(self._cum_sums[-1] + event.trade.price.amount)
 
         maker_id, taker_id = event.trade.maker_agent_id, event.trade.taker_agent_id
         self._agent_trade_views[maker_id].append(event.trade.to_agent_view(maker_id))
@@ -198,6 +206,7 @@ class MarketData:
         self._mao_window_cache.clear()
         self._mao_signal_cache.clear()
         self._clock = event.step
+        self._cum_sums.append(self._cum_sums[-1] + self.current_price.amount)
 
     def _on_agent_added(self, event: AgentAdded) -> None:
         from simulation.agents.technical_agent import TechnicalAgent
