@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from utils.order import LimitOrder
+from utils.models.order import LimitOrder
 
 
 class DLLNode:

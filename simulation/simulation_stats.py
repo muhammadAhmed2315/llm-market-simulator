@@ -1,6 +1,6 @@
 from typing import NamedTuple
 
-from market_engine.models.money import Money
+from utils.models.money import Money
 
 
 class PriceTick(NamedTuple):

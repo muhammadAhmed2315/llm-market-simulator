@@ -15,16 +15,16 @@ from typing import Callable
 from config import settings
 from market_engine.api.market_data import MarketData
 from market_engine.api.order_book import OrderBook
-from market_engine.events.event_bus import EventBus
-from market_engine.events.event_types import AgentAdded, TimestepTick, TradeExecuted
-from market_engine.models.money import Money
+from utils.models.money import Money
 from simulation.agents.agent import Agent
 from simulation.agents.fundamental_agent import FundamentalAgent
 from simulation.agents.technical_agent import TechnicalAgent
 from simulation.news_event import NewsEvent
 from simulation.simulation_stats import SimulationStats
-from utils.order import LimitOrder, OrderBase
-from utils.side import Side
+from utils.events.event_bus import EventBus
+from utils.events.event_types import AgentAdded, TimestepTick, TradeExecuted
+from utils.models.order import LimitOrder, OrderBase
+from utils.models.side import Side
 
 
 @dataclass

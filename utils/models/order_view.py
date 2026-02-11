@@ -1,8 +1,8 @@
 from dataclasses import dataclass
 from typing import TypeVar
 
-from market_engine.models.money import Money
-from utils.side import Side
+from utils.models.money import Money
+from utils.models.side import Side
 
 
 @dataclass(frozen=True, slots=True)

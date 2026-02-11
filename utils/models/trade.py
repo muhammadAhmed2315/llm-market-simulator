@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 
-from utils.side import Side
+from utils.models.side import Side
 
 from .money import Money
 

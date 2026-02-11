@@ -3,20 +3,15 @@ from decimal import Decimal
 
 from sortedcontainers import SortedDict
 
-from market_engine.models.trade_signal import TradeSignal
-from utils.order_view import TView
+from utils.events.event_bus import EventBus
+from utils.events.event_types import (AgentAdded, BBOUpdated, TimestepTick,
+                                      TradeExecuted, VolumeUpdated)
+from utils.models.money import Money
+from utils.models.order_view import TView
+from utils.models.trade import AgentTradeView, Trade, TradeView
+from utils.models.trade_signal import TradeSignal
 
 from ..datastructures.volume_map import VolumeMapView
-from ..events.event_bus import EventBus
-from ..events.event_types import (
-    BBOUpdated,
-    AgentAdded,
-    TimestepTick,
-    TradeExecuted,
-    VolumeUpdated,
-)
-from ..models.money import Money
-from ..models.trade import AgentTradeView, Trade, TradeView
 
 
 class MarketData:

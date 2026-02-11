@@ -3,18 +3,18 @@ from itertools import count
 
 from sortedcontainers import SortedDict
 
-from utils.order import LimitOrder, MarketOrder, OrderBase
-from utils.order_view import TView
-from utils.side import Side
+from utils.events.event_bus import EventBus
+from utils.events.event_types import (BBOUpdated, TimestepTick, TradeExecuted,
+                                      VolumeUpdated)
+from utils.models.money import Money
+from utils.models.order import LimitOrder, MarketOrder, OrderBase
+from utils.models.order_view import TView
+from utils.models.side import Side
+from utils.models.trade import Trade
 
 from ..datastructures.dll_node import DLLNode
 from ..datastructures.time_priority_queue import TimePriorityQueue
 from ..datastructures.volume_map import VolumeMap
-from ..events.event_bus import EventBus
-from ..events.event_types import (BBOUpdated, TimestepTick, TradeExecuted,
-                                  VolumeUpdated)
-from ..models.money import Money
-from ..models.trade import Trade
 
 logger = logging.getLogger(__name__)
 

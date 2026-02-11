@@ -3,8 +3,8 @@ from itertools import count
 from typing import TYPE_CHECKING
 
 from market_engine.api.market_data import MarketData
-from market_engine.models.money import Money
 from simulation.order_request import OrderRequest
+from utils.models.money import Money
 
 if TYPE_CHECKING:
     from simulation.simulation import NewsEvent

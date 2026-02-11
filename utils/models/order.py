@@ -2,8 +2,8 @@ from abc import ABC, abstractmethod
 from itertools import count
 from typing import Generic, override
 
-from market_engine.models.money import Money
-from utils.side import Side
+from utils.models.money import Money
+from utils.models.side import Side
 
 from .order_view import LimitOrderView, MarketOrderView, TView
 
