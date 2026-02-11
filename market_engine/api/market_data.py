@@ -29,10 +29,6 @@ class MarketData:
 
     TODO: Complete this docstring to also describe what the different attributes of
           this class do
-    POTENTIAL TODO: Implement a low memory mode for the simulation, where you use a
-                    deque() for `self._trade_views` and `self._agent_trade_views` with
-                    a `maxlen` parameter passed in to limit the amount of memory the
-                    simulation uses
     """
 
     def __init__(self, event_bus: EventBus, clock: int = 0):

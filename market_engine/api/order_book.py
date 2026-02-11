@@ -4,8 +4,12 @@ from itertools import count
 from sortedcontainers import SortedDict
 
 from utils.events.event_bus import EventBus
-from utils.events.event_types import (BBOUpdated, TimestepTick, TradeExecuted,
-                                      VolumeUpdated)
+from utils.events.event_types import (
+    BBOUpdated,
+    TimestepTick,
+    TradeExecuted,
+    VolumeUpdated,
+)
 from utils.models.money import Money
 from utils.models.order import LimitOrder, MarketOrder, OrderBase
 from utils.models.order_view import TView
@@ -157,7 +161,7 @@ class OrderBook:
             # book
             if best_order.size == 0:
                 logger.info("Order filled: %s", best_order.id)
-                self._cancel_order(order_id=best_order.id)
+                self.cancel_order(order_id=best_order.id, publish_events=False)
 
         # If the current order is a limit order and it has not been fully filled, then
         # add it as a partial order onto the order book
@@ -287,7 +291,7 @@ class OrderBook:
         best_ask = self._get_best_ask()
         return None if best_ask is None else best_ask.to_view()
 
-    def _cancel_order(self, order_id: int) -> None:
+    def cancel_order(self, order_id: int, publish_events: bool = True) -> None:
         """
         Cancel an existing order in the book using its ID.
 
@@ -318,14 +322,14 @@ class OrderBook:
         # Delete from the order_map
         del self._order_map[order_id]
 
-        # PERHAPS NEEDED IN THE FUTURE:
         # Emit an event to the MarketData class
-        # self._event_bus.publish(
-        #     BBOUpdated(self._get_best_bid_view(), self._get_best_ask_view())
-        # )
-        # self._event_bus.publish(
-        #     VolumeUpdated(self._bid_depth.to_view(), self._ask_depth.to_view())
-        # )
+        if publish_events:
+            self._event_bus.publish(
+                BBOUpdated(self._get_best_bid_view(), self._get_best_ask_view())
+            )
+            self._event_bus.publish(
+                VolumeUpdated(self._bid_depth.to_view(), self._ask_depth.to_view())
+            )
 
     def __str__(self) -> str:
         COL_WIDTH = 35

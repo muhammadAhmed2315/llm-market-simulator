@@ -1,13 +1,11 @@
 from abc import ABC, abstractmethod
 from itertools import count
-from typing import TYPE_CHECKING
 
 from market_engine.api.market_data import MarketData
 from simulation.order_request import OrderRequest
 from utils.models.money import Money
 
-if TYPE_CHECKING:
-    from simulation.simulation import NewsEvent
+from simulation.news_event import NewsEvent
 
 _agent_ids = count()
 
@@ -21,7 +19,7 @@ class Agent(ABC):
         self.id = next(_agent_ids)
 
     @abstractmethod
-    def decide(self, market_data: MarketData, news: "NewsEvent | None") -> OrderRequest:
+    def decide(self, market_data: MarketData, news: NewsEvent | None) -> OrderRequest:
         pass
 
     def __str__(self):
