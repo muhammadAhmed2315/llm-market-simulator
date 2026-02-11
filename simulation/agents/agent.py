@@ -2,8 +2,8 @@ from abc import ABC, abstractmethod
 from itertools import count
 
 from market_engine.api.market_data import MarketData
-from simulation.order_request import OrderRequest
 from utils.models.money import Money
+from utils.models.order import OrderBase
 
 from simulation.news_event import NewsEvent
 
@@ -19,7 +19,9 @@ class Agent(ABC):
         self.id = next(_agent_ids)
 
     @abstractmethod
-    def decide(self, market_data: MarketData, news: NewsEvent | None) -> OrderRequest:
+    def decide(
+        self, market_data: MarketData, news: NewsEvent | None
+    ) -> OrderBase | None:
         pass
 
     def __str__(self):

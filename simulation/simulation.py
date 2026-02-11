@@ -150,9 +150,7 @@ class Simulation:
             for agent in shuffled_agents:
                 order_request = agent.decide(market_data=self.market_data, news=news)
                 if order_request is not None:
-                    order_queue.append(
-                        order_request.to_order(timestamp=i, agent_id=agent.id)
-                    )
+                    order_queue.append(order_request)
 
             # Shuffle the order queue
             random.shuffle(order_queue)

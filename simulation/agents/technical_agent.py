@@ -3,9 +3,10 @@ from typing import override
 from market_engine.api.market_data import MarketData
 from simulation.agents.agent import Agent
 from simulation.news_event import NewsEvent
-from simulation.order_request import OrderRequest
+from utils.models.order import MarketOrder, OrderBase
 from utils.models.side import Side
 from utils.models.trade_signal import TradeSignal
+from config import settings
 
 
 class TechnicalAgent(Agent):
@@ -82,7 +83,7 @@ class TechnicalAgent(Agent):
     @override
     def decide(
         self, market_data: MarketData, news: NewsEvent | None
-    ) -> OrderRequest | None:
+    ) -> OrderBase | None:
         """
         Make a trading decision based on the Moving Average Oscillator strategy and
         profit-taking logic.
@@ -125,7 +126,12 @@ class TechnicalAgent(Agent):
                 self._profit_taking_active = False
                 self._mao_pending = False
                 self._mao_execution_time = -1
-                return OrderRequest(side="sell", intent="market", size=1)
+                return MarketOrder(
+                    size=settings.DEFAULT_ORDER_SIZE,
+                    side=Side.SELL,
+                    timestamp=current_time,
+                    agent_id=self.id,
+                )
 
         # Execute pending order if the waiting time has elapsed
         if self._mao_pending and current_time >= self._mao_execution_time:
@@ -134,9 +140,19 @@ class TechnicalAgent(Agent):
             self._mao_execution_time = -1
             # print("Placing an order")
             if self._mao_order_type == TradeSignal.BUY:
-                return OrderRequest(side="buy", intent="market", size=1)
+                return MarketOrder(
+                    size=settings.DEFAULT_ORDER_SIZE,
+                    side=Side.BUY,
+                    timestamp=current_time,
+                    agent_id=self.id,
+                )
             else:
-                return OrderRequest(side="sell", intent="market", size=1)
+                return MarketOrder(
+                    size=settings.DEFAULT_ORDER_SIZE,
+                    side=Side.SELL,
+                    timestamp=current_time,
+                    agent_id=self.id,
+                )
 
         # Else no action is required at this time step
         return None

@@ -7,8 +7,9 @@ from config import settings
 from market_engine.api.market_data import MarketData
 from simulation.agents.agent import Agent
 from simulation.news_event import NewsEvent
-from simulation.order_request import OrderRequest
 from utils.models.money import Money
+from utils.models.order import LimitOrder, MarketOrder, OrderBase
+from utils.models.side import Side
 from utils.models.trade_signal import TradeSignal
 
 
@@ -110,7 +111,7 @@ class FundamentalAgent(Agent):
     @override  # TODO: Update `news` to be float instead of NewsEvent
     def decide(
         self, market_data: MarketData, news: NewsEvent | None
-    ) -> OrderRequest | None:
+    ) -> OrderBase | None:
         """
         Make a trading decision based on the agent's estimated fundamental price of the
         asset and the best bid and best asks. Also updates agent's estimated
@@ -149,29 +150,35 @@ class FundamentalAgent(Agent):
         current_estimate = self.p_f.amount
         if current_estimate > best_ask:  # BUY order
             if current_estimate > best_ask * (1 + self.x_market):
-                return OrderRequest(
-                    side="buy", intent="market", size=settings.DEFAULT_ORDER_SIZE
+                return MarketOrder(
+                    size=settings.DEFAULT_ORDER_SIZE,
+                    side=Side.BUY,
+                    timestamp=market_data.now,
+                    agent_id=self.id,
                 )
             else:
-                return OrderRequest(
-                    side="buy",
-                    intent="limit",
-                    price=self._compute_limit_price(mu_spread, TradeSignal.BUY),
+                return LimitOrder(
                     size=settings.DEFAULT_ORDER_SIZE,
+                    price=self._compute_limit_price(mu_spread, TradeSignal.BUY),
+                    side=Side.BUY,
+                    timestamp=market_data.now,
+                    agent_id=self.id,
                 )
-
         elif current_estimate < best_bid:  # SELL order
             if current_estimate < best_bid * (1 - self.x_market):
-                return OrderRequest(
-                    side="sell", intent="market", size=settings.DEFAULT_ORDER_SIZE
+                return MarketOrder(
+                    size=settings.DEFAULT_ORDER_SIZE,
+                    side=Side.SELL,
+                    timestamp=market_data.now,
+                    agent_id=self.id,
                 )
             else:
-                return OrderRequest(
-                    side="sell",
-                    intent="limit",
-                    price=self._compute_limit_price(mu_spread, TradeSignal.SELL),
+                return LimitOrder(
                     size=settings.DEFAULT_ORDER_SIZE,
+                    price=self._compute_limit_price(mu_spread, TradeSignal.SELL),
+                    side=Side.SELL,
+                    timestamp=market_data.now,
+                    agent_id=self.id,
                 )
-
         else:
             return None  # Abstain
