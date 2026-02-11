@@ -1,4 +1,4 @@
-from collections import defaultdict
+from collections import defaultdict, deque
 from decimal import Decimal
 
 from sortedcontainers import SortedDict
@@ -8,8 +8,13 @@ from utils.order_view import TView
 
 from ..datastructures.volume_map import VolumeMapView
 from ..events.event_bus import EventBus
-from ..events.event_types import (BBOUpdated, TimestepTick, TradeExecuted,
-                                  VolumeUpdated)
+from ..events.event_types import (
+    BBOUpdated,
+    AgentAdded,
+    TimestepTick,
+    TradeExecuted,
+    VolumeUpdated,
+)
 from ..models.money import Money
 from ..models.trade import AgentTradeView, Trade, TradeView
 
@@ -44,13 +49,14 @@ class MarketData:
 
         # TODO: Limit the size of this in the future (especially important for memory
         #       usage of longer simulations)
-        self._cum_sums: list[Decimal] = [Decimal(0)]
+        self._cum_sums: deque[Decimal] = deque([Decimal(0)])
 
         # Subscribe to relevant market events to keep state in sync
         event_bus.subscribe(TradeExecuted, self._on_trade)
         event_bus.subscribe(BBOUpdated, self._on_order_placed)
         event_bus.subscribe(VolumeUpdated, self._on_volume_updated)
         event_bus.subscribe(TimestepTick, self._on_tick)
+        event_bus.subscribe(AgentAdded, self._on_agent_added)
 
     # ================
     # == PUBLIC API ==
@@ -110,22 +116,23 @@ class MarketData:
             self._mao_signal_cache[original_key] = TradeSignal.NONE
             return TradeSignal.NONE
 
-        if len(self._trades) < short:
-            short = len(self._trades)
+        cum_sums_length = len(self._cum_sums) - 1
 
-        if len(self._trades) < long:
-            long = len(self._trades)
+        if cum_sums_length < short:
+            short = cum_sums_length
+
+        if cum_sums_length < long:
+            long = cum_sums_length
 
         # Compute long and short window averages
-        n = len(self._trades)
         total = self._cum_sums
         cache = self._mao_window_cache
 
         if short not in cache:
-            cache[short] = (total[n] - total[n - short]) / short
+            cache[short] = (total[-1] - total[-1 * (short + 1)]) / short
 
         if long not in cache:
-            cache[long] = (total[n] - total[n - long]) / long
+            cache[long] = (total[-1] - total[-1 * (long + 1)]) / long
 
         # Compute oscillator value
         oscillator = cache[short] - cache[long]
@@ -196,3 +203,18 @@ class MarketData:
         self._mao_window_cache.clear()
         self._mao_signal_cache.clear()
         self._clock = event.step
+
+    def _on_agent_added(self, event: AgentAdded) -> None:
+        from simulation.agents.technical_agent import TechnicalAgent
+
+        agent = event.agent
+
+        if isinstance(agent, TechnicalAgent):
+            long_window = agent._long_window
+            cum_sums_size = self._cum_sums.maxlen
+
+            if cum_sums_size is None:
+                self._cum_sums = deque([Decimal(0)], maxlen=long_window + 1)
+            else:
+                if long_window > cum_sums_size - 1:
+                    self._cum_sums = deque([Decimal(0)], maxlen=long_window + 1)

@@ -1,6 +1,12 @@
+from __future__ import annotations
+
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
 from utils.order_view import TView
+
+if TYPE_CHECKING:
+    from simulation.agents.agent import Agent
 
 from ..datastructures.volume_map import VolumeMapView
 from ..models.trade import Trade
@@ -67,3 +73,9 @@ class VolumeUpdated:
 
     bid_depth: VolumeMapView
     ask_depth: VolumeMapView
+
+
+@dataclass(frozen=True, slots=True)
+class AgentAdded:
+    # TODO: Add a docstring comment here
+    agent: Agent

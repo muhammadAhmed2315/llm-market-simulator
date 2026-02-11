@@ -16,10 +16,11 @@ from config import settings
 from market_engine.api.market_data import MarketData
 from market_engine.api.order_book import OrderBook
 from market_engine.events.event_bus import EventBus
-from market_engine.events.event_types import TimestepTick, TradeExecuted
+from market_engine.events.event_types import AgentAdded, TimestepTick, TradeExecuted
 from market_engine.models.money import Money
 from simulation.agents.agent import Agent
 from simulation.agents.fundamental_agent import FundamentalAgent
+from simulation.agents.technical_agent import TechnicalAgent
 from simulation.news_event import NewsEvent
 from simulation.simulation_stats import SimulationStats
 from utils.order import LimitOrder, OrderBase
@@ -68,6 +69,10 @@ class Simulation:
     # ================
     def add_agent(self, agent: Agent) -> None:
         """Add a single agent instance to the simulation."""
+        if isinstance(agent, TechnicalAgent):
+            # Emit an event to the MarketData and OrderBook classes
+            self.event_bus.publish(AgentAdded(agent))
+
         self.agents[agent.id] = agent
 
     def add_population(
@@ -94,7 +99,7 @@ class Simulation:
                     resolved_kwargs[k] = v
 
             agent = agent_class(**resolved_kwargs)
-            self.agents[agent.id] = agent
+            self.add_agent(agent)
 
     def configure_news(self, config: NewsConfig) -> None:
         """
