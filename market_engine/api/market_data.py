@@ -43,13 +43,13 @@ class MarketData:
         self._ask_depth: VolumeMapView = SortedDict()
 
         # Moving Average Oscillator (MAO) caching for performance optimization
-        self._mao_previous: dict[tuple[int, int], Decimal] = {}  # (fast,slow)->Decimal
-        self._mao_window_cache: dict[int, Money] = {}
+        self._mao_previous: dict[tuple[int, int], float] = {}  # (fast,slow)->float
+        self._mao_window_cache: dict[int, float] = {}
         self._mao_signal_cache: dict[tuple[int, int], TradeSignal] = {}
 
         # TODO: Limit the size of this in the future (especially important for memory
         #       usage of longer simulations)
-        self._cum_sums: deque[Decimal] = deque([Decimal(0)])
+        self._cum_sums: deque[float] = deque([0])
 
         # Subscribe to relevant market events to keep state in sync
         event_bus.subscribe(TradeExecuted, self._on_trade)
