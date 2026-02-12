@@ -157,8 +157,20 @@ class Simulation:
 
             # TODO: Consider using a queue instead (though orders are shuffled); maybe
             #       could just replace with a stack
-            for j, order in enumerate(order_queue):
+            for order in order_queue:
+                owner = self.agents[order.agent_id]
+
+                # If a FundamentalAgent placed this order, then cancel all of that
+                # agent's resting orders
+                if isinstance(owner, FundamentalAgent):
+                    if owner._resting_order_id is not None:
+                        self.order_book.cancel_order(owner._resting_order_id)
+                        owner._resting_order_id = None
+
                 self.order_book.place_order(order=order, publish_depth=False)
+
+                if isinstance(order, LimitOrder) and order.size > 0:
+                    owner._resting_order_id = order.id
 
             self.stats.record_closing_price(
                 timestamp=i, price=self.market_data.current_price

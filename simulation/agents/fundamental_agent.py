@@ -1,7 +1,7 @@
 import math
 import random
 from decimal import Decimal
-from typing import override
+from typing_extensions import override
 
 from config import settings
 from market_engine.api.market_data import MarketData
@@ -65,6 +65,7 @@ class FundamentalAgent(Agent):
         "x_opinion",
         "x_market",
         "lambda_limit",
+        "_resting_order_id",
     )
 
     def __init__(
@@ -83,6 +84,7 @@ class FundamentalAgent(Agent):
         self.x_opinion = x_opinion
         self.x_market = x_market
         self.lambda_limit = lambda_limit
+        self._resting_order_id: int | None = None
 
     def _compute_limit_price(
         self, mu_spread: Decimal, order_type: TradeSignal
