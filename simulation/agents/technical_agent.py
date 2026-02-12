@@ -1,4 +1,4 @@
-from typing import override
+from typing_extensions import override
 
 from market_engine.api.market_data import MarketData
 from simulation.agents.agent import Agent
