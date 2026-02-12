@@ -1,10 +1,10 @@
 import pytest
 
 from market_engine.api.order_book import OrderBook
-from market_engine.events.event_bus import EventBus
-from market_engine.models.money import Money
-from utils.order import LimitOrder, MarketOrder
-from utils.side import Side
+from utils.events.event_bus import EventBus
+from utils.models.money import Money
+from utils.models.order import LimitOrder, MarketOrder
+from utils.models.side import Side
 
 
 # ==============================

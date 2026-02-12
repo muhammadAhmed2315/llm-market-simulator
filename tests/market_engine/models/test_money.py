@@ -2,7 +2,7 @@ from decimal import Decimal
 
 import pytest
 
-from market_engine.models.money import Money
+from utils.models.money import Money
 
 
 def test_money_constructor_invalid() -> None:

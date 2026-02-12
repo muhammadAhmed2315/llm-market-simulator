@@ -2,9 +2,9 @@ import pytest
 
 from market_engine.datastructures.dll_node import DLLNode
 from market_engine.datastructures.time_priority_queue import TimePriorityQueue
-from market_engine.models.money import Money
-from utils.order import LimitOrder
-from utils.side import Side
+from utils.models.money import Money
+from utils.models.order import LimitOrder
+from utils.models.side import Side
 
 
 def test_time_priority_queue_valid_constructor() -> None:
