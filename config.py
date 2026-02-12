@@ -34,5 +34,10 @@ class SimSettings:
     MONEY_QUANTIZATION_TEMPLATE: Decimal = Decimal("0.01")
     MONEY_DECIMAL_PRECISION: int = 28
 
+    # =========================
+    # == PERFORMANCE RELATED ==
+    # =========================
+    PUBLISH_ORDER_BOOK_DEPTH: bool = False
+
 
 settings = SimSettings()

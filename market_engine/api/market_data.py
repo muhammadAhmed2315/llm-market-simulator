@@ -1,16 +1,9 @@
 from collections import defaultdict, deque
 from decimal import Decimal
 
-from sortedcontainers import SortedDict
-
 from utils.events.event_bus import EventBus
-from utils.events.event_types import (
-    AgentAdded,
-    BBOUpdated,
-    TimestepTick,
-    TradeExecuted,
-    VolumeUpdated,
-)
+from utils.events.event_types import (AgentAdded, BBOUpdated, TimestepTick,
+                                      TradeExecuted, VolumeUpdated)
 from utils.models.money import Money
 from utils.models.order_view import TView
 from utils.models.trade import AgentTradeView, Trade, TradeView
@@ -39,8 +32,8 @@ class MarketData:
         self._agent_trade_views: dict[int, list[AgentTradeView]] = defaultdict(list)
         self._best_bid: TView | None = None
         self._best_ask: TView | None = None
-        self._bid_depth: VolumeMapView = SortedDict()
-        self._ask_depth: VolumeMapView = SortedDict()
+        self._bid_depth: VolumeMapView = []
+        self._ask_depth: VolumeMapView = []
 
         # Moving Average Oscillator (MAO) caching for performance optimization
         self._mao_previous: dict[tuple[int, int], float] = {}  # (fast,slow)->float

@@ -1,12 +1,12 @@
 from typing import override
 
+from config import settings
 from market_engine.api.market_data import MarketData
 from simulation.agents.agent import Agent
 from simulation.news_event import NewsEvent
 from utils.models.order import MarketOrder, OrderBase
 from utils.models.side import Side
 from utils.models.trade_signal import TradeSignal
-from config import settings
 
 
 class TechnicalAgent(Agent):

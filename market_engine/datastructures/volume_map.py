@@ -1,7 +1,5 @@
 from dataclasses import dataclass
 from itertools import islice
-from types import MappingProxyType
-from typing import Mapping
 
 from sortedcontainers import SortedDict
 
@@ -9,8 +7,7 @@ from config import settings
 from utils.models.money import Money
 from utils.models.side import Side
 
-
-type VolumeMapView = Mapping[Money, VolumeStats]
+type VolumeMapView = list[tuple[Money, VolumeStats]]
 
 
 # -----------------------------
@@ -97,17 +94,13 @@ class VolumeMap:
         - mapping cannot be mutated
         - values are immutable VolumeStats
         """
-        snapshot = SortedDict(
-            lambda key: -key.amount if self._side == Side.BUY else key.amount,
-            islice(
-                (
-                    (money, VolumeStats(stats.total_volume, stats.order_count))
-                    for money, stats in self._volume_map.items()
-                ),
-                settings.VOLUME_MAP_VIEW_DEPTH,
+        return list(islice(
+            (
+                (money, VolumeStats(stats.total_volume, stats.order_count))
+                for money, stats in self._volume_map.items()
             ),
-        )
-        return MappingProxyType(snapshot)
+            settings.VOLUME_MAP_VIEW_DEPTH,
+        ))
 
     def __str__(self) -> str:
         if not self._volume_map:

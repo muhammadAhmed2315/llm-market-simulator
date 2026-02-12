@@ -22,6 +22,8 @@ from ..datastructures.volume_map import VolumeMap
 
 logger = logging.getLogger(__name__)
 
+from config import settings
+
 
 class OrderBook:
     """
@@ -61,7 +63,7 @@ class OrderBook:
     # == PUBLIC API ==
     # ================
 
-    def place_order(self, order: OrderBase, publish_depth: bool = True) -> list[Trade]:
+    def place_order(self, order: OrderBase) -> list[Trade]:
         """
         Place an order into the order book.
 
@@ -211,7 +213,7 @@ class OrderBook:
         self._event_bus.publish(
             BBOUpdated(self._get_best_bid_view(), self._get_best_ask_view())
         )
-        if publish_depth:
+        if settings.PUBLISH_ORDER_BOOK_DEPTH:
             self._event_bus.publish(
                 VolumeUpdated(self._bid_depth.to_view(), self._ask_depth.to_view())
             )

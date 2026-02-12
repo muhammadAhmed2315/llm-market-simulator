@@ -2,10 +2,9 @@ from abc import ABC, abstractmethod
 from itertools import count
 
 from market_engine.api.market_data import MarketData
+from simulation.news_event import NewsEvent
 from utils.models.money import Money
 from utils.models.order import OrderBase
-
-from simulation.news_event import NewsEvent
 
 _agent_ids = count()
 

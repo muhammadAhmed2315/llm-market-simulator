@@ -167,7 +167,7 @@ class Simulation:
                         self.order_book.cancel_order(owner._resting_order_id)
                         owner._resting_order_id = None
 
-                self.order_book.place_order(order=order, publish_depth=False)
+                self.order_book.place_order(order=order)
 
                 if isinstance(order, LimitOrder) and order.size > 0:
                     owner._resting_order_id = order.id
