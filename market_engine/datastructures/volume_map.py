@@ -10,6 +10,9 @@ from utils.models.money import Money
 from utils.models.side import Side
 
 
+type VolumeMapView = Mapping[Money, VolumeStats]
+
+
 # -----------------------------
 # Internal (mutable) stats
 # -----------------------------
@@ -46,11 +49,6 @@ class VolumeStats:
 
     total_volume: int
     order_count: int
-
-
-from typing import TypeAlias
-
-VolumeMapView: TypeAlias = Mapping[Money, VolumeStats]
 
 
 class VolumeMap:

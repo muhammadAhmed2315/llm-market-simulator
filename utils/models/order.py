@@ -1,7 +1,6 @@
 from abc import ABC, abstractmethod
 from itertools import count
-from typing import Generic
-from typing_extensions import override
+from typing import Generic, override
 
 from utils.models.money import Money
 from utils.models.side import Side
