@@ -102,8 +102,10 @@ class FundamentalAgent(Agent):
 
         if order_type == TradeSignal.BUY:
             price = mu_spread - d
-            while price < 0:  # matches their reflection loop
-                d = random.expovariate(self.lambda_limit)
+            while (
+                price < settings.MONEY_QUANTIZATION_TEMPLATE
+            ):  # matches their reflection loop
+                d = Decimal(random.expovariate(self.lambda_limit))
                 price = mu_spread - d
         else:
             price = mu_spread + d
