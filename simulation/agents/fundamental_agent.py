@@ -131,13 +131,25 @@ class FundamentalAgent(Agent):
         if not random.random() < self.p_active:
             return None
 
-        # Store for later
-        # TODO: Figure out if the following two lines should exist
-        if market_data.best_ask is None or market_data.best_bid is None:
-            return None
+        # Resolve best ask and best bid, falling back to last trade price if one
+        # side of the book has been swept (e.g. by a burst of technical market orders)
+        best_ask_raw = market_data.best_ask
+        best_bid_raw = market_data.best_bid
 
-        best_ask = market_data.best_ask.price.amount
-        best_bid = market_data.best_bid.price.amount
+        if best_ask_raw is None or best_bid_raw is None:
+            fallback = market_data.current_price
+            if fallback is None:
+                return None
+            fallback_val = fallback.amount
+            best_ask = (
+                best_ask_raw.price.amount if best_ask_raw is not None else fallback_val
+            )
+            best_bid = (
+                best_bid_raw.price.amount if best_bid_raw is not None else fallback_val
+            )
+        else:
+            best_ask = best_ask_raw.price.amount
+            best_bid = best_bid_raw.price.amount
 
         # Incorporate herding behaviour
         current_estimate = self.p_f.amount
