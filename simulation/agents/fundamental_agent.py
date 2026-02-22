@@ -1,4 +1,3 @@
-import math
 import random
 from decimal import Decimal
 from typing import override
@@ -72,7 +71,7 @@ class FundamentalAgent(Agent):
         self,
         p_active: Decimal,
         intial_p_f: Decimal,
-        sigma_delta_p_f: Decimal,
+        sigma_delta_p_f: float,
         x_opinion: Decimal,
         x_market: Decimal,
         lambda_limit: float,
@@ -80,7 +79,7 @@ class FundamentalAgent(Agent):
         super().__init__()
         self.p_active = p_active
         self.p_f = Money(intial_p_f)
-        self.sigma_delta_p_f = math.sqrt(sigma_delta_p_f)
+        self.sigma_delta_p_f = sigma_delta_p_f
         self.x_opinion = x_opinion
         self.x_market = x_market
         self.lambda_limit = lambda_limit

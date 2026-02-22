@@ -12,13 +12,12 @@ from simulation.agents.technical_agent import TechnicalAgent
 from simulation.simulation import NewsConfig, Simulation
 
 
-def main() -> float:
+def main(steps: int, filename: str) -> float:
     # Initialise the simulation
     simulation = Simulation()
 
     # Configure news
-    sigma_news_sqrt = math.sqrt(settings.SIGMA_NEWS)
-    foo = lambda: random.gauss(mu=settings.MU_NEWS, sigma=sigma_news_sqrt)
+    foo = lambda: random.gauss(mu=settings.MU_NEWS, sigma=settings.SIGMA_NEWS)
     bar = lambda: np.random.poisson(
         lam=settings.LAMBDA_NEWS
     )  # TODO: Figure out how this works (f_news)
@@ -32,7 +31,7 @@ def main() -> float:
         agent_kwargs={
             "p_active": Decimal(0.15),
             "intial_p_f": lambda: Decimal(random.uniform(20.0, 25.0)),
-            "sigma_delta_p_f": Decimal(0.2),
+            "sigma_delta_p_f": 0.2,
             "x_opinion": lambda: Decimal(random.uniform(0.01, 0.1)),
             "x_market": lambda: Decimal(random.uniform(0.005, 0.25)),
             "lambda_limit": 3,
@@ -63,11 +62,11 @@ def main() -> float:
     )
 
     start = time.perf_counter()
-    simulation.run(100_000)
+    simulation.run(steps)
     end = time.perf_counter()
     print(f"Took {end - start:.6f} seconds")
 
-    with open("statistics/results/closing_prices.csv", "w", newline="") as f:
+    with open(f"statistics/changes/{filename}.csv", "w", newline="") as f:
         writer = csv.writer(f)
         writer.writerow(["tick", "closing_price"])
         for foo in simulation.stats.closing_prices:
@@ -75,4 +74,5 @@ def main() -> float:
 
 
 if __name__ == "__main__":
-    main()
+    for i in range(10):
+        main(steps=200_000, filename=f"{i}")
