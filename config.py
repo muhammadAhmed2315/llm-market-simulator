@@ -27,7 +27,7 @@ class SimSettings:
 
     MU_NEWS: float = 0
     SIGMA_NEWS: float = 0.1
-    LAMBDA_NEWS: int = 50
+    LAMBDA_NEWS: int = 100
     INITIAL_ORDER_BOOK_SPREAD: float = 1
     VOLUME_MAP_VIEW_DEPTH: int = 5
     DEFAULT_ORDER_SIZE: int = 1
