@@ -7,10 +7,10 @@ from market_engine.api.market_data import MarketData
 from market_engine.api.order_book import OrderBook
 from utils.events.event_bus import EventBus
 from utils.models.money import Money
-from utils.models.trade import Trade
-from utils.models.trade_signal import TradeSignal
 from utils.models.order import LimitOrder, MarketOrder
 from utils.models.side import Side
+from utils.models.trade import Trade
+from utils.models.trade_signal import TradeSignal
 
 type MarketContext = tuple[OrderBook, MarketData]
 

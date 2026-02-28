@@ -29,7 +29,7 @@ class FundamentalAgent(Agent):
     p_active : float
         Probability (0 - 1) that the agent becomes active and considers trading at each
         time step
-    intial_p_f : float
+    initial_p_f : float
         Initial estimate of the asset's fundamental price
     sigma_delta_p_f : float
         Variance parameter for how news impacts this agent's fundamental price estimate.
@@ -70,7 +70,7 @@ class FundamentalAgent(Agent):
     def __init__(
         self,
         p_active: Decimal,
-        intial_p_f: Decimal,
+        initial_p_f: Decimal,
         sigma_delta_p_f: float,
         x_opinion: Decimal,
         x_market: Decimal,
@@ -78,7 +78,7 @@ class FundamentalAgent(Agent):
     ):
         super().__init__()
         self.p_active = p_active
-        self.p_f = Money(intial_p_f)
+        self.p_f = Money(initial_p_f)
         self.sigma_delta_p_f = sigma_delta_p_f
         self.x_opinion = x_opinion
         self.x_market = x_market

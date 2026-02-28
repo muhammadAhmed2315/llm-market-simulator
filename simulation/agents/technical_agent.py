@@ -1,3 +1,4 @@
+import random
 from typing import override
 
 from config import settings
@@ -29,10 +30,10 @@ class TechnicalAgent(Agent):
     gamma (γ) : float
         Profit taking threshold. Used to compute whether an agent should engage in
         profit taking or not.
-    t_wait : int
-        Waiting time (in time steps) before executing an order after receiving a signal
-        from the MAO indicator. This delay allows the price to move in the predicted
-        direction.
+    max_t_wait : int
+        Maximum waiting time (in time steps) before executing an order after receiving a
+        signal from the MAO indicator. The actual wait time is sampled from [1, max_t_wait].
+        This delay allows the price to move in the predicted direction.
 
     References
     ----------
@@ -45,7 +46,7 @@ class TechnicalAgent(Agent):
         "_short_window",
         "_long_window",
         "_gamma",
-        "_t_wait",
+        "_max_t_wait",
         "_mao_pending",
         "_mao_execution_time",
         "_mao_order_type",
@@ -57,7 +58,7 @@ class TechnicalAgent(Agent):
         short_window: int,
         long_window: int,
         gamma: float,
-        t_wait: int,
+        max_t_wait: int,
     ):
         if short_window <= 0 or long_window <= 0:
             raise ValueError(
@@ -73,7 +74,7 @@ class TechnicalAgent(Agent):
         self._short_window = short_window
         self._long_window = long_window
         self._gamma = gamma
-        self._t_wait = t_wait
+        self._max_t_wait = max_t_wait
 
         self._mao_pending: bool = False
         self._mao_execution_time: int = -1
@@ -100,10 +101,11 @@ class TechnicalAgent(Agent):
         current_price = market_data.current_price
 
         # When the MAO indicator generates a signal, schedule an order for execution
-        # after t_wait time steps
+        # after a random delay up to max_t_wait time steps
         if signal == TradeSignal.BUY or signal == TradeSignal.SELL:
             self._mao_pending = True
-            self._mao_execution_time = current_time + self._t_wait
+            delay = random.randint(0, self._max_t_wait)
+            self._mao_execution_time = current_time + delay
             self._mao_order_type = signal
             self._profit_taking_active = False
             # print(f"Scheduled an order for: {self._mao_execution_time}")

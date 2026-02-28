@@ -166,6 +166,8 @@ class Simulation:
                     if owner._resting_order_id is not None:
                         self.order_book.cancel_order(owner._resting_order_id)
                         owner._resting_order_id = None
+                # else:
+                # self.stats.record_technical_agents_activity(self.clock)
 
                 self.order_book.place_order(order=order)
 
