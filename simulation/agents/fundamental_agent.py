@@ -135,20 +135,11 @@ class FundamentalAgent(Agent):
         best_ask_raw = market_data.best_ask
         best_bid_raw = market_data.best_bid
 
-        if best_ask_raw is None or best_bid_raw is None:
-            fallback = market_data.current_price
-            if fallback is None:
-                return None
-            fallback_val = fallback.amount
-            best_ask = (
-                best_ask_raw.price.amount if best_ask_raw is not None else fallback_val
-            )
-            best_bid = (
-                best_bid_raw.price.amount if best_bid_raw is not None else fallback_val
-            )
-        else:
-            best_ask = best_ask_raw.price.amount
-            best_bid = best_bid_raw.price.amount
+        # if best_ask_raw is None or best_bid_raw is None:
+        # return None
+        # else:
+        best_ask = best_ask_raw.price.amount
+        best_bid = best_bid_raw.price.amount
 
         # Incorporate herding behaviour
         current_estimate = self.p_f.amount

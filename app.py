@@ -86,7 +86,17 @@ def func_parent(batch) -> None:
         )
         return
     print(f"Running group_size={batch['quantity']}, iteration {batch['index']}/50")
-    main(batch)
+    while True:
+        try:
+            main(batch)
+            break
+        except Exception as e:
+            print(
+                f"Run crashed (group_size={batch['quantity']}, iteration {batch['index']}/50): {e}. Retrying..."
+            )
+            import traceback
+
+            traceback.print_exc()
 
 
 TEMP_BATCHES = [
@@ -200,18 +210,30 @@ TEMP_BATCHES = [
 BATCHES = []
 
 for batch in TEMP_BATCHES:
-    for i in range(25):
+    for i in range(10):
         BATCHES.append({**batch, "index": i})
 
 for batch in TEMP_BATCHES:
-    for i in range(25, 50):
+    for i in range(10, 20):
+        BATCHES.append({**batch, "index": i})
+
+for batch in TEMP_BATCHES:
+    for i in range(20, 30):
+        BATCHES.append({**batch, "index": i})
+
+for batch in TEMP_BATCHES:
+    for i in range(30, 40):
+        BATCHES.append({**batch, "index": i})
+
+for batch in TEMP_BATCHES:
+    for i in range(40, 50):
         BATCHES.append({**batch, "index": i})
 
 
 if __name__ == "__main__":
     total = len(BATCHES)
     completed = 0
-    num_workers = 10
+    num_workers = 16
     print(f"Starting simulations with {num_workers} workers")
     with Pool(processes=num_workers) as pool:
         for _ in pool.imap_unordered(func_parent, BATCHES):

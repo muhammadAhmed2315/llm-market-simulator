@@ -205,25 +205,24 @@ class Simulation:
 
         for agent in fundamental_agents:
             if agent.p_f > mid_price:
-                self.order_book.place_order(
-                    LimitOrder(
-                        size=1,
-                        price=mid_price - Money(random.uniform(0, offset)),
-                        side=Side.BUY,
-                        timestamp=0,
-                        agent_id=agent.id,
-                    )
+                order = LimitOrder(
+                    size=1,
+                    price=mid_price - Money(random.uniform(0, offset)),
+                    side=Side.BUY,
+                    timestamp=0,
+                    agent_id=agent.id,
                 )
             else:
-                self.order_book.place_order(
-                    LimitOrder(
-                        size=1,
-                        price=mid_price + Money(random.uniform(0, offset)),
-                        side=Side.SELL,
-                        timestamp=0,
-                        agent_id=agent.id,
-                    )
+                order = LimitOrder(
+                    size=1,
+                    price=mid_price + Money(random.uniform(0, offset)),
+                    side=Side.SELL,
+                    timestamp=0,
+                    agent_id=agent.id,
                 )
+            self.order_book.place_order(order)
+            if order.size > 0:
+                agent._resting_order_id = order.id
 
     def _generate_news_times(self, steps: int) -> list[int]:
         """
