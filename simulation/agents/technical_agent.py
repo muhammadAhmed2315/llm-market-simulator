@@ -112,18 +112,14 @@ class TechnicalAgent(Agent):
 
         # Check if profit-taking conditions are met (only active after a buy order)
         if self._profit_taking_active:
-            last_buy_trade_price = None
             my_trades = market_data.get_personal_trades(self.id)
-            for i in range(len(my_trades) - 1, -1, -1):
-                if my_trades[i].side == Side.BUY:
-                    last_buy_trade_price = my_trades[i].price
-                    break
+            last_trade_price = my_trades[-1].price if my_trades else None
 
             # If price has risen by more than gamma threshold, sell immediately to
             # secure profit
             if (
-                last_buy_trade_price is not None
-                and current_price > (1 + self._gamma) * last_buy_trade_price
+                last_trade_price is not None
+                and current_price > (1 + self._gamma) * last_trade_price
             ):
                 self._profit_taking_active = False
                 self._mao_pending = False

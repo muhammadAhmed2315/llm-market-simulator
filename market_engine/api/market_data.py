@@ -2,8 +2,13 @@ from collections import defaultdict, deque
 from decimal import Decimal
 
 from utils.events.event_bus import EventBus
-from utils.events.event_types import (AgentAdded, BBOUpdated, TimestepTick,
-                                      TradeExecuted, VolumeUpdated)
+from utils.events.event_types import (
+    AgentAdded,
+    BBOUpdated,
+    TimestepTick,
+    TradeExecuted,
+    VolumeUpdated,
+)
 from utils.models.money import Money
 from utils.models.order_view import TView
 from utils.models.trade import AgentTradeView, Trade, TradeView

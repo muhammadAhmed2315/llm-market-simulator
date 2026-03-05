@@ -134,7 +134,7 @@ class OrderBook:
             new_trade = Trade(
                 next(self._trade_ids),
                 trade_price,
-                trade_volume,
+                trade_volume,<=
                 self._clock,
                 best_order.id,
                 order.id,

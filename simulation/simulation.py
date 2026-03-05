@@ -25,6 +25,7 @@ from utils.events.event_types import AgentAdded, TimestepTick, TradeExecuted
 from utils.models.money import Money
 from utils.models.order import LimitOrder, OrderBase
 from utils.models.side import Side
+from utils.models.trade_signal import TradeSignal
 
 
 @dataclass
@@ -155,6 +156,22 @@ class Simulation:
             # Shuffle the order queue
             random.shuffle(order_queue)
 
+            ranges = [(1000, 2000), (2000, 4000)]
+
+            for short, long in ranges:
+                mao_signal = self.market_data.moving_average_oscillator(
+                    short=short, long=long
+                )
+
+                if mao_signal == TradeSignal.BUY:
+                    self.stats.record_mao_buy_signals(
+                        short=short, long=long, timestamp=self.clock
+                    )
+                elif mao_signal == TradeSignal.SELL:
+                    self.stats.record_mao_sell_signals(
+                        short=short, long=long, timestamp=self.clock
+                    )
+
             # TODO: Consider using a queue instead (though orders are shuffled); maybe
             #       could just replace with a stack
             for order in order_queue:
@@ -166,8 +183,11 @@ class Simulation:
                     if owner._resting_order_id is not None:
                         self.order_book.cancel_order(owner._resting_order_id)
                         owner._resting_order_id = None
-                # else:
-                # self.stats.record_technical_agents_activity(self.clock)
+                else:
+                    if order.side == Side.BUY:
+                        self.stats.record_technical_agents_buy_activity(self.clock)
+                    elif order.side == Side.SELL:
+                        self.stats.record_technical_agents_sell_activity(self.clock)
 
                 self.order_book.place_order(order=order)
 
@@ -176,6 +196,30 @@ class Simulation:
 
             self.stats.record_closing_price(
                 timestamp=i, price=self.market_data.current_price
+            )
+
+            if self.clock % 100 == 0:
+                # bid side
+                bid_side_volume = 0
+                for key in self.order_book._bid_depth._volume_map:
+                    bid_side_volume += self.order_book._bid_depth.get_volume(key)
+
+                # ask side
+                ask_side_volume = 0
+                for key in self.order_book._ask_depth._volume_map:
+                    ask_side_volume += self.order_book._ask_depth.get_volume(key)
+
+                # record to simulation stats
+                self.stats.record_order_book_depth(
+                    timestamp=self.clock,
+                    bid_side=bid_side_volume,
+                    ask_side=ask_side_volume,
+                )
+
+            self.stats.record_bid_ask_spread(
+                timestamp=self.clock,
+                spread=self.market_data.best_ask.price
+                - self.market_data.best_bid.price,
             )
 
             order_queue.clear()
