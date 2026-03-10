@@ -156,21 +156,21 @@ class Simulation:
             # Shuffle the order queue
             random.shuffle(order_queue)
 
-            ranges = [(1000, 2000), (2000, 4000)]
+            # ranges = [(1000, 2000), (2000, 4000)]
 
-            for short, long in ranges:
-                mao_signal = self.market_data.moving_average_oscillator(
-                    short=short, long=long
-                )
+            # for short, long in ranges:
+            #     mao_signal = self.market_data.moving_average_oscillator(
+            #         short=short, long=long
+            #     )
 
-                if mao_signal == TradeSignal.BUY:
-                    self.stats.record_mao_buy_signals(
-                        short=short, long=long, timestamp=self.clock
-                    )
-                elif mao_signal == TradeSignal.SELL:
-                    self.stats.record_mao_sell_signals(
-                        short=short, long=long, timestamp=self.clock
-                    )
+            #     if mao_signal == TradeSignal.BUY:
+            #         self.stats.record_mao_buy_signals(
+            #             short=short, long=long, timestamp=self.clock
+            #         )
+            #     elif mao_signal == TradeSignal.SELL:
+            #         self.stats.record_mao_sell_signals(
+            #             short=short, long=long, timestamp=self.clock
+            #         )
 
             # TODO: Consider using a queue instead (though orders are shuffled); maybe
             #       could just replace with a stack
@@ -183,14 +183,14 @@ class Simulation:
                     if owner._resting_order_id is not None:
                         self.order_book.cancel_order(owner._resting_order_id)
                         owner._resting_order_id = None
-                else:
-                    self.stats.record_technical_agent_activity(self.clock)
+                # else:
+                #     self.stats.record_technical_agent_activity(self.clock)
 
                 fills = self.order_book.place_order(order=order)
 
-                self.stats.record_trading_volume(
-                    timestamp=self.clock, volume=sum([t.volume for t in fills])
-                )
+                # self.stats.record_trading_volume(
+                #     timestamp=self.clock, volume=sum([t.volume for t in fills])
+                # )
 
                 if isinstance(order, LimitOrder) and order.size > 0:
                     owner._resting_order_id = order.id
