@@ -184,12 +184,13 @@ class Simulation:
                         self.order_book.cancel_order(owner._resting_order_id)
                         owner._resting_order_id = None
                 else:
-                    if order.side == Side.BUY:
-                        self.stats.record_technical_agents_buy_activity(self.clock)
-                    elif order.side == Side.SELL:
-                        self.stats.record_technical_agents_sell_activity(self.clock)
+                    self.stats.record_technical_agent_activity(self.clock)
 
-                self.order_book.place_order(order=order)
+                fills = self.order_book.place_order(order=order)
+
+                self.stats.record_trading_volume(
+                    timestamp=self.clock, volume=sum([t.volume for t in fills])
+                )
 
                 if isinstance(order, LimitOrder) and order.size > 0:
                     owner._resting_order_id = order.id
@@ -208,19 +209,6 @@ class Simulation:
                 ask_side_volume = 0
                 for key in self.order_book._ask_depth._volume_map:
                     ask_side_volume += self.order_book._ask_depth.get_volume(key)
-
-                # record to simulation stats
-                self.stats.record_order_book_depth(
-                    timestamp=self.clock,
-                    bid_side=bid_side_volume,
-                    ask_side=ask_side_volume,
-                )
-
-            self.stats.record_bid_ask_spread(
-                timestamp=self.clock,
-                spread=self.market_data.best_ask.price
-                - self.market_data.best_bid.price,
-            )
 
             order_queue.clear()
 

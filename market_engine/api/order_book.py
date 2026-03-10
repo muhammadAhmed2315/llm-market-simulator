@@ -4,8 +4,12 @@ from itertools import count
 from sortedcontainers import SortedDict
 
 from utils.events.event_bus import EventBus
-from utils.events.event_types import (BBOUpdated, TimestepTick, TradeExecuted,
-                                      VolumeUpdated)
+from utils.events.event_types import (
+    BBOUpdated,
+    TimestepTick,
+    TradeExecuted,
+    VolumeUpdated,
+)
 from utils.models.money import Money
 from utils.models.order import LimitOrder, MarketOrder, OrderBase
 from utils.models.order_view import TView
@@ -134,7 +138,7 @@ class OrderBook:
             new_trade = Trade(
                 next(self._trade_ids),
                 trade_price,
-                trade_volume,<=
+                trade_volume,
                 self._clock,
                 best_order.id,
                 order.id,

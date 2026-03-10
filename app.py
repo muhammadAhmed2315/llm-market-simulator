@@ -59,7 +59,7 @@ def main(batch: dict) -> None:
         )
 
     start = time.perf_counter()
-    simulation.run(100_000)
+    simulation.run(200_000)
     end = time.perf_counter()
     print(f"Took {end - start:.6f} seconds")
 
@@ -72,38 +72,12 @@ def main(batch: dict) -> None:
             writer.writerow([value.timestamp, value.price])
 
     with open(
-        f"{base_dir}/{batch['index']}_technical_buy_activity.csv", "w", newline=""
+        f"{base_dir}/{batch['index']}_technical_agent_activity.csv", "w", newline=""
     ) as f:
         writer = csv.writer(f)
-        writer.writerow(["tick", "buy_count"])
-        for timestamp, count in sorted(
-            simulation.stats.technical_agents_buy_activity.items()
-        ):
-            writer.writerow([timestamp, count])
-
-    with open(
-        f"{base_dir}/{batch['index']}_technical_sell_activity.csv", "w", newline=""
-    ) as f:
-        writer = csv.writer(f)
-        writer.writerow(["tick", "sell_count"])
-        for timestamp, count in sorted(
-            simulation.stats.technical_agents_sell_activity.items()
-        ):
-            writer.writerow([timestamp, count])
-
-    with open(
-        f"{base_dir}/{batch['index']}_order_book_depth.csv", "w", newline=""
-    ) as f:
-        writer = csv.writer(f)
-        writer.writerow(["tick", "bid_volume", "ask_volume"])
-        for timestamp, (bid, ask) in sorted(simulation.stats.order_book_depth.items()):
-            writer.writerow([timestamp, bid, ask])
-
-    with open(f"{base_dir}/{batch['index']}_bid_ask_spread.csv", "w", newline="") as f:
-        writer = csv.writer(f)
-        writer.writerow(["tick", "spread"])
-        for timestamp, spread in simulation.stats.bid_ask_spread:
-            writer.writerow([timestamp, spread])
+        writer.writerow(["tick", "count"])
+        for tick, count in simulation.stats.technical_agent_activity.items():
+            writer.writerow([tick, count])
 
     with open(f"{base_dir}/{batch['index']}_mao_buy_signals.csv", "w", newline="") as f:
         writer = csv.writer(f)
@@ -120,6 +94,12 @@ def main(batch: dict) -> None:
         for (short, long), timestamps in simulation.stats.mao_sell_signals.items():
             for ts in timestamps:
                 writer.writerow([short, long, ts])
+
+    with open(f"{base_dir}/{batch['index']}_trading_volume.csv", "w", newline="") as f:
+        writer = csv.writer(f)
+        writer.writerow(["tick", "volume"])
+        for tick, volume in simulation.stats.trading_volume.items():
+            writer.writerow([tick, volume])
 
 
 def func_parent(batch) -> None:
@@ -144,106 +124,8 @@ def func_parent(batch) -> None:
 
 
 TEMP_BATCHES = [
-    # {
-    #     "quantity": 300,
-    #     "windows": [
-    #         {"short": 2_000, "long": 4_000},
-    #         {"short": 1_000, "long": 2_000},
-    #     ],
-    # },
-    # {
-    #     "quantity": 400,
-    #     "windows": [
-    #         {"short": 2_000, "long": 4_000},
-    #         {"short": 1_000, "long": 2_000},
-    #     ],
-    # },
-    # {
-    #     "quantity": 500,
-    #     "windows": [
-    #         {"short": 2_000, "long": 4_000},
-    #         {"short": 1_000, "long": 2_000},
-    #     ],
-    # },
-    # {
-    #     "quantity": 600,
-    #     "windows": [
-    #         {"short": 2_000, "long": 4_000},
-    #         {"short": 1_000, "long": 2_000},
-    #     ],
-    # },
-    # {
-    #     "quantity": 700,
-    #     "windows": [
-    #         {"short": 2_000, "long": 4_000},
-    #         {"short": 1_000, "long": 2_000},
-    #     ],
-    # },
-    # {
-    #     "quantity": 800,
-    #     "windows": [
-    #         {"short": 2_000, "long": 4_000},
-    #         {"short": 1_000, "long": 2_000},
-    #     ],
-    # },
-    # {
-    #     "quantity": 900,
-    #     "windows": [
-    #         {"short": 2_000, "long": 4_000},
-    #         {"short": 1_000, "long": 2_000},
-    #     ],
-    # },
-    # {
-    #     "quantity": 1000,
-    #     "windows": [
-    #         {"short": 2_000, "long": 4_000},
-    #         {"short": 1_000, "long": 2_000},
-    #     ],
-    # },
-    # {
-    #     "quantity": 1100,
-    #     "windows": [
-    #         {"short": 2_000, "long": 4_000},
-    #         {"short": 1_000, "long": 2_000},
-    #     ],
-    # },
-    # {
-    #     "quantity": 1200,
-    #     "windows": [
-    #         {"short": 2_000, "long": 4_000},
-    #         {"short": 1_000, "long": 2_000},
-    #     ],
-    # },
-    {
-        "quantity": 1300,
-        "windows": [
-            {"short": 2_000, "long": 4_000},
-            {"short": 1_000, "long": 2_000},
-        ],
-    },
-    {
-        "quantity": 1400,
-        "windows": [
-            {"short": 2_000, "long": 4_000},
-            {"short": 1_000, "long": 2_000},
-        ],
-    },
     {
         "quantity": 1500,
-        "windows": [
-            {"short": 2_000, "long": 4_000},
-            {"short": 1_000, "long": 2_000},
-        ],
-    },
-    {
-        "quantity": 1600,
-        "windows": [
-            {"short": 2_000, "long": 4_000},
-            {"short": 1_000, "long": 2_000},
-        ],
-    },
-    {
-        "quantity": 1700,
         "windows": [
             {"short": 2_000, "long": 4_000},
             {"short": 1_000, "long": 2_000},
@@ -257,27 +139,11 @@ for batch in TEMP_BATCHES:
     for i in range(10):
         BATCHES.append({**batch, "index": i})
 
-for batch in TEMP_BATCHES:
-    for i in range(10, 20):
-        BATCHES.append({**batch, "index": i})
-
-for batch in TEMP_BATCHES:
-    for i in range(20, 30):
-        BATCHES.append({**batch, "index": i})
-
-for batch in TEMP_BATCHES:
-    for i in range(30, 40):
-        BATCHES.append({**batch, "index": i})
-
-for batch in TEMP_BATCHES:
-    for i in range(40, 50):
-        BATCHES.append({**batch, "index": i})
-
 
 if __name__ == "__main__":
     total = len(BATCHES)
     completed = 0
-    num_workers = 10
+    num_workers = 8
     print(f"Starting simulations with {num_workers} workers")
     with Pool(processes=num_workers) as pool:
         for _ in pool.imap_unordered(func_parent, BATCHES):
