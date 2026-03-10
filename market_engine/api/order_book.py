@@ -4,12 +4,8 @@ from itertools import count
 from sortedcontainers import SortedDict
 
 from utils.events.event_bus import EventBus
-from utils.events.event_types import (
-    BBOUpdated,
-    TimestepTick,
-    TradeExecuted,
-    VolumeUpdated,
-)
+from utils.events.event_types import (BBOUpdated, TimestepTick, TradeExecuted,
+                                      VolumeUpdated)
 from utils.models.money import Money
 from utils.models.order import LimitOrder, MarketOrder, OrderBase
 from utils.models.order_view import TView
