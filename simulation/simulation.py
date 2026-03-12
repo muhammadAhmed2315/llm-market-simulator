@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from typing import Callable
 
 from config import settings
+from llms.LLMClient import LLMClient
 from market_engine.api.market_data import MarketData
 from market_engine.api.order_book import OrderBook
 from simulation.agents.agent import Agent
@@ -25,7 +26,6 @@ from utils.events.event_types import AgentAdded, TimestepTick, TradeExecuted
 from utils.models.money import Money
 from utils.models.order import LimitOrder, OrderBase
 from utils.models.side import Side
-from utils.models.trade_signal import TradeSignal
 
 
 @dataclass
@@ -61,6 +61,7 @@ class Simulation:
         self.agents: dict[int, Agent] = {}
         self.news: NewsConfig | None = None
         self.stats = SimulationStats()
+        self.llm_client = LLMClient()
 
         # Subscribe to relevant market events to keep state in sync
         self.event_bus.subscribe(TradeExecuted, self._on_trade)
@@ -75,32 +76,6 @@ class Simulation:
             self.event_bus.publish(AgentAdded(agent))
 
         self.agents[agent.id] = agent
-
-    def add_population(
-        self, quantity: int, agent_class: type[Agent], agent_kwargs: dict
-    ) -> None:
-        """
-        # TODO: Is this really even necessary?
-        Create and add multiple agents of the same class.
-
-        Args:
-            quantity: Number of agents to create.
-            agent_class: Agent subclass to instantiate.
-            agent_kwargs: Constructor arguments for each agent.
-                Callable values are evaluated per agent to allow for randomized or
-                dynamic parameters.
-        """
-        for _ in range(quantity):
-            resolved_kwargs = {}
-
-            for k, v in agent_kwargs.items():
-                if callable(v):
-                    resolved_kwargs[k] = v()
-                else:
-                    resolved_kwargs[k] = v
-
-            agent = agent_class(**resolved_kwargs)
-            self.add_agent(agent)
 
     def configure_news(self, config: NewsConfig) -> None:
         """
