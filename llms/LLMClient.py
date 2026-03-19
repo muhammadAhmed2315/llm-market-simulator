@@ -1,13 +1,13 @@
 import re
 from functools import lru_cache
-from typing import Type
+from typing import Literal, Type
 
 import ollama
 from pydantic import BaseModel, ValidationError
 
 
 class LLMClient:
-    def __init__(self, model: str = "qwen3.5:0.8b", max_retries: int = 3):
+    def __init__(self, model: str = "qwen3.5:2b", max_retries: int = 3):
         self.model = model
         self.max_retries = max_retries
 
@@ -15,29 +15,31 @@ class LLMClient:
         # Append JSON format instructions to the prompt
         prompt += f" Return ONLY a valid JSON in the format: {self._get_schema_as_string(schema)}"
 
-        for _ in range(self.max_retries):
+        for i in range(self.max_retries):
+            if i > 0:
+                print("Retrying")
             # Send the prompt to the local Ollama model
             response = ollama.chat(
                 model=self.model,
                 messages=[{"role": "user", "content": prompt}],
                 format=schema.model_json_schema(),
                 think=False,
-                options={"temperature": 0},
+                options={"temperature": 0.8},  # VERY IMPORTANT
             )
 
             # Extract the raw JSON object from the response text
             try:
                 clean = self._extract_json(response.message.content)
             except ValueError:
-                print("Retrying due to A")
                 continue
 
             # Try to parse the JSON into the target Pydantic model
             try:
                 return schema.model_validate_json(clean)
             except ValidationError:
-                print("Retrying due to B")
                 continue
+
+        print(response.message.content)
 
         return False
 
@@ -50,10 +52,20 @@ class LLMClient:
         raise ValueError("No JSON found")
 
     @staticmethod
-    @lru_cache()  # TODO: Potentially remove?
+    @lru_cache()
     def _get_schema_as_string(schema: Type[BaseModel]) -> str:
-        # Build a human-readable field:type string from the schema to include in the prompt
         res = []
         for field, info in schema.model_json_schema()["properties"].items():
-            res.append(f'"{field}": "{info["type"]}"')
+            if "enum" in info:
+                # Literal with multiple values -> enum list
+                literal_values = " | ".join(f'"{v}"' for v in info["enum"])
+                res.append(f'"{field}": {literal_values}')
+            elif "const" in info:
+                # Literal with a single value -> const
+                res.append(f'"{field}": "{info["const"]}"')
+            elif "anyOf" in info:
+                types = [f'"{v["type"]}"' for v in info["anyOf"]]
+                res.append(f'"{field}": {" | ".join(types)}')
+            else:
+                res.append(f'"{field}": "{info["type"]}"')
         return "{ " + ", ".join(res) + " }"
