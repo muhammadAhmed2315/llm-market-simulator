@@ -1,14 +1,15 @@
 import csv
-from multiprocessing import Pool
 import os
 import random
 import sys
 import time
 from decimal import Decimal
+from multiprocessing import Pool
 
 import numpy as np
 
 from config import settings
+from llms.LLMClient import LLMClient
 from simulation.agents.fundamental_agent import FundamentalAgent
 from simulation.agents.llm_based.disposition import Disposition
 from simulation.agents.llm_based.value_agent import ValueAgent
@@ -18,8 +19,8 @@ from simulation.simulation import NewsConfig, Simulation
 
 def main(batch: dict) -> None:
     # Re-seed RNGs so forked processes get independent random sequences
-    random.seed(42)
-    np.random.seed(100)
+    random.seed()
+    np.random.seed()
 
     # Initialise the simulation
     simulation = Simulation()
@@ -33,38 +34,41 @@ def main(batch: dict) -> None:
     simulation.configure_news(news_config)
 
     # Add fundamental agents
-    for _ in range(1000):
-        simulation.add_agent(
-            FundamentalAgent(
-                p_active=Decimal(0.15),
-                initial_p_f=Decimal(random.uniform(20.0, 25.0)),
-                sigma_delta_p_f=0.2,
-                x_opinion=Decimal(random.uniform(0.01, 0.1)),
-                x_market=Decimal(random.uniform(0.005, 0.25)),
-                lambda_limit=3,
-            )
-        )
+    simulation.add_population(
+        quantity=40,
+        agent_class=FundamentalAgent,
+        agent_kwargs={
+            "p_active": Decimal(0.15),
+            "initial_p_f": lambda: Decimal(random.uniform(20.0, 25.0)),
+            "sigma_delta_p_f": 0.2,
+            "x_opinion": lambda: Decimal(random.uniform(0.01, 0.1)),
+            "x_market": lambda: Decimal(random.uniform(0.005, 0.25)),
+            "lambda_limit": 3,
+        },
+    )
 
     # Add technical agents
     n_per_group = batch["quantity"] // 2
     for window in batch["windows"]:
-        for _ in range(n_per_group):
-            simulation.add_agent(
-                TechnicalAgent(
-                    short_window=window["short"],
-                    long_window=window["long"],
-                    gamma=0.01,
-                    max_t_wait=50,
-                )
-            )
+        simulation.add_population(
+            quantity=n_per_group,
+            agent_class=TechnicalAgent,
+            agent_kwargs={
+                "short_window": window["short"],
+                "long_window": window["long"],
+                "gamma": 0.01,
+                "max_t_wait": 50,
+            },
+        )
 
     start = time.perf_counter()
-    simulation.run(10_000)
+    simulation.run(100_000)
     end = time.perf_counter()
     print(f"Took {end - start:.6f} seconds")
 
-    base_dir = f"statistics"
-    with open(f"{base_dir}/results-{batch["index"]}.csv", "w", newline="") as f:
+    base_dir = f"statistics/{batch['quantity']}"
+
+    with open(f"{base_dir}/{batch['index']}.csv", "w", newline="") as f:
         writer = csv.writer(f)
         writer.writerow(["tick", "closing_price"])
         for value in simulation.stats.closing_prices:
@@ -135,49 +139,77 @@ TEMP_BATCHES = [
 BATCHES = []
 
 for batch in TEMP_BATCHES:
-    for i in range(10):
+    for i in range(1):
         BATCHES.append({**batch, "index": i})
 
 
-if __name__ == "__main__":
-    total = len(BATCHES)
-    completed = 0
-    num_workers = 10
-    print(f"Starting simulations with {num_workers} workers")
-    with Pool(processes=num_workers) as pool:
-        for _ in pool.imap_unordered(func_parent, BATCHES):
-            completed += 1
-            pct = completed / total * 100
-            bar_len = 40
-            filled = int(bar_len * completed // total)
-            bar = "█" * filled + "░" * (bar_len - filled)
-            sys.stdout.write(f"\r|{bar}| {pct:5.1f}%  ({completed}/{total} batches)")
-            sys.stdout.flush()
-    print()
-
-
 # if __name__ == "__main__":
-#     random.seed()
-#     np.random.seed()
+#     total = len(BATCHES)
+#     completed = 0
+#     num_workers = 8
+#     print(f"Starting simulations with {num_workers} workers")
+#     with Pool(processes=num_workers) as pool:
+#         for _ in pool.imap_unordered(func_parent, BATCHES):
+#             completed += 1
+#             pct = completed / total * 100
+#             bar_len = 40
+#             filled = int(bar_len * completed // total)
+#             bar = "█" * filled + "░" * (bar_len - filled)
+#             sys.stdout.write(f"\r|{bar}| {pct:5.1f}%  ({completed}/{total} batches)")
+#             sys.stdout.flush()
+#     print()
 
-#     # Initialise the simulation
-#     simulation = Simulation()
 
-#     for disp in Disposition:
-#         for _ in range(5):
-#             simulation.add_agent(
-#                 ValueAgent(llm_client=simulation.llm_client, disposition=disp)
-#             )
+if __name__ == "__main__":
+    random.seed(42)
+    np.random.seed(42)
 
-#     start = time.perf_counter()
-#     simulation.run(100)
-#     end = time.perf_counter()
-#     print(f"Took {end - start:.6f} seconds")
+    # Initialise the simulation
+    simulation = Simulation()
 
-#     base_dir = f"statistics"
+    for i in range(10):
+        agent = ValueAgent(
+            llm_client=simulation.llm_client, disposition=Disposition.VALUE_INVESTOR
+        )
+        agent.portfolio = 50
+        simulation.add_agent(agent)
 
-#     with open(f"{base_dir}/{batch['index']}.csv", "w", newline="") as f:
-#         writer = csv.writer(f)
-#         writer.writerow(["tick", "closing_price"])
-#         for value in simulation.stats.closing_prices:
-#             writer.writerow([value.timestamp, value.price])
+    for i in range(5):
+        agent = ValueAgent(
+            llm_client=simulation.llm_client, disposition=Disposition.CONTRARIAN
+        )
+        agent.portfolio = 50
+        simulation.add_agent(agent)
+
+    for i in range(5):
+        agent = ValueAgent(
+            llm_client=simulation.llm_client, disposition=Disposition.AGGRESSIVE
+        )
+        agent.portfolio = 50
+        simulation.add_agent(agent)
+
+    # for disp in Disposition:
+    #     for _ in range(2):
+    #         agent = ValueAgent(llm_client=simulation.llm_client, disposition=disp)
+    #         agent.portfolio = 50
+    #         simulation.add_agent(agent)
+
+    start = time.perf_counter()
+    try:
+        simulation.run(1_000)
+    except KeyboardInterrupt:
+        print("\nSimulation interrupted. Saving collected data...")
+    end = time.perf_counter()
+    print(f"Took {end - start:.6f} seconds")
+
+    base_dir = f"statistics"
+
+    with open(f"{base_dir}/results.csv", "w", newline="") as f:
+        writer = csv.writer(f)
+        writer.writerow(["tick", "closing_price"])
+        for value in simulation.stats.closing_prices:
+            writer.writerow([value.timestamp, value.price])
+
+    print(
+        f"Saved {len(simulation.stats.closing_prices)} closing prices to {base_dir}/results.csv"
+    )
