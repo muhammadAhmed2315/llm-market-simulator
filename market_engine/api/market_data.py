@@ -2,8 +2,13 @@ from collections import defaultdict, deque
 from decimal import Decimal
 
 from utils.events.event_bus import EventBus
-from utils.events.event_types import (AgentAdded, BBOUpdated, TimestepTick,
-                                      TradeExecuted, VolumeUpdated)
+from utils.events.event_types import (
+    AgentAdded,
+    BBOUpdated,
+    TimestepTick,
+    TradeExecuted,
+    VolumeUpdated,
+)
 from utils.models.money import Money
 from utils.models.order_view import TView
 from utils.models.trade import AgentTradeView, Trade, TradeView
@@ -195,7 +200,8 @@ class MarketData:
         self._mao_window_cache.clear()
         self._mao_signal_cache.clear()
         self._clock = event.step
-        self._cum_sums.append(self._cum_sums[-1] + self.current_price.amount)
+        if self.current_price:
+            self._cum_sums.append(self._cum_sums[-1] + self.current_price.amount)
 
     def _on_agent_added(self, event: AgentAdded) -> None:
         from simulation.agents.technical_agent import TechnicalAgent

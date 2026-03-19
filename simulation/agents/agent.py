@@ -12,8 +12,8 @@ _agent_ids = count()
 class Agent(ABC):
     __slots__ = ("cash", "portfolio", "id")
 
-    def __init__(self):
-        self.cash = Money(0)
+    def __init__(self, cash: int = 0):
+        self.cash = Money(cash)
         self.portfolio: int = 0
         self.id = next(_agent_ids)
 
