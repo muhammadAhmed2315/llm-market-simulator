@@ -19,6 +19,7 @@ from market_engine.api.market_data import MarketData
 from market_engine.api.order_book import OrderBook
 from simulation.agents.agent import Agent
 from simulation.agents.fundamental_agent import FundamentalAgent
+from simulation.agents.llm_based.value_agent import ValueAgent
 from simulation.agents.technical_agent import TechnicalAgent
 from simulation.news_event import NewsEvent
 from simulation.simulation_stats import SimulationStats
@@ -125,13 +126,23 @@ class Simulation:
                     news_pointer += 1
 
             # Iterate over each agent and call `decide()` in parallel
-            with ThreadPoolExecutor(max_workers=len(shuffled_agents)) as executor:
+            with ThreadPoolExecutor(max_workers=8) as executor:
                 futures = {
                     executor.submit(agent.decide, self.market_data, news): agent
                     for agent in shuffled_agents
                 }
                 for future in as_completed(futures):
+                    agent = futures[future]
                     order_request = future.result()
+
+                    if isinstance(agent, ValueAgent) and hasattr(agent, "last_action"):
+                        self.stats.record_decision(
+                            agent.disposition_name, agent.last_action
+                        )
+                        self.stats.record_value_agent_activity(
+                            agent.disposition_name, agent.last_action, i
+                        )
+
                     if order_request is not None:
                         order_queue.append(order_request)
 
@@ -200,6 +211,7 @@ class Simulation:
             # the next timestep
             self.event_bus.publish(TimestepTick(step=self.clock))
 
+        self.stats.print_decision_summary()
         print("Done")
 
     # =================
@@ -208,24 +220,20 @@ class Simulation:
     def _initialise_order_book(self) -> None:
         initial_orders = [
             # Bids
+            LimitOrder(size=5, price=Money(25), side=Side.BUY, timestamp=0, agent_id=0),
             LimitOrder(
-                size=5, price=Money(99.50), side=Side.BUY, timestamp=0, agent_id=0
+                size=8, price=Money(21.50), side=Side.BUY, timestamp=0, agent_id=1
             ),
-            LimitOrder(
-                size=8, price=Money(99.00), side=Side.BUY, timestamp=0, agent_id=1
-            ),
-            LimitOrder(
-                size=3, price=Money(98.50), side=Side.BUY, timestamp=0, agent_id=2
-            ),
+            LimitOrder(size=3, price=Money(21), side=Side.BUY, timestamp=0, agent_id=2),
             # Asks
             LimitOrder(
-                size=4, price=Money(100.50), side=Side.SELL, timestamp=0, agent_id=3
+                size=4, price=Money(23), side=Side.SELL, timestamp=0, agent_id=3
             ),
             LimitOrder(
-                size=6, price=Money(101.00), side=Side.SELL, timestamp=0, agent_id=4
+                size=6, price=Money(23.5), side=Side.SELL, timestamp=0, agent_id=4
             ),
             LimitOrder(
-                size=2, price=Money(101.50), side=Side.SELL, timestamp=0, agent_id=5
+                size=2, price=Money(24), side=Side.SELL, timestamp=0, agent_id=5
             ),
         ]
         for order in initial_orders:

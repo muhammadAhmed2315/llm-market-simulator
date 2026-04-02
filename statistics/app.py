@@ -629,7 +629,7 @@ def plot_price_with_mao_signals(folder: str, run: int) -> None:
 
 
 if __name__ == "__main__":
-    df = pd.read_csv("results_10.csv")
+    df = pd.read_csv("results.csv")
     df["closing_price"] = (
         df["closing_price"].str.replace("$", "", regex=False).astype(float)
     )
@@ -643,12 +643,12 @@ if __name__ == "__main__":
     print(f"Kurtosis: {kurtosis}")
     print(f"Excess Kurtosis: {excess_kurtosis}")
 
-    # fig, ax = plt.subplots(figsize=(12, 6))
-    # ax.plot(df["tick"], df["closing_price"], linewidth=1)
-    # ax.set_title("Closing Prices Over Time")
-    # ax.set_xlabel("Tick")
-    # ax.set_ylabel("Closing Price ($)")
-    # ax.grid(True, alpha=0.3)
-    # fig.tight_layout()
-    # plt.savefig("results.png")
-    # plt.show()
+    fig, ax = plt.subplots(figsize=(12, 6))
+    ax.plot(df["tick"], df["closing_price"], linewidth=1)
+    ax.set_title("Closing Prices Over Time")
+    ax.set_xlabel("Tick")
+    ax.set_ylabel("Closing Price ($)")
+    ax.grid(True, alpha=0.3)
+    fig.tight_layout()
+    plt.savefig("results.png")
+    plt.show()

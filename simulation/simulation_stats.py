@@ -23,6 +23,16 @@ class SimulationStats:
         # <(short, long), [timesteps  fired]>
         self.mao_sell_signals: dict[tuple[int, int], list[int]] = defaultdict(list)
 
+        # <disposition_name, {"BUY": int, "SELL": int, "HOLD": int}>
+        self.decision_counts: dict[str, dict[str, int]] = defaultdict(
+            lambda: {"BUY": 0, "SELL": 0, "HOLD": 0}
+        )
+
+        # <disposition_name, {"BUY": [timesteps], "SELL": [timesteps]}>
+        self.value_agent_activity: dict[str, dict[str, list[int]]] = defaultdict(
+            lambda: {"BUY": [], "SELL": []}
+        )
+
     def record_closing_price(self, timestamp: int, price: Money) -> None:
         self.closing_prices.append(PriceTick(timestamp, price))
 
@@ -37,3 +47,30 @@ class SimulationStats:
 
     def record_trading_volume(self, timestamp: int, volume: int) -> None:
         self.trading_volume[timestamp] += volume
+
+    def record_decision(self, disposition: str, action: str) -> None:
+        self.decision_counts[disposition][action] += 1
+
+    def record_value_agent_activity(
+        self, disposition: str, action: str, timestamp: int
+    ) -> None:
+        if action in ("BUY", "SELL"):
+            self.value_agent_activity[disposition][action].append(timestamp)
+
+    def print_decision_summary(self) -> None:
+        print("\n" + "=" * 60)
+        print("DECISION SUMMARY BY DISPOSITION")
+        print("=" * 60)
+        for disposition, counts in sorted(self.decision_counts.items()):
+            total = sum(counts.values())
+            buy_pct = counts["BUY"] / total * 100 if total else 0
+            sell_pct = counts["SELL"] / total * 100 if total else 0
+            hold_pct = counts["HOLD"] / total * 100 if total else 0
+            print(
+                f"{disposition:20s}  "
+                f"BUY={counts['BUY']:4d} ({buy_pct:5.1f}%)  "
+                f"SELL={counts['SELL']:4d} ({sell_pct:5.1f}%)  "
+                f"HOLD={counts['HOLD']:4d} ({hold_pct:5.1f}%)  "
+                f"Total={total}"
+            )
+        print("=" * 60)

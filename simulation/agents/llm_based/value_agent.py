@@ -1,3 +1,5 @@
+from decimal import Decimal
+import random
 from typing import Literal, override
 
 from pydantic import BaseModel, Field, model_validator
@@ -10,55 +12,6 @@ from simulation.news_event import NewsEvent
 from utils.models.money import Money
 from utils.models.order import LimitOrder, MarketOrder, OrderBase
 from utils.models.side import Side
-
-
-# class ToolCall(BaseModel):
-#     action: Literal["BUY", "SELL", "HOLD"]
-#     order_type: Literal["MARKET", "LIMIT", "HOLD"]
-#     price: float
-#     quantity: int = Field(ge=0)
-
-#     @model_validator(mode="after")
-#     def validate_fields(self) -> "ToolCall":
-#         if self.action == "HOLD":
-#             if self.order_type != "HOLD" or self.price != 0 or self.quantity != 0:
-#                 raise ValueError("TODO")
-
-#         return self
-
-
-# TOOL_PROMPT = (
-#     f"You must respond with a trading decision using the following rules:"
-#     f"If you choose to HOLD: action must be 'HOLD', order_type must be 'HOLD', price must be 0, and quantity must be 0. "
-#     f"If you choose to BUY or SELL using a MARKET order: action must be 'BUY' or 'SELL', order_type must be 'MARKET', price must be 0, and quantity must be an integer greater than 0. "
-#     f"If you choose to BUY or SELL using a LIMIT order: action must be 'BUY' or 'SELL', order_type must be 'LIMIT', price must be a float representing your desired limit price, and quantity must be an integer greater than 0."
-# )
-
-
-# class ToolCall(BaseModel):
-#     action: Literal["BUY", "SELL", "HOLD"]
-#     order_type: Literal["LIMIT", "HOLD"]
-#     price: float = Field(ge=0)
-#     quantity: int = Field(ge=0)
-
-#     @model_validator(mode="after")
-#     def validate_fields(self) -> "ToolCall":
-#         if self.action == "HOLD":
-#             if self.order_type != "HOLD" or self.price != 0 or self.quantity != 0:
-#                 raise ValueError("TODO")
-
-#         if self.action == "BUY" or self.action == "SELL":
-#             if self.order_type == "HOLD" or self.price == 0 or self.quantity == 0:
-#                 raise ValueError("TODO")
-
-#         return self
-
-
-# TOOL_PROMPT = (
-#     f"You must respond with a trading decision using the following rules:"
-#     f"If you choose to HOLD: action must be 'HOLD', order_type must be 'HOLD', price must be 0, and quantity must be 0. "
-#     f"If you choose to BUY or SELL: action must be 'BUY' or 'SELL', order_type must be 'LIMIT', price must be a float representing your desired limit price, and quantity must be an integer greater than 0."
-# )
 
 
 class ToolCall(BaseModel):
@@ -91,7 +44,13 @@ class ValueAgent(Agent):
     def __init__(self, llm_client: LLMClient, disposition: Disposition):
         super().__init__(cash=10_000)
         self._llm_client = llm_client
-        self.prompt = disposition.value
+        self.disposition_name = disposition.name
+        if disposition == Disposition.VALUE_INVESTOR:
+            fair_value = Money(Decimal(random.uniform(15.0, 30.0)))
+            self.prompt = disposition.value.format(fair_value=fair_value)
+            print(fair_value)
+        else:
+            self.prompt = disposition.value
 
     @staticmethod
     def _convert_tool_call_to_order(
@@ -136,8 +95,8 @@ class ValueAgent(Agent):
             f"Best bid: {best_bid} "
             f"Best ask: {best_ask} "
             f"Your cash: {cash} "
-            f"The number of shares you currently own: {shares}"
-            f"The current spread is: {spread}"
+            f"The number of shares you currently own: {shares} "
+            f"The current spread is: {spread} "
         )
 
         # print(
@@ -150,8 +109,10 @@ class ValueAgent(Agent):
         )
 
         if not response:
+            self.last_action = "HOLD"
             return
 
+        self.last_action = response.action
         print(response)
 
         return self._convert_tool_call_to_order(

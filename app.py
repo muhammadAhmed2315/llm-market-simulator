@@ -19,8 +19,8 @@ from simulation.simulation import NewsConfig, Simulation
 
 def main(batch: dict) -> None:
     # Re-seed RNGs so forked processes get independent random sequences
-    random.seed()
-    np.random.seed()
+    random.seed(42 + batch["index"])
+    np.random.seed(42 + batch["index"])
 
     # Initialise the simulation
     simulation = Simulation()
@@ -34,35 +34,33 @@ def main(batch: dict) -> None:
     simulation.configure_news(news_config)
 
     # Add fundamental agents
-    simulation.add_population(
-        quantity=40,
-        agent_class=FundamentalAgent,
-        agent_kwargs={
-            "p_active": Decimal(0.15),
-            "initial_p_f": lambda: Decimal(random.uniform(20.0, 25.0)),
-            "sigma_delta_p_f": 0.2,
-            "x_opinion": lambda: Decimal(random.uniform(0.01, 0.1)),
-            "x_market": lambda: Decimal(random.uniform(0.005, 0.25)),
-            "lambda_limit": 3,
-        },
-    )
+    for _ in range(1000):
+        simulation.add_agent(
+            FundamentalAgent(
+                p_active=Decimal(0.15),
+                initial_p_f=Decimal(random.uniform(20.0, 25.0)),
+                sigma_delta_p_f=0.2,
+                x_opinion=Decimal(random.uniform(0.01, 0.1)),
+                x_market=Decimal(random.uniform(0.005, 0.25)),
+                lambda_limit=3,
+            )
+        )
 
     # Add technical agents
     n_per_group = batch["quantity"] // 2
     for window in batch["windows"]:
-        simulation.add_population(
-            quantity=n_per_group,
-            agent_class=TechnicalAgent,
-            agent_kwargs={
-                "short_window": window["short"],
-                "long_window": window["long"],
-                "gamma": 0.01,
-                "max_t_wait": 50,
-            },
-        )
+        for _ in range(n_per_group):
+            simulation.add_agent(
+                TechnicalAgent(
+                    short_window=window["short"],
+                    long_window=window["long"],
+                    gamma=0.01,
+                    max_t_wait=50,
+                )
+            )
 
     start = time.perf_counter()
-    simulation.run(100_000)
+    simulation.run(1_000)
     end = time.perf_counter()
     print(f"Took {end - start:.6f} seconds")
 
@@ -128,7 +126,7 @@ def func_parent(batch) -> None:
 
 TEMP_BATCHES = [
     {
-        "quantity": 60,
+        "quantity": 1500,
         "windows": [
             {"short": 2_000, "long": 4_000},
             {"short": 1_000, "long": 2_000},
@@ -139,7 +137,7 @@ TEMP_BATCHES = [
 BATCHES = []
 
 for batch in TEMP_BATCHES:
-    for i in range(1):
+    for i in range(20):
         BATCHES.append({**batch, "index": i})
 
 
@@ -167,32 +165,19 @@ if __name__ == "__main__":
     # Initialise the simulation
     simulation = Simulation()
 
-    for i in range(10):
+    for i in range(50):
         agent = ValueAgent(
             llm_client=simulation.llm_client, disposition=Disposition.VALUE_INVESTOR
         )
         agent.portfolio = 50
         simulation.add_agent(agent)
 
-    for i in range(5):
+    for i in range(50):
         agent = ValueAgent(
             llm_client=simulation.llm_client, disposition=Disposition.CONTRARIAN
         )
         agent.portfolio = 50
         simulation.add_agent(agent)
-
-    for i in range(5):
-        agent = ValueAgent(
-            llm_client=simulation.llm_client, disposition=Disposition.AGGRESSIVE
-        )
-        agent.portfolio = 50
-        simulation.add_agent(agent)
-
-    # for disp in Disposition:
-    #     for _ in range(2):
-    #         agent = ValueAgent(llm_client=simulation.llm_client, disposition=disp)
-    #         agent.portfolio = 50
-    #         simulation.add_agent(agent)
 
     start = time.perf_counter()
     try:
@@ -213,3 +198,24 @@ if __name__ == "__main__":
     print(
         f"Saved {len(simulation.stats.closing_prices)} closing prices to {base_dir}/results.csv"
     )
+
+    with open(f"{base_dir}/value_agent_activity.csv", "w", newline="") as f:
+        writer = csv.writer(f)
+        writer.writerow(["disposition", "action", "tick"])
+        for disposition, actions in simulation.stats.value_agent_activity.items():
+            for action, timestamps in actions.items():
+                for ts in timestamps:
+                    writer.writerow([disposition, action, ts])
+
+    print(f"Saved value agent activity to {base_dir}/value_agent_activity.csv")
+
+    with open(f"{base_dir}/decision_counts.csv", "w", newline="") as f:
+        writer = csv.writer(f)
+        writer.writerow(["disposition", "buy", "sell", "hold", "total"])
+        for disposition, counts in sorted(simulation.stats.decision_counts.items()):
+            total = sum(counts.values())
+            writer.writerow(
+                [disposition, counts["BUY"], counts["SELL"], counts["HOLD"], total]
+            )
+
+    print(f"Saved decision counts to {base_dir}/decision_counts.csv")
