@@ -1,0 +1,126 @@
+import random
+from typing import override
+
+from config import settings
+from llms.LLMClient import LLMClient
+from market_engine.api.market_data import MarketData
+from simulation.agents.agent import Agent
+from simulation.news_event import NewsEvent
+from utils.models.order import MarketOrder, OrderBase
+from utils.models.side import Side
+from utils.models.trade_signal import TradeSignal
+
+
+class LLMTechnicalAgent(Agent):
+    __slots__ = (
+        "_short_window",
+        "_long_window",
+        "_gamma",
+        "_max_t_wait",
+        "_mao_pending",
+        "_mao_execution_time",
+        "_mao_order_type",
+        "_profit_taking_active",
+    )
+
+    def __init__(
+        self,
+        short_window: int,
+        long_window: int,
+        gamma: float,
+        max_t_wait: int,
+        llm_client: LLMClient,
+    ):
+        if short_window <= 0 or long_window <= 0:
+            raise ValueError(
+                f"Window sizes must be positive integers (short_window={short_window}, long_window={long_window})."
+            )
+
+        if long_window <= short_window:
+            raise ValueError(
+                f"'long_window' must be greater than 'short_window' (short_window={short_window}, long_window={long_window})."
+            )
+
+        super().__init__()
+        self._short_window = short_window
+        self._long_window = long_window
+        self._gamma = gamma
+        self._max_t_wait = max_t_wait
+        self._llm_client = llm_client
+
+        self._mao_pending: bool = False
+        self._mao_execution_time: int = -1
+        self._mao_order_type: TradeSignal = TradeSignal.NONE
+        self._profit_taking_active = False
+
+    @override
+    def decide(
+        self, market_data: MarketData, news: NewsEvent | None
+    ) -> OrderBase | None:
+        """
+        Make a trading decision based on the Moving Average Oscillator strategy and
+        profit-taking logic.
+        """
+
+        # Get the MAO signal and current market state
+        signal = market_data.moving_average_oscillator(
+            self._short_window, self._long_window
+        )
+
+        current_time = market_data.now
+        current_price = market_data.current_price
+
+        # When the MAO indicator generates a signal, schedule an order for execution
+        # after a random delay up to max_t_wait time steps
+        if signal == TradeSignal.BUY or signal == TradeSignal.SELL:
+            self._mao_pending = True
+            delay = random.randint(0, self._max_t_wait)
+            self._mao_execution_time = current_time + delay
+            self._mao_order_type = signal
+            self._profit_taking_active = False
+            # print(f"Scheduled an order for: {self._mao_execution_time}")
+
+        # Check if profit-taking conditions are met (only active after a buy order)
+        if self._profit_taking_active:
+            my_trades = market_data.get_personal_trades(self.id)
+            last_trade_price = my_trades[-1].price if my_trades else None
+
+            # If price has risen by more than gamma threshold, sell immediately to
+            # secure profit
+            if (
+                last_trade_price is not None
+                and current_price > (1 + self._gamma) * last_trade_price
+            ):
+                self._profit_taking_active = False
+                self._mao_pending = False
+                self._mao_execution_time = -1
+                return MarketOrder(
+                    size=settings.DEFAULT_ORDER_SIZE,
+                    side=Side.SELL,
+                    timestamp=current_time,
+                    agent_id=self.id,
+                )
+
+        # Execute pending order if the waiting time has elapsed
+        if self._mao_pending and current_time >= self._mao_execution_time:
+            self._profit_taking_active = self._mao_order_type == TradeSignal.BUY
+            self._mao_pending = False
+            self._mao_execution_time = -1
+            # print("Placing an order")
+            if self._mao_order_type == TradeSignal.BUY:
+                return MarketOrder(
+                    size=settings.DEFAULT_ORDER_SIZE,
+                    side=Side.BUY,
+                    timestamp=current_time,
+                    agent_id=self.id,
+                )
+            else:
+                return MarketOrder(
+                    size=settings.DEFAULT_ORDER_SIZE,
+                    side=Side.SELL,
+                    timestamp=current_time,
+                    agent_id=self.id,
+                )
+
+        # Else no action is required at this time step
+        return None
