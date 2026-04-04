@@ -19,7 +19,7 @@ from market_engine.api.market_data import MarketData
 from market_engine.api.order_book import OrderBook
 from simulation.agents.agent import Agent
 from simulation.agents.fundamental_agent import FundamentalAgent
-from simulation.agents.llm_based.value_agent import ValueAgent
+from simulation.agents.llm_fundamental_agent import LLMFundamentalAgent
 from simulation.agents.technical_agent import TechnicalAgent
 from simulation.news_event import NewsEvent
 from simulation.simulation_stats import SimulationStats
@@ -63,7 +63,6 @@ class Simulation:
         self.agents: dict[int, Agent] = {}
         self.news: NewsConfig | None = None
         self.stats = SimulationStats()
-        self.llm_client = LLMClient()
 
         # Subscribe to relevant market events to keep state in sync
         self.event_bus.subscribe(TradeExecuted, self._on_trade)
@@ -126,7 +125,7 @@ class Simulation:
                     news_pointer += 1
 
             # Iterate over each agent and call `decide()` in parallel
-            with ThreadPoolExecutor(max_workers=8) as executor:
+            with ThreadPoolExecutor(max_workers=4) as executor:
                 futures = {
                     executor.submit(agent.decide, self.market_data, news): agent
                     for agent in shuffled_agents
@@ -134,14 +133,6 @@ class Simulation:
                 for future in as_completed(futures):
                     agent = futures[future]
                     order_request = future.result()
-
-                    if isinstance(agent, ValueAgent) and hasattr(agent, "last_action"):
-                        self.stats.record_decision(
-                            agent.disposition_name, agent.last_action
-                        )
-                        self.stats.record_value_agent_activity(
-                            agent.disposition_name, agent.last_action, i
-                        )
 
                     if order_request is not None:
                         order_queue.append(order_request)
@@ -172,7 +163,7 @@ class Simulation:
 
                 # If a FundamentalAgent placed this order, then cancel all of that
                 # agent's resting orders
-                if isinstance(owner, FundamentalAgent):
+                if isinstance(owner, (FundamentalAgent, LLMFundamentalAgent)):
                     if owner._resting_order_id is not None:
                         self.order_book.cancel_order(owner._resting_order_id)
                         owner._resting_order_id = None
@@ -218,63 +209,63 @@ class Simulation:
     # == PRIVATE API ==
     # =================
     def _initialise_order_book(self) -> None:
-        initial_orders = [
-            # Bids
-            LimitOrder(size=5, price=Money(25), side=Side.BUY, timestamp=0, agent_id=0),
-            LimitOrder(
-                size=8, price=Money(21.50), side=Side.BUY, timestamp=0, agent_id=1
-            ),
-            LimitOrder(size=3, price=Money(21), side=Side.BUY, timestamp=0, agent_id=2),
-            # Asks
-            LimitOrder(
-                size=4, price=Money(23), side=Side.SELL, timestamp=0, agent_id=3
-            ),
-            LimitOrder(
-                size=6, price=Money(23.5), side=Side.SELL, timestamp=0, agent_id=4
-            ),
-            LimitOrder(
-                size=2, price=Money(24), side=Side.SELL, timestamp=0, agent_id=5
-            ),
-        ]
-        for order in initial_orders:
-            self.order_book.place_order(order)
-
-        # offset = settings.INITIAL_ORDER_BOOK_SPREAD
-
-        # fundamental_agents = [
-        #     agent
-        #     for agent in self.agents.values()
-        #     if isinstance(agent, FundamentalAgent)
+        # initial_orders = [
+        #     # Bids
+        #     LimitOrder(size=5, price=Money(25), side=Side.BUY, timestamp=0, agent_id=0),
+        #     LimitOrder(
+        #         size=8, price=Money(21.50), side=Side.BUY, timestamp=0, agent_id=1
+        #     ),
+        #     LimitOrder(size=3, price=Money(21), side=Side.BUY, timestamp=0, agent_id=2),
+        #     # Asks
+        #     LimitOrder(
+        #         size=4, price=Money(23), side=Side.SELL, timestamp=0, agent_id=3
+        #     ),
+        #     LimitOrder(
+        #         size=6, price=Money(23.5), side=Side.SELL, timestamp=0, agent_id=4
+        #     ),
+        #     LimitOrder(
+        #         size=2, price=Money(24), side=Side.SELL, timestamp=0, agent_id=5
+        #     ),
         # ]
-        # mid_price = sum(agent.p_f for agent in fundamental_agents) / len(
-        #     fundamental_agents
-        # )
-
-        # for agent in fundamental_agents:
-        #     if agent.p_f > mid_price:
-        #         order = LimitOrder(
-        #             size=1,
-        #             price=mid_price - Money(random.uniform(0, offset)),
-        #             side=Side.BUY,
-        #             timestamp=0,
-        #             agent_id=agent.id,
-        #         )
-        #     else:
-        #         order = LimitOrder(
-        #             size=1,
-        #             price=mid_price + Money(random.uniform(0, offset)),
-        #             side=Side.SELL,
-        #             timestamp=0,
-        #             agent_id=agent.id,
-        #         )
+        # for order in initial_orders:
         #     self.order_book.place_order(order)
-        #     if order.size > 0:
-        #         agent._resting_order_id = order.id
+
+        offset = settings.INITIAL_ORDER_BOOK_SPREAD
+
+        fundamental_agents = [
+            agent
+            for agent in self.agents.values()
+            if isinstance(agent, (FundamentalAgent, LLMFundamentalAgent))
+        ]
+        mid_price = sum(agent.p_f for agent in fundamental_agents) / len(
+            fundamental_agents
+        )
+
+        for agent in fundamental_agents:
+            if agent.p_f > mid_price:
+                order = LimitOrder(
+                    size=1,
+                    price=mid_price - Money(random.uniform(0, offset)),
+                    side=Side.BUY,
+                    timestamp=0,
+                    agent_id=agent.id,
+                )
+            else:
+                order = LimitOrder(
+                    size=1,
+                    price=mid_price + Money(random.uniform(0, offset)),
+                    side=Side.SELL,
+                    timestamp=0,
+                    agent_id=agent.id,
+                )
+            self.order_book.place_order(order)
+            if order.size > 0:
+                agent._resting_order_id = order.id
 
     def _generate_news_times(self, steps: int) -> list[int]:
         """
         Given a simulation running for `steps` steps, this function returns a list of
-        timestamps at wh"none"ich news events will occur.
+        timestamps at which news events will occur.
         """
         curr_time = 0
         news_times = []

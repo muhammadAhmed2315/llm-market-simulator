@@ -7,7 +7,7 @@ from pydantic import BaseModel, ValidationError
 
 
 class LLMClient:
-    def __init__(self, model: str = "qwen3.5:2b", max_retries: int = 3):
+    def __init__(self, model: str = "qwen3.5:9b", max_retries: int = 3):
         self.model = model
         self.max_retries = max_retries
         # Comment the next line out in the future

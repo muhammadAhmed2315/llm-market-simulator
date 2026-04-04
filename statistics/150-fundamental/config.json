@@ -1,0 +1,17 @@
+{
+  "n_runs": 1,
+  "n_ticks": 1000,
+  "n_fundamental": 100,
+  "n_llm_fundamental": 0,
+  "n_technical": 150,
+  "technical_windows": [
+    {
+      "short": 200,
+      "long": 400
+    },
+    {
+      "short": 100,
+      "long": 200
+    }
+  ]
+}

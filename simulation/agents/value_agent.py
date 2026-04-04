@@ -4,6 +4,7 @@ from typing import Literal, override
 
 from pydantic import BaseModel, Field, model_validator
 
+from simulation.agents.llm_based.disposition import Disposition
 from llms.LLMClient import LLMClient
 from market_engine.api.market_data import MarketData
 from simulation.agents.agent import Agent
