@@ -9,12 +9,12 @@
 #    - Immediately process it in the order book
 # 5. End timestep, record closing price, returns, etc.
 import random
+import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
 from typing import Callable
 
 from config import settings
-from llms.LLMClient import LLMClient
 from market_engine.api.market_data import MarketData
 from market_engine.api.order_book import OrderBook
 from simulation.agents.agent import Agent
@@ -110,9 +110,7 @@ class Simulation:
 
         # Main simulation loop
         for i in range(steps):
-            print("*" * 10)
-            print(f"{i}/{steps}")
-            print("*" * 10)
+            print(f"*** {i}/{steps} ***")
 
             # Get the news event
             news = None
@@ -127,7 +125,9 @@ class Simulation:
             # Iterate over each agent and call `decide()` in parallel
             with ThreadPoolExecutor(max_workers=4) as executor:
                 futures = {
-                    executor.submit(agent.decide, self.market_data, news): agent
+                    executor.submit(
+                        agent.decide, self.market_data, news, self.stats
+                    ): agent
                     for agent in shuffled_agents
                 }
                 for future in as_completed(futures):
@@ -195,6 +195,10 @@ class Simulation:
                     ask_side_volume += self.order_book._ask_depth.get_volume(key)
 
             order_queue.clear()
+
+            if i > 0 and i % 50 == 0:
+                print(f"Rate limit pause at tick {i}...")
+                # time.sleep(30)
 
             self.clock += 1
 
@@ -295,9 +299,7 @@ class Simulation:
     # == EVENT HANDLERS ==
     # ====================
     def _on_trade(self, event: TradeExecuted) -> None:
-        print("*" * 50)
-        print("A TRADE JUST HAPPENED")
-        print("*" * 50)
+        print("Executing trade...")
 
         trade = event.trade
         if trade.maker_side == Side.BUY:

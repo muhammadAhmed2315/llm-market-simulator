@@ -4,17 +4,31 @@ import os
 import random
 import sys
 import time
+from collections import defaultdict
 from decimal import Decimal
 from multiprocessing import Pool
 
 import numpy as np
 
 from config import settings
-from llms.LLMClient import LLMClient
+from llms.GPTOSSLLMClient import GPTOSSLLMClient
+from llms.GeminiLLMClient import GeminiLLMClient
+from llms.OllamaLLMClient import OllamaLLMClient
+
+LLM_CLIENTS = {
+    "gemini": GeminiLLMClient,
+    "gpt_oss": GPTOSSLLMClient,
+    "ollama": OllamaLLMClient,
+}
 from simulation.agents.fundamental_agent import FundamentalAgent
 from simulation.agents.llm_fundamental_agent import LLMFundamentalAgent
 from simulation.agents.technical_agent import TechnicalAgent
 from simulation.simulation import NewsConfig, Simulation
+from simulation.simulation_stats import (
+    DECISION_ACTIONS,
+    parse_decision_counts_markdown,
+    render_decision_counts_markdown,
+)
 
 
 def main(batch: dict) -> None:
@@ -47,7 +61,10 @@ def main(batch: dict) -> None:
         )
 
     # Add LLM fundamental agents
+    llm_client_cls = LLM_CLIENTS[batch.get("llm_client_type", "gpt_oss")]
+    llm_model = batch.get("llm_model")
     for _ in range(batch["n_llm_fundamental"]):
+        client_kwargs = {"model": llm_model} if llm_model is not None else {}
         simulation.add_agent(
             LLMFundamentalAgent(
                 p_active=Decimal(0.15),
@@ -56,7 +73,7 @@ def main(batch: dict) -> None:
                 x_opinion=Decimal(random.uniform(0.01, 0.1)),
                 x_market=Decimal(random.uniform(0.005, 0.25)),
                 lambda_limit=3,
-                llm_client=LLMClient(),
+                llm_client=llm_client_cls(**client_kwargs),
             )
         )
 
@@ -87,40 +104,23 @@ def main(batch: dict) -> None:
         for value in simulation.stats.closing_prices:
             writer.writerow([value.timestamp, value.price])
 
-    # with open(
-    #     f"{base_dir}/{batch['index']}_technical_agent_activity.csv", "w", newline=""
-    # ) as f:
-    #     writer = csv.writer(f)
-    #     writer.writerow(["tick", "count"])
-    #     for tick, count in simulation.stats.technical_agent_activity.items():
-    #         writer.writerow([tick, count])
-
-    # with open(f"{base_dir}/{batch['index']}_mao_buy_signals.csv", "w", newline="") as f:
-    #     writer = csv.writer(f)
-    #     writer.writerow(["short_window", "long_window", "tick"])
-    #     for (short, long), timestamps in simulation.stats.mao_buy_signals.items():
-    #         for ts in timestamps:
-    #             writer.writerow([short, long, ts])
-
-    # with open(
-    #     f"{base_dir}/{batch['index']}_mao_sell_signals.csv", "w", newline=""
-    # ) as f:
-    #     writer = csv.writer(f)
-    #     writer.writerow(["short_window", "long_window", "tick"])
-    #     for (short, long), timestamps in simulation.stats.mao_sell_signals.items():
-    #         for ts in timestamps:
-    #             writer.writerow([short, long, ts])
-
-    # with open(f"{base_dir}/{batch['index']}_trading_volume.csv", "w", newline="") as f:
-    #     writer = csv.writer(f)
-    #     writer.writerow(["tick", "volume"])
-    #     for tick, volume in simulation.stats.trading_volume.items():
-    #         writer.writerow([tick, volume])
+    # Per-run decision summary (markdown)
+    decisions_md_title = (
+        f"Run {batch['index']} decisions "
+        f"(n_technical={batch['n_technical']}, "
+        f"n_fundamental={batch['n_fundamental']}, "
+        f"n_llm_fundamental={batch['n_llm_fundamental']}, "
+        f"n_ticks={batch['n_ticks']})"
+    )
+    with open(f"{base_dir}/{batch['index']}_decisions.md", "w") as f:
+        f.write(simulation.stats.decision_summary_markdown(title=decisions_md_title))
 
 
 def func_parent(batch) -> None:
-    filepath = f"statistics/{batch['n_technical']}/{batch['index']}.csv"
-    if os.path.exists(filepath):
+    base_dir = f"statistics/{batch['n_technical']}"
+    csv_path = f"{base_dir}/{batch['index']}.csv"
+    decisions_md_path = f"{base_dir}/{batch['index']}_decisions.md"
+    if os.path.exists(csv_path) and os.path.exists(decisions_md_path):
         print(
             f"Skipping group_size={batch['n_technical']}, iteration {batch['index']}/{batch['n_runs']} (already exists)"
         )
@@ -143,7 +143,7 @@ def func_parent(batch) -> None:
 
 BATCHES = [
     {
-        "n_runs": 1,
+        "n_runs": 5,
         "n_ticks": 1_000,
         "n_fundamental": 0,
         "n_llm_fundamental": 100,
@@ -152,6 +152,8 @@ BATCHES = [
             {"short": 200, "long": 400},
             {"short": 100, "long": 200},
         ],
+        "llm_client_type": "ollama",  # "gemini" | "gpt_oss" | "ollama"
+        "llm_model": "gemma4:e2b",  # omit to use the client's default model
     },
 ]
 
@@ -176,6 +178,36 @@ if __name__ == "__main__":
     print()
 
     for batch in BATCHES:
-        config_path = f"statistics/{batch['n_technical']}/config.json"
+        base_dir = f"statistics/{batch['n_technical']}"
+        config_path = f"{base_dir}/config.json"
         with open(config_path, "w") as f:
             json.dump({k: v for k, v in batch.items() if k != "index"}, f, indent=2)
+
+        # Aggregate per-run decision markdown files into a single batch summary.
+        aggregated: dict[str, dict[str, int]] = defaultdict(
+            lambda: {a: 0 for a in DECISION_ACTIONS}
+        )
+        runs_found = 0
+        for i in range(batch["n_runs"]):
+            run_md = f"{base_dir}/{i}_decisions.md"
+            if not os.path.exists(run_md):
+                print(f"Warning: {run_md} missing; skipping in aggregation")
+                continue
+            runs_found += 1
+            run_counts = parse_decision_counts_markdown(run_md)
+            for agent_class, bucket in run_counts.items():
+                for action, count in bucket.items():
+                    aggregated[agent_class][action] += count
+
+        aggregated_title = (
+            f"Aggregated decisions across {runs_found}/{batch['n_runs']} runs "
+            f"(n_technical={batch['n_technical']}, "
+            f"n_fundamental={batch['n_fundamental']}, "
+            f"n_llm_fundamental={batch['n_llm_fundamental']}, "
+            f"n_ticks={batch['n_ticks']})"
+        )
+        aggregated_md = render_decision_counts_markdown(
+            dict(aggregated), title=aggregated_title
+        )
+        with open(f"{base_dir}/decisions_aggregated.md", "w") as f:
+            f.write(aggregated_md)

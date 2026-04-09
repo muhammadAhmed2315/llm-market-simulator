@@ -1,5 +1,5 @@
 import random
-from typing import override
+from typing import TYPE_CHECKING, override
 
 from config import settings
 from market_engine.api.market_data import MarketData
@@ -8,6 +8,9 @@ from simulation.news_event import NewsEvent
 from utils.models.order import MarketOrder, OrderBase
 from utils.models.side import Side
 from utils.models.trade_signal import TradeSignal
+
+if TYPE_CHECKING:
+    from simulation.simulation_stats import SimulationStats
 
 
 class TechnicalAgent(Agent):
@@ -83,7 +86,10 @@ class TechnicalAgent(Agent):
 
     @override
     def decide(
-        self, market_data: MarketData, news: NewsEvent | None
+        self,
+        market_data: MarketData,
+        news: NewsEvent | None,
+        stats: "SimulationStats",
     ) -> OrderBase | None:
         """
         Make a trading decision based on the Moving Average Oscillator strategy and
@@ -99,6 +105,7 @@ class TechnicalAgent(Agent):
 
         current_time = market_data.now
         current_price = market_data.current_price
+        agent_class = type(self).__name__
 
         # When the MAO indicator generates a signal, schedule an order for execution
         # after a random delay up to max_t_wait time steps
@@ -124,6 +131,7 @@ class TechnicalAgent(Agent):
                 self._profit_taking_active = False
                 self._mao_pending = False
                 self._mao_execution_time = -1
+                stats.record_decision(agent_class, "MARKET_SELL")
                 return MarketOrder(
                     size=settings.DEFAULT_ORDER_SIZE,
                     side=Side.SELL,
@@ -138,6 +146,7 @@ class TechnicalAgent(Agent):
             self._mao_execution_time = -1
             # print("Placing an order")
             if self._mao_order_type == TradeSignal.BUY:
+                stats.record_decision(agent_class, "MARKET_BUY")
                 return MarketOrder(
                     size=settings.DEFAULT_ORDER_SIZE,
                     side=Side.BUY,
@@ -145,6 +154,7 @@ class TechnicalAgent(Agent):
                     agent_id=self.id,
                 )
             else:
+                stats.record_decision(agent_class, "MARKET_SELL")
                 return MarketOrder(
                     size=settings.DEFAULT_ORDER_SIZE,
                     side=Side.SELL,
@@ -152,5 +162,8 @@ class TechnicalAgent(Agent):
                     agent_id=self.id,
                 )
 
-        # Else no action is required at this time step
+        # Else no action is required at this time step. Technical agents have no
+        # probabilistic activity gate, so every tick where decide() is called
+        # counts as active — an untraded tick is an abstain.
+        stats.record_decision(agent_class, "ABSTAIN")
         return None

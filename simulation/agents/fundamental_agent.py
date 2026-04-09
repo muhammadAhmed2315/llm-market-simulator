@@ -1,6 +1,6 @@
 import random
 from decimal import Decimal
-from typing import override
+from typing import TYPE_CHECKING, override
 
 from config import settings
 from market_engine.api.market_data import MarketData
@@ -10,6 +10,9 @@ from utils.models.money import Money
 from utils.models.order import LimitOrder, MarketOrder, OrderBase
 from utils.models.side import Side
 from utils.models.trade_signal import TradeSignal
+
+if TYPE_CHECKING:
+    from simulation.simulation_stats import SimulationStats
 
 
 class FundamentalAgent(Agent):
@@ -113,7 +116,10 @@ class FundamentalAgent(Agent):
 
     @override  # TODO: Update `news` to be float instead of NewsEvent
     def decide(
-        self, market_data: MarketData, news: NewsEvent | None
+        self,
+        market_data: MarketData,
+        news: NewsEvent | None,
+        stats: "SimulationStats",
     ) -> OrderBase | None:
         """
         Make a trading decision based on the agent's estimated fundamental price of the
@@ -125,10 +131,15 @@ class FundamentalAgent(Agent):
         if news is not None:
             news_impact = random.gauss(mu=news.value, sigma=self.sigma_delta_p_f)
             self.p_f += Money(news_impact)
+            print(news_impact)
 
-        # Decide if the agent is active
+        # Decide if the agent is active. Inactive ticks are not recorded as
+        # decisions at all — only the active branch below contributes to
+        # `stats.decision_counts`.
         if not random.random() < self.p_active:
             return None
+
+        agent_class = type(self).__name__
 
         # Resolve best ask and best bid, falling back to last trade price if one
         # side of the book has been swept (e.g. by a burst of technical market orders)
@@ -156,6 +167,7 @@ class FundamentalAgent(Agent):
         current_estimate = self.p_f.amount
         if current_estimate > best_ask:  # BUY order
             if current_estimate > best_ask * (1 + self.x_market):
+                stats.record_decision(agent_class, "MARKET_BUY")
                 return MarketOrder(
                     size=settings.DEFAULT_ORDER_SIZE,
                     side=Side.BUY,
@@ -163,6 +175,7 @@ class FundamentalAgent(Agent):
                     agent_id=self.id,
                 )
             else:
+                stats.record_decision(agent_class, "LIMIT_BUY")
                 return LimitOrder(
                     size=settings.DEFAULT_ORDER_SIZE,
                     price=self._compute_limit_price(mu_spread, TradeSignal.BUY),
@@ -172,6 +185,7 @@ class FundamentalAgent(Agent):
                 )
         elif current_estimate < best_bid:  # SELL order
             if current_estimate < best_bid * (1 - self.x_market):
+                stats.record_decision(agent_class, "MARKET_SELL")
                 return MarketOrder(
                     size=settings.DEFAULT_ORDER_SIZE,
                     side=Side.SELL,
@@ -179,6 +193,7 @@ class FundamentalAgent(Agent):
                     agent_id=self.id,
                 )
             else:
+                stats.record_decision(agent_class, "LIMIT_SELL")
                 return LimitOrder(
                     size=settings.DEFAULT_ORDER_SIZE,
                     price=self._compute_limit_price(mu_spread, TradeSignal.SELL),
@@ -187,4 +202,5 @@ class FundamentalAgent(Agent):
                     agent_id=self.id,
                 )
         else:
+            stats.record_decision(agent_class, "ABSTAIN")
             return None  # Abstain

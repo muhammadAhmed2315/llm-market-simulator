@@ -629,19 +629,27 @@ def plot_price_with_mao_signals(folder: str, run: int) -> None:
 
 
 if __name__ == "__main__":
-    df = pd.read_csv("results.csv")
-    df["closing_price"] = (
-        df["closing_price"].str.replace("$", "", regex=False).astype(float)
-    )
+    FILE_NAME = "Experiment 1/llama3.1:8b/4"
 
-    log_returns = np.diff(np.log(df["closing_price"].values))
-    n = len(log_returns)
-    mean = np.sum(log_returns) / n
-    std = np.sqrt(np.sum((log_returns - mean) ** 2) / n)
-    kurtosis = np.sum(((log_returns - mean) / std) ** 4) / n
-    excess_kurtosis = kurtosis - 3.0
-    print(f"Kurtosis: {kurtosis}")
-    print(f"Excess Kurtosis: {excess_kurtosis}")
+    df = pd.read_csv(f"{FILE_NAME}.csv")
+    df["closing_price"] = (
+        df["closing_price"].astype(str).str.replace("$", "", regex=False).str.strip()
+    )
+    df["closing_price"] = pd.to_numeric(df["closing_price"], errors="coerce")
+
+    df_valid = df.dropna(subset=["closing_price"])
+    if df_valid.empty:
+        print("No valid closing price data found — kurtosis cannot be computed.")
+    else:
+        prices = df_valid["closing_price"].values
+        log_returns = np.diff(np.log(prices))
+        n = len(log_returns)
+        mean = np.sum(log_returns) / n
+        std = np.sqrt(np.sum((log_returns - mean) ** 2) / n)
+        kurtosis = np.sum(((log_returns - mean) / std) ** 4) / n
+        excess_kurtosis = kurtosis - 3.0
+        print(f"Kurtosis: {kurtosis}")
+        print(f"Excess Kurtosis: {excess_kurtosis}")
 
     fig, ax = plt.subplots(figsize=(12, 6))
     ax.plot(df["tick"], df["closing_price"], linewidth=1)
@@ -650,5 +658,5 @@ if __name__ == "__main__":
     ax.set_ylabel("Closing Price ($)")
     ax.grid(True, alpha=0.3)
     fig.tight_layout()
-    plt.savefig("results.png")
+    plt.savefig(f"{FILE_NAME}.png")
     plt.show()

@@ -1,12 +1,12 @@
 import random
 from decimal import Decimal
-from typing import Literal, override
+from typing import TYPE_CHECKING, Literal, override
 
 from pydantic import BaseModel
 
 
 from config import settings
-from llms.LLMClient import LLMClient
+from llms.BaseLLMClient import BaseLLMClient
 from market_engine.api.market_data import MarketData
 from simulation.agents.agent import Agent
 from simulation.news_event import NewsEvent
@@ -14,6 +14,9 @@ from utils.models.money import Money
 from utils.models.order import LimitOrder, MarketOrder, OrderBase
 from utils.models.side import Side
 from utils.models.trade_signal import TradeSignal
+
+if TYPE_CHECKING:
+    from simulation.simulation_stats import SimulationStats
 
 
 class ToolCall(BaseModel):
@@ -54,7 +57,7 @@ class LLMFundamentalAgent(Agent):
         x_opinion: Decimal,
         x_market: Decimal,
         lambda_limit: float,
-        llm_client: LLMClient,
+        llm_client: BaseLLMClient,
     ):
         super().__init__()
         self.p_active = p_active
@@ -133,7 +136,10 @@ class LLMFundamentalAgent(Agent):
 
     @override  # TODO: Update `news` to be float instead of NewsEvent
     def decide(
-        self, market_data: MarketData, news: NewsEvent | None
+        self,
+        market_data: MarketData,
+        news: NewsEvent | None,
+        stats: "SimulationStats",
     ) -> OrderBase | None:
         """
         Make a trading decision based on the agent's estimated fundamental price of the
@@ -146,9 +152,12 @@ class LLMFundamentalAgent(Agent):
             news_impact = random.gauss(mu=news.value, sigma=self.sigma_delta_p_f)
             self.p_f += Money(news_impact)
 
-        # Decide if the agent is active
+        # Decide if the agent is active. Inactive ticks are not recorded as
+        # decisions — only the active branch below contributes.
         if not random.random() < self.p_active:
             return None
+
+        agent_class = type(self).__name__
 
         # Resolve best ask and best bid, falling back to last trade price if one
         # side of the book has been swept (e.g. by a burst of technical market orders)
@@ -156,6 +165,8 @@ class LLMFundamentalAgent(Agent):
         best_bid_raw = market_data.best_bid
 
         if best_ask_raw is None or best_bid_raw is None:
+            # Active but unable to act — counts as an abstain.
+            stats.record_decision(agent_class, "ABSTAIN")
             return None
 
         best_ask = best_ask_raw.price.amount
@@ -172,22 +183,28 @@ class LLMFundamentalAgent(Agent):
             else:
                 self.p_f = Money(mu_spread * (1 + self.x_opinion))
 
-        # Format LLM prompt
+        # Format LLM prompt (round x_market to avoid LLM echoing excessive decimal precision)
+        # One error I encountered was that x_market was a 55 decimal place value, which
+        # confused the LLMs
         prompt = PROMPT.format(
             current_estimate=self.p_f.amount,
             best_ask=best_ask,
             best_bid=best_bid,
-            x_market=self.x_market,
+            x_market=round(float(self.x_market), 4),
         )
 
         # Query the LLM
         response = self._llm_client.generate(prompt=prompt, schema=ToolCall)
 
         if not response:
+            # LLM call failed — active but no trade placed.
+            stats.record_decision(agent_class, "ABSTAIN")
             return
 
         limit_buy_price = self._compute_limit_price(mu_spread, TradeSignal.BUY)
         limit_sell_price = self._compute_limit_price(mu_spread, TradeSignal.SELL)
+
+        stats.record_decision(agent_class, response.action)
 
         return self._convert_tool_call_to_order(
             tool_call=response,

@@ -1,17 +1,20 @@
 from decimal import Decimal
 import random
-from typing import Literal, override
+from typing import TYPE_CHECKING, Literal, override
 
 from pydantic import BaseModel, Field, model_validator
 
 from simulation.agents.llm_based.disposition import Disposition
-from llms.LLMClient import LLMClient
+from llms.BaseLLMClient import BaseLLMClient
 from market_engine.api.market_data import MarketData
 from simulation.agents.agent import Agent
 from simulation.news_event import NewsEvent
 from utils.models.money import Money
 from utils.models.order import LimitOrder, MarketOrder, OrderBase
 from utils.models.side import Side
+
+if TYPE_CHECKING:
+    from simulation.simulation_stats import SimulationStats
 
 
 class ToolCall(BaseModel):
@@ -41,7 +44,7 @@ TOOL_PROMPT = (
 
 
 class ValueAgent(Agent):
-    def __init__(self, llm_client: LLMClient, disposition: Disposition):
+    def __init__(self, llm_client: BaseLLMClient, disposition: Disposition):
         super().__init__(cash=10_000)
         self._llm_client = llm_client
         self.disposition_name = disposition.name
@@ -80,7 +83,10 @@ class ValueAgent(Agent):
 
     @override
     def decide(
-        self, market_data: MarketData, news: NewsEvent | None
+        self,
+        market_data: MarketData,
+        news: NewsEvent | None,
+        stats: "SimulationStats",
     ) -> OrderBase | None:
         last_twenty_prices = [t.price for t in market_data.all_trades[-20:]]
         best_bid = market_data.best_bid.price if market_data.best_bid else None
