@@ -1,5 +1,5 @@
 {
-  "n_runs": 1,
+  "n_runs": 5,
   "n_ticks": 1000,
   "n_fundamental": 0,
   "n_llm_fundamental": 100,

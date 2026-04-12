@@ -2,5 +2,5 @@
 
 | Agent type | MarketBuy | LimitBuy | MarketSell | LimitSell | Abstain | Total |
 |---|---:|---:|---:|---:|---:|---:|
-| LLMFundamentalAgent | 831 | 5797 | 675 | 6806 | 1045 | 15154 |
-| TechnicalAgent | 300 | 0 | 408 | 0 | 149292 | 150000 |
+| LLMFundamentalAgent | 1015 | 5607 | 681 | 6607 | 1027 | 14937 |
+| TechnicalAgent | 227 | 0 | 379 | 0 | 149394 | 150000 |

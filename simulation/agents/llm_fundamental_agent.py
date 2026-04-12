@@ -26,12 +26,12 @@ class ToolCall(BaseModel):
 PROMPT = (
     "You are a fundamental trading agent. You believe the stock's intrinsic value is ${current_estimate}. "
     "The current best ask (lowest price someone is willing to sell at) is ${best_ask} and the current best bid "
-    "(highest price someone is willing to buy at) is ${best_bid}.\n\n"
+    "(highest price someone is willing to buy at) is ${best_bid}. Your market order threshold is {x_market}.\n\n"
     "Follow these rules exactly to decide what order to place:\n\n"
     "If your estimate is above the best ask, you want to BUY. Then check: if your estimate is also above "
-    "${market_buy_threshold}, place a MARKET_BUY. Otherwise, place a LIMIT_BUY.\n"
+    "best_ask × (1 + {x_market}), place a MARKET_BUY. Otherwise, place a LIMIT_BUY.\n"
     "If your estimate is below the best bid, you want to SELL. Then check: if your estimate is also below "
-    "${market_sell_threshold}, place a MARKET_SELL. Otherwise, place a LIMIT_SELL.\n"
+    "best_bid × (1 - {x_market}), place a MARKET_SELL. Otherwise, place a LIMIT_SELL.\n"
     "If your estimate is between the best bid and best ask (inclusive), ABSTAIN.\n"
     "Return one of: MARKET_BUY, MARKET_SELL, LIMIT_BUY, LIMIT_SELL, ABSTAIN.\n"
 )
@@ -183,18 +183,14 @@ class LLMFundamentalAgent(Agent):
             else:
                 self.p_f = Money(mu_spread * (1 + self.x_opinion))
 
-        # Pre-compute the market-order thresholds so the LLM only has to compare
-        # values, not perform arithmetic. Wrap in Money() to keep the displayed
-        # precision consistent with best_ask / best_bid.
-        market_buy_threshold = Money(best_ask * (Decimal(1) + self.x_market)).amount
-        market_sell_threshold = Money(best_bid * (Decimal(1) - self.x_market)).amount
-
+        # Format LLM prompt (round x_market to avoid LLM echoing excessive decimal precision)
+        # One error I encountered was that x_market was a 55 decimal place value, which
+        # confused the LLMs
         prompt = PROMPT.format(
             current_estimate=self.p_f.amount,
             best_ask=best_ask,
             best_bid=best_bid,
-            market_buy_threshold=market_buy_threshold,
-            market_sell_threshold=market_sell_threshold,
+            x_market=round(float(self.x_market), 4),
         )
 
         # Query the LLM

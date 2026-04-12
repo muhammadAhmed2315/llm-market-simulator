@@ -143,7 +143,7 @@ def func_parent(batch) -> None:
 
 BATCHES = [
     {
-        "n_runs": 1,
+        "n_runs": 5,
         "n_ticks": 1_000,
         "n_fundamental": 0,
         "n_llm_fundamental": 100,
@@ -152,8 +152,8 @@ BATCHES = [
             {"short": 200, "long": 400},
             {"short": 100, "long": 200},
         ],
-        "llm_client_type": "ollama",  # "gemini" | "gpt_oss" | "ollama"
-        "llm_model": "gemma4:e2b",  # omit to use the client's default model
+        "llm_client_type": "gemini",  # "gemini" | "gpt_oss" | "ollama"
+        "llm_model": "gemini-3.1-flash-lite-preview",  # omit to use the client's default model
     },
 ]
 
