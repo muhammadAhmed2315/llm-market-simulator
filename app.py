@@ -143,7 +143,7 @@ def func_parent(batch) -> None:
 
 BATCHES = [
     {
-        "n_runs": 5,
+        "n_runs": 1,
         "n_ticks": 1_000,
         "n_fundamental": 0,
         "n_llm_fundamental": 100,
