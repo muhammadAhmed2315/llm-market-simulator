@@ -629,8 +629,8 @@ def plot_price_with_mao_signals(folder: str, run: int) -> None:
 
 
 if __name__ == "__main__":
-    for i in range(5):
-        FILE_NAME = f"Experiment 1/gemini-3.1-flash-lite-preview/{i}"
+    for i in range(1, 2):
+        FILE_NAME = f"150/{i}"
 
         df = pd.read_csv(f"{FILE_NAME}.csv")
         df["closing_price"] = (
