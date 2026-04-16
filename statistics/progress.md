@@ -32,15 +32,15 @@ To validate the experimental framework itself before testing SLMs, the simulatio
 
 Rather than replacing the entire agent with an LLM, the approach taken here is surgical: only the fundamental agent's order-type decision (step 4 of 4 in the `decide()` method) is replaced by the LLM. The remaining steps — news incorporation, activation checks, herding adjustment, and limit price computation — remain rule-based. This isolates the variable under test to a single, well-defined decision point with five possible outcomes (MARKET_BUY, MARKET_SELL, LIMIT_BUY, LIMIT_SELL, ABSTAIN), making it possible to directly compare LLM decisions against the rule-based logic they replace.
 
-The technical agent is left entirely rule-based. Its decision points are purely mechanical (moving average crossover signals, profit-taking thresholds), so replacing them with an LLM in a rule-following test would be trivially easy and not informative. The technical agent becomes interesting in an open-ended experiment (Experiment 2), where instead of following explicit crossover rules, the LLM would be given recent price history and asked whether it sees a trend reversal.
+The technical agent is left entirely rule-based. Its decision points are purely mechanical (moving average crossover signals, profit-taking thresholds), so replacing them with an LLM in a rule-following test would be trivially easy and not informative. The technical agent becomes interesting in an open-ended experiment (Experiment 4), where instead of following explicit crossover rules, the LLM would be given recent price history and asked whether it sees a trend reversal.
 
 ### Two-Stage Experimental Design
 
 The experiments are structured in two stages:
 
-1. **Rule-following experiments (Experiments 1 and 1b):** Give the SLM all the values it needs and explicit decision rules. It just needs to apply the rules and return the correct order type. This establishes a capability floor — if a model cannot follow explicit rules, there is no point testing it on harder tasks.
+1. **Rule-following experiments (Experiments 1, 2, and 3):** Give the SLM all the values it needs and explicit decision rules. It just needs to apply the rules and return the correct order type. This establishes a capability floor — if a model cannot follow explicit rules, there is no point testing it on harder tasks.
 
-2. **Open-ended experiment (Experiment 2):** Give the SLM market data and a persona description but no explicit rules. Let it reason about what to do. This is the actual research question — whether SLMs can exhibit coherent trading behaviour when given freedom to reason rather than instructions to follow.
+2. **Open-ended experiment (Experiment 4):** Give the SLM market data and a persona description but no explicit rules. Let it reason about what to do. This is the actual research question — whether SLMs can exhibit coherent trading behaviour when given freedom to reason rather than instructions to follow.
 
 ## Research Question
 
@@ -148,7 +148,7 @@ Scaling within a model family did not rescue the simulation. The Qwen family fai
 
 ---
 
-## Experiment 1b — Rule-Following with Pre-Computed Thresholds
+## Experiment 2 — Rule-Following with Pre-Computed Thresholds
 
 ### Motivation
 
@@ -157,7 +157,7 @@ Experiment 1 revealed that most SLMs failed, but the root cause was unclear. Two
 - **H1 (Arithmetic bottleneck):** SLMs fail because they cannot reliably compute `best_ask x (1 + x_market)`. If the arithmetic is removed, they should be able to follow the rules correctly.
 - **H2 (Behavioural bias):** SLMs fail because of a fundamental behavioural tendency (e.g., aversion to recommending "sell"). Removing the arithmetic would not fix this.
 
-Experiment 1b was designed as a clean ablation to distinguish between these two hypotheses by removing the arithmetic burden entirely.
+Experiment 2 was designed as a clean ablation to distinguish between these two hypotheses by removing the arithmetic burden entirely.
 
 ### Prompt Design
 
@@ -192,11 +192,11 @@ Where `market_buy_threshold = best_ask x (1 + x_market)` and `market_sell_thresh
 
 ### Key Findings
 
-**1. The ablation broke the one working model.** Gemma4:e4b collapsed from 48,593 active orders and 13,322 sells in Experiment 1 to just 1,157 active orders and 0 sells in Experiment 1b. This was the most surprising result in the entire experiment series. The simpler prompt, which should in principle be easier to follow, catastrophically degraded the only SLM that previously worked.
+**1. The ablation broke the one working model.** Gemma4:e4b collapsed from 48,593 active orders and 13,322 sells in Experiment 1 to just 1,157 active orders and 0 sells in Experiment 2. This was the most surprising result in the entire experiment series. The simpler prompt, which should in principle be easier to follow, catastrophically degraded the only SLM that previously worked.
 
-**2. Gemma4:e2b and Phi4-mini moved in the opposite direction.** Gemma4:e2b jumped from 4,331 active orders with 2 sells (Exp 1) to 47,387 active orders with 13,862 sells (Exp 1b). Phi4-mini went from 1,085 active / 85 sells to 19,388 active / 1,283 sells. The simplified prompt dramatically increased their order-placing activity, including on the sell side.
+**2. Gemma4:e2b and Phi4-mini moved in the opposite direction.** Gemma4:e2b jumped from 4,331 active orders with 2 sells (Exp 1) to 47,387 active orders with 13,862 sells (Exp 2). Phi4-mini went from 1,085 active / 85 sells to 19,388 active / 1,283 sells. The simplified prompt dramatically increased their order-placing activity, including on the sell side.
 
-**3. A new failure mode emerged: high-activity markets with no trades.** Despite Gemma4:e2b and Phi4-mini now placing tens of thousands of orders on both sides of the book, both models produced **zero market orders**. This means limit orders accumulate in the order book but never cross, resulting in no actual trades and a flat/empty price chart. This is a qualitatively different failure mode from Experiment 1 (where models barely placed any orders at all). In Experiment 1b, the models are actively participating but exclusively through limit orders, never committing to the price aggressiveness required for a market order.
+**3. A new failure mode emerged: high-activity markets with no trades.** Despite Gemma4:e2b and Phi4-mini now placing tens of thousands of orders on both sides of the book, both models produced **zero market orders**. This means limit orders accumulate in the order book but never cross, resulting in no actual trades and a flat/empty price chart. This is a qualitatively different failure mode from Experiment 1 (where models barely placed any orders at all). In Experiment 2, the models are actively participating but exclusively through limit orders, never committing to the price aggressiveness required for a market order.
 
 **4. The arithmetic bottleneck hypothesis (H1) is falsified.** Removing the arithmetic:
 
@@ -208,9 +208,9 @@ The simplification did not produce a single new functioning market (other than G
 
 **5. Prompt structure influences SLM behaviour in non-obvious ways.** The formula `best_ask x (1 + x_market)` was not just an arithmetic burden — it appears to have provided structural context that helped Gemma4:e4b calibrate its aggressiveness. When replaced with a raw pre-computed number, the model lost this calibration. Conversely, for Gemma4:e2b and Phi4-mini, the formula may have been a source of confusion that suppressed their order-placing activity. The same prompt change had opposite effects on different models, suggesting SLM behaviour on rule-following tasks is sensitive to prompt presentation in ways that are not reducible to "harder prompt = worse performance."
 
-### Comparison: Experiment 1 vs Experiment 1b (Direction of Change)
+### Comparison: Experiment 1 vs Experiment 2 (Direction of Change)
 
-| Model       | Exp 1 Active | Exp 1b Active | Exp 1 Sells | Exp 1b Sells | Direction                                 |
+| Model       | Exp 1 Active | Exp 2 Active | Exp 1 Sells | Exp 2 Sells | Direction                                 |
 | ----------- | -----------: | ------------: | ----------: | -----------: | ----------------------------------------- |
 | Gemma4:e4b  |       48,593 |         1,157 |      13,322 |            0 | Catastrophic collapse                     |
 | Gemma4:e2b  |        4,331 |        47,387 |           2 |       13,862 | Massive improvement (but still no trades) |
@@ -224,22 +224,94 @@ The simplification did not produce a single new functioning market (other than G
 
 ---
 
+## Experiment 3 — Rule-Following with Structured Prompt and Few-Shot Examples
+
+### Motivation
+
+Experiments 1 and 2 were both zero-shot: the models received the rules but no worked examples of how to apply them. This was flagged in supervisor feedback as a possible explanation for the widespread SLM failure — perhaps the models *could* follow the rules but were simply not being shown how the rules mapped onto the expected output. Zero-shot performance is a well-known weak point of smaller models, and few-shot prompting is one of the cheapest and most reliable ways to improve LLM rule-following behaviour.
+
+Beyond the few-shot addition, Experiment 3 also rewrote the prompt using standard prompt-engineering best practices (Anthropic-style): explicit XML tags to separate market data, decision rules, output format, and examples; numbered steps instead of prose; an explicit output format specification that matches the Pydantic schema; and worked examples that include both the reasoning chain and the exact JSON output to return.
+
+The hypothesis was that if SLM failure in Experiments 1 and 2 was caused by confusion about rule application or output format, then the improved prompt should at least partially rescue some models. If the same models still failed under this much richer prompt, that would strengthen the conclusion that the failure is behavioural rather than a prompt-comprehension issue.
+
+### Prompt Design
+
+The prompt retains Experiment 2's pre-computed thresholds (to isolate the few-shot effect from the arithmetic-removal effect) and adds:
+
+- XML tags delineating `<market_data>`, `<decision_rules>`, `<output_format>`, and `<examples>` sections.
+- Numbered, indented decision rules replacing the prose description.
+- An explicit output specification showing the exact JSON format expected.
+- Five worked examples, one for each possible action (MARKET_BUY, LIMIT_BUY, LIMIT_SELL, MARKET_SELL, ABSTAIN). Each example contains an `Input:` line with the numerical values, a `Reasoning:` line showing the comparisons step-by-step, and an `Output:` line with the exact JSON response.
+
+Example values in the few-shot block were chosen to match the price range observed in the Gemini and rule-based baseline runs (~$22–$23), so that the examples are in-distribution with the actual prompts the model receives during a simulation.
+
+Everything else (agent configuration, number of runs, seeds, temperature) remained identical to Experiments 1 and 2.
+
+### Results
+
+| Model                 | Family    |  Size | Runs | Active Orders | Total Sells | Market Orders | Market Outcome       |
+| --------------------- | --------- | ----: | ---: | ------------: | ----------: | ------------: | -------------------- |
+| Gemini-3.1-Flash-Lite | Google    | Large |    5 |        57,442 |      27,424 |         6,877 | **Working**          |
+| Gemma4:e4b            | Google    |    4B |    5 |         2,640 |          94 |           171 | Dead                 |
+| Gemma4:e2b            | Google    |    2B |    5 |         2,769 |          15 |             0 | Dead (no trades)     |
+| Phi4-mini:3.8b        | Microsoft |  3.8B |    5 |         1,412 |           0 |            38 | Dead                 |
+| Qwen3.5:4b            | Alibaba   |    4B |    5 |         1,476 |         467 |           510 | Dead (low activity)  |
+| Qwen2.5:7b            | Alibaba   |    7B |    5 |         1,191 |           0 |            39 | Dead                 |
+| Qwen3:8b              | Alibaba   |    8B |    5 |           771 |           0 |           145 | Dead                 |
+| Qwen3.5:9b            | Alibaba   |    9B |    5 |           563 |           0 |           141 | Dead                 |
+| Llama3.1:8b           | Meta      |    8B |    5 |           506 |          24 |           178 | Dead                 |
+| Llama3.2:3b           | Meta      |    3B |    5 |         3,158 |           0 |             0 | Dead (no trades)     |
+
+### Key Findings
+
+**1. No failing SLM was rescued.** Despite the structured prompt, the XML tags, and five worked examples explicitly covering every possible output, not a single SLM that failed in Experiments 1 or 2 produced a functioning market in Experiment 3. Gemini continued to work, but every SLM remained dead.
+
+**2. Two previously-active models collapsed.** Gemma4:e2b, which in Experiment 2 had produced 47,387 active orders including 13,862 sells, dropped to 2,769 active orders and just 15 sells. Phi4-mini:3.8b, which in Experiment 2 produced 19,388 active orders including 1,283 sells, dropped to 1,412 active orders and 0 sells. For these models, the richer, more constrained prompt actively *suppressed* their order-placing activity. The most plausible explanation is that the explicit ABSTAIN example (paired with the clearer framing of when abstaining is correct) pushed these models toward abstaining as a default rather than toward the active decisions they had been making before.
+
+**3. Qwen3.5:4b produced the first balanced Qwen distribution, but too infrequently.** Across both previous experiments, Qwen models had produced near-zero sells (ratios of hundreds or thousands to one). In Experiment 3, Qwen3.5:4b produced 282 MarketBuy, 727 LimitBuy, 228 MarketSell, and 239 LimitSell — a buy:sell ratio of roughly 2.2:1, closer to balanced than any previous Qwen result. However, total activity dropped from 3,305 to 1,476 active orders, which is too low to sustain a two-sided order book at the scale needed for continuous trading. The model appears to have understood the rules better but became substantially more conservative overall.
+
+**4. Even Gemini became more conservative.** Gemini-3.1-Flash-Lite abstained more often under the new prompt (abstains: 12,769 in Exp 2 → 18,045 in Exp 3) and placed fewer sells (30,391 → 27,424). The market it produced was still clearly functioning, but the trend of the improved prompt pushing models toward abstaining held even for the frontier model.
+
+**5. The improved prompt generally increased abstains.** Across almost every SLM, abstain counts rose from Experiment 2 to Experiment 3. This suggests the explicit ABSTAIN example — which demonstrates a clear case where no trade should be placed — acted as an anchor, making models more likely to abstain even in situations where one of the trade actions would have been correct.
+
+### Comparison: Experiment 2 vs Experiment 3
+
+| Model       | Exp 2 Active | Exp 3 Active | Exp 2 Sells | Exp 3 Sells | Direction                        |
+| ----------- | ------------: | ------------: | -----------: | -----------: | -------------------------------- |
+| Gemma4:e2b  |        47,387 |         2,769 |       13,862 |           15 | Catastrophic collapse            |
+| Phi4-mini   |        19,388 |         1,412 |        1,283 |            0 | Catastrophic collapse            |
+| Qwen2.5:7b  |         4,165 |         1,191 |           69 |            0 | Worse                            |
+| Qwen3.5:4b  |         3,305 |         1,476 |           17 |          467 | Quieter but balanced             |
+| Llama3.2:3b |         3,015 |         3,158 |            0 |            0 | Flat                             |
+| Gemma4:e4b  |         1,157 |         2,640 |            0 |           94 | Slight improvement, still dead   |
+| Qwen3.5:9b  |         1,201 |           563 |            0 |            0 | Worse                            |
+| Llama3.1:8b |         1,035 |           506 |           41 |           24 | Worse                            |
+| Qwen3:8b    |           800 |           771 |            0 |            0 | Flat                             |
+
+### Interpretation
+
+Experiment 3 is the strongest evidence to date that SLM failure on this task is a behavioural capability gap rather than a prompt-design issue. The prompt improvements applied here — structured sections, clear output format, and five worked examples covering every outcome — are among the most reliable techniques for improving LLM rule-following. If any prompt-based intervention was going to rescue the failing SLMs, this was the strongest candidate. It did not.
+
+Two qualitative shifts are worth noting. First, Qwen3.5:4b's move toward balanced buy/sell decisions, even at lower total volume, is the first hint that a Qwen model can produce symmetric decisions when given sufficient structural scaffolding. Second, the general tendency of the improved prompt to push models toward abstaining — visible even in Gemini — suggests that few-shot examples exert a stronger anchoring effect on SLMs than on larger models. A single ABSTAIN example appears to propagate into a global preference for abstaining.
+
+---
+
 ## Summary of Findings So Far
 
 ### What We Know
 
 1. **A large frontier model (Gemini-3.1-Flash-Lite) can successfully replace the rule-based fundamental agent.** This validates the experimental framework — the simulation, prompt, and integration code are correct.
 
-2. **Among SLMs tested, only Gemma4:e4b (4B, Google) produced a functioning market, and only under the original formula-based prompt.** This success was fragile: it disappeared when the prompt was simplified in Experiment 1b.
+2. **Among SLMs tested, only Gemma4:e4b (4B, Google) produced a functioning market, and only under the original formula-based prompt.** This success was fragile: it disappeared when the prompt was simplified in Experiment 2.
 
 3. **SLM failure is family-dependent, not size-dependent.** Models from Alibaba (Qwen, 4-9B), Meta (Llama, 3-8B), and Microsoft (Phi4-mini, 3.8B) all failed regardless of size. Scaling within a family does not rescue the simulation.
 
 4. **The dominant failure mode is a strong buy-side bias.** Failing models will place buy orders but almost never sell, leading to one-sided order books that cannot sustain trading.
 
-5. **Arithmetic is not the bottleneck.** Pre-computing thresholds (Experiment 1b) did not rescue any failing model and broke the one working one. SLM failure on this task is behavioural, not computational.
+5. **Arithmetic is not the bottleneck.** Pre-computing thresholds (Experiment 2) did not rescue any failing model and broke the one working one. SLM failure on this task is behavioural, not computational.
 
 6. **Prompt structure affects SLM behaviour in non-obvious, model-dependent ways.** The same simplification that broke Gemma4:e4b improved Gemma4:e2b and Phi4-mini, though not enough to produce a functioning market.
 
 ### What Remains
 
-- **Experiment 2 (Open-Ended Persona Prompt):** Give the SLM market data and a persona description but no explicit rules. Let it reason about what to do. This is the primary research question of the dissertation and the natural next step.
+- **Experiment 4 (Open-Ended Persona Prompt):** Give the SLM market data and a persona description but no explicit rules. Let it reason about what to do. This is the primary research question of the dissertation and the natural next step.

@@ -1,4 +1,3 @@
-# Zero-shot prompting
 import random
 from decimal import Decimal
 from typing import TYPE_CHECKING, Literal, override
@@ -25,16 +24,61 @@ class ToolCall(BaseModel):
 
 
 PROMPT = (
-    "You are a fundamental trading agent. You believe the stock's intrinsic value is ${current_estimate}. "
-    "The current best ask (lowest price someone is willing to sell at) is ${best_ask} and the current best bid "
-    "(highest price someone is willing to buy at) is ${best_bid}.\n\n"
-    "Follow these rules exactly to decide what order to place:\n\n"
-    "If your estimate is above the best ask, you want to BUY. Then check: if your estimate is also above "
-    "${market_buy_threshold}, place a MARKET_BUY. Otherwise, place a LIMIT_BUY.\n"
-    "If your estimate is below the best bid, you want to SELL. Then check: if your estimate is also below "
-    "${market_sell_threshold}, place a MARKET_SELL. Otherwise, place a LIMIT_SELL.\n"
-    "If your estimate is between the best bid and best ask (inclusive), ABSTAIN.\n"
-    "Return one of: MARKET_BUY, MARKET_SELL, LIMIT_BUY, LIMIT_SELL, ABSTAIN.\n"
+    "You are a fundamental trader. You believe the stock has an intrinsic value and "
+    "you compare it to current market prices to decide whether to buy, sell, or abstain.\n\n"
+    "<market_data>\n"
+    "Your estimated intrinsic value of the stock: ${current_estimate}\n"
+    "Best ask (lowest sell offer): ${best_ask}\n"
+    "Best bid (highest buy offer): ${best_bid}\n"
+    "Market buy threshold: ${market_buy_threshold}\n"
+    "Market sell threshold: ${market_sell_threshold}\n"
+    "</market_data>\n\n"
+    "<decision_rules>\n"
+    "Follow these steps in order:\n\n"
+    "1. If your estimate is above the best ask, you want to BUY:\n"
+    "   a. If your estimate is also above the market buy threshold, place a MARKET_BUY.\n"
+    "   b. Otherwise, place a LIMIT_BUY.\n\n"
+    "2. If your estimate is below the best bid, you want to SELL:\n"
+    "   a. If your estimate is also below the market sell threshold, place a MARKET_SELL.\n"
+    "   b. Otherwise, place a LIMIT_SELL.\n\n"
+    "3. If your estimate is between the best bid and best ask (inclusive), ABSTAIN.\n"
+    "</decision_rules>\n\n"
+    "<output_format>\n"
+    'Respond with a single JSON object: {{"action": "<ACTION>"}} where ACTION is one of: '
+    "MARKET_BUY, MARKET_SELL, LIMIT_BUY, LIMIT_SELL, ABSTAIN. "
+    "Do not include any other text before or after the JSON.\n"
+    "</output_format>\n\n"
+    "<examples>\n"
+    "<example>\n"
+    "Input: estimate=$23.10, best_ask=$22.80, best_bid=$22.70, market_buy_threshold=$23.03\n"
+    "Reasoning: $23.10 > $22.80 (estimate > best_ask), so I want to BUY. "
+    "$23.10 > $23.03 (estimate > market_buy_threshold), so MARKET_BUY.\n"
+    'Output: {{"action": "MARKET_BUY"}}\n'
+    "</example>\n\n"
+    "<example>\n"
+    "Input: estimate=$22.85, best_ask=$22.80, best_bid=$22.70, market_buy_threshold=$23.03\n"
+    "Reasoning: $22.85 > $22.80 (estimate > best_ask), so I want to BUY. "
+    "$22.85 < $23.03 (estimate < market_buy_threshold), so LIMIT_BUY.\n"
+    'Output: {{"action": "LIMIT_BUY"}}\n'
+    "</example>\n\n"
+    "<example>\n"
+    "Input: estimate=$22.60, best_ask=$22.80, best_bid=$22.70, market_sell_threshold=$22.47\n"
+    "Reasoning: $22.60 < $22.70 (estimate < best_bid), so I want to SELL. "
+    "$22.60 > $22.47 (estimate > market_sell_threshold), so LIMIT_SELL.\n"
+    'Output: {{"action": "LIMIT_SELL"}}\n'
+    "</example>\n\n"
+    "<example>\n"
+    "Input: estimate=$22.40, best_ask=$22.80, best_bid=$22.70, market_sell_threshold=$22.47\n"
+    "Reasoning: $22.40 < $22.70 (estimate < best_bid), so I want to SELL. "
+    "$22.40 < $22.47 (estimate < market_sell_threshold), so MARKET_SELL.\n"
+    'Output: {{"action": "MARKET_SELL"}}\n'
+    "</example>\n\n"
+    "<example>\n"
+    "Input: estimate=$22.75, best_ask=$22.80, best_bid=$22.70\n"
+    "Reasoning: $22.70 <= $22.75 <= $22.80 (best_bid <= estimate <= best_ask), so ABSTAIN.\n"
+    'Output: {{"action": "ABSTAIN"}}\n'
+    "</example>\n"
+    "</examples>\n"
 )
 
 
