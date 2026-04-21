@@ -20,65 +20,33 @@ if TYPE_CHECKING:
 
 
 class ToolCall(BaseModel):
-    action: Literal["MARKET_BUY", "MARKET_SELL", "LIMIT_BUY", "LIMIT_SELL", "ABSTAIN"]
+    action: Literal["STRONG_UP", "WEAK_UP", "STRONG_DOWN", "WEAK_DOWN", "NEUTRAL"]
+
+
+# Mapping from decontextualized action names back to original names for stats/orders
+_ACTION_MAP = {
+    "STRONG_UP": "MARKET_BUY",
+    "WEAK_UP": "LIMIT_BUY",
+    "STRONG_DOWN": "MARKET_SELL",
+    "WEAK_DOWN": "LIMIT_SELL",
+    "NEUTRAL": "ABSTAIN",
+}
 
 
 PROMPT = (
-    "You are a fundamental trader. You believe the stock has an intrinsic value and "
-    "you compare it to current market prices to decide whether to buy, sell, or abstain.\n\n"
-    "<market_data>\n"
-    "Your estimated intrinsic value of the stock: ${current_estimate}\n"
-    "Best ask (lowest sell offer): ${best_ask}\n"
-    "Best bid (highest buy offer): ${best_bid}\n"
-    "Market buy threshold: ${market_buy_threshold}\n"
-    "Market sell threshold: ${market_sell_threshold}\n"
-    "</market_data>\n\n"
-    "<decision_rules>\n"
-    "Follow these steps in order:\n\n"
-    "1. If your estimate is above the best ask, you want to BUY:\n"
-    "   a. If your estimate is also above the market buy threshold, place a MARKET_BUY.\n"
-    "   b. Otherwise, place a LIMIT_BUY.\n\n"
-    "2. If your estimate is below the best bid, you want to SELL:\n"
-    "   a. If your estimate is also below the market sell threshold, place a MARKET_SELL.\n"
-    "   b. Otherwise, place a LIMIT_SELL.\n\n"
-    "3. If your estimate is between the best bid and best ask (inclusive), ABSTAIN.\n"
-    "</decision_rules>\n\n"
-    "<output_format>\n"
-    'Respond with a single JSON object: {{"action": "<ACTION>"}} where ACTION is one of: '
-    "MARKET_BUY, MARKET_SELL, LIMIT_BUY, LIMIT_SELL, ABSTAIN. "
-    "Do not include any other text before or after the JSON.\n"
-    "</output_format>\n\n"
-    "<examples>\n"
-    "<example>\n"
-    "Input: estimate=$23.10, best_ask=$22.80, best_bid=$22.70, market_buy_threshold=$23.03\n"
-    "Reasoning: $23.10 > $22.80 (estimate > best_ask), so I want to BUY. "
-    "$23.10 > $23.03 (estimate > market_buy_threshold), so MARKET_BUY.\n"
-    'Output: {{"action": "MARKET_BUY"}}\n'
-    "</example>\n\n"
-    "<example>\n"
-    "Input: estimate=$22.85, best_ask=$22.80, best_bid=$22.70, market_buy_threshold=$23.03\n"
-    "Reasoning: $22.85 > $22.80 (estimate > best_ask), so I want to BUY. "
-    "$22.85 < $23.03 (estimate < market_buy_threshold), so LIMIT_BUY.\n"
-    'Output: {{"action": "LIMIT_BUY"}}\n'
-    "</example>\n\n"
-    "<example>\n"
-    "Input: estimate=$22.60, best_ask=$22.80, best_bid=$22.70, market_sell_threshold=$22.47\n"
-    "Reasoning: $22.60 < $22.70 (estimate < best_bid), so I want to SELL. "
-    "$22.60 > $22.47 (estimate > market_sell_threshold), so LIMIT_SELL.\n"
-    'Output: {{"action": "LIMIT_SELL"}}\n'
-    "</example>\n\n"
-    "<example>\n"
-    "Input: estimate=$22.40, best_ask=$22.80, best_bid=$22.70, market_sell_threshold=$22.47\n"
-    "Reasoning: $22.40 < $22.70 (estimate < best_bid), so I want to SELL. "
-    "$22.40 < $22.47 (estimate < market_sell_threshold), so MARKET_SELL.\n"
-    'Output: {{"action": "MARKET_SELL"}}\n'
-    "</example>\n\n"
-    "<example>\n"
-    "Input: estimate=$22.75, best_ask=$22.80, best_bid=$22.70\n"
-    "Reasoning: $22.70 <= $22.75 <= $22.80 (best_bid <= estimate <= best_ask), so ABSTAIN.\n"
-    'Output: {{"action": "ABSTAIN"}}\n'
-    "</example>\n"
-    "</examples>\n"
+    "You are a classification system. You are given a value and two boundaries "
+    "(an upper boundary and a lower boundary), and you must classify the value "
+    "into one of five categories.\n\n"
+    "Value: {current_estimate}\n"
+    "Upper boundary: {best_ask}\n"
+    "Lower boundary: {best_bid}\n\n"
+    "Follow these rules exactly:\n\n"
+    "If the value is above the upper boundary, choose STRONG_UP if the value is "
+    "also above {market_buy_threshold}, otherwise choose WEAK_UP.\n"
+    "If the value is below the lower boundary, choose STRONG_DOWN if the value is "
+    "also below {market_sell_threshold}, otherwise choose WEAK_DOWN.\n"
+    "If the value is between the lower and upper boundary (inclusive), choose NEUTRAL.\n"
+    "Return one of: STRONG_UP, WEAK_UP, STRONG_DOWN, WEAK_DOWN, NEUTRAL.\n"
 )
 
 
@@ -122,20 +90,20 @@ class LLMFundamentalAgent(Agent):
         limit_buy_price: Money | None,
         limit_sell_price: Money | None,
     ) -> OrderBase | None:
-        if tool_call.action == "ABSTAIN":
+        if tool_call.action == "NEUTRAL":
             return None
 
-        elif tool_call.action == "MARKET_BUY":
+        elif tool_call.action == "STRONG_UP":
             return MarketOrder(
                 size=1, side=Side.BUY, timestamp=timestamp, agent_id=agent_id
             )
 
-        elif tool_call.action == "MARKET_SELL":
+        elif tool_call.action == "STRONG_DOWN":
             return MarketOrder(
                 size=1, side=Side.SELL, timestamp=timestamp, agent_id=agent_id
             )
 
-        elif tool_call.action == "LIMIT_BUY":
+        elif tool_call.action == "WEAK_UP":
             return LimitOrder(
                 size=1,
                 side=Side.BUY,
@@ -144,7 +112,7 @@ class LLMFundamentalAgent(Agent):
                 agent_id=agent_id,
             )
 
-        elif tool_call.action == "LIMIT_SELL":
+        elif tool_call.action == "WEAK_DOWN":
             return LimitOrder(
                 size=1,
                 side=Side.SELL,
@@ -253,7 +221,7 @@ class LLMFundamentalAgent(Agent):
         limit_buy_price = self._compute_limit_price(mu_spread, TradeSignal.BUY)
         limit_sell_price = self._compute_limit_price(mu_spread, TradeSignal.SELL)
 
-        stats.record_decision(agent_class, response.action)
+        stats.record_decision(agent_class, _ACTION_MAP[response.action])
 
         return self._convert_tool_call_to_order(
             tool_call=response,

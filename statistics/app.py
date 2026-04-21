@@ -629,38 +629,53 @@ def plot_price_with_mao_signals(folder: str, run: int) -> None:
 
 
 if __name__ == "__main__":
-    for i in range(5):
-        FILE_NAME = f"150/{i}"
+    FOLDERS = [
+        "gemini-3.1-flash-lite-preview",
+        "gemma4:e4b",
+        "llama3.2:3b",
+        "qwen2.5:7b",
+        "qwen3.5:9b",
+        "gemma4:e2b",
+        "llama3.1:8b",
+        "phi4-mini",
+        "qwen3.5:4b",
+        "qwen3:8b",
+    ]
+    for folder in FOLDERS:
+        for i in range(5):
+            FILE_NAME = f"Experiment 4/{folder}/{i}"
 
-        df = pd.read_csv(f"{FILE_NAME}.csv")
-        df["closing_price"] = (
-            df["closing_price"]
-            .astype(str)
-            .str.replace("$", "", regex=False)
-            .str.strip()
-        )
-        df["closing_price"] = pd.to_numeric(df["closing_price"], errors="coerce")
+            df = pd.read_csv(f"{FILE_NAME}.csv")
+            df["closing_price"] = (
+                df["closing_price"]
+                .astype(str)
+                .str.replace("$", "", regex=False)
+                .str.strip()
+            )
+            df["closing_price"] = pd.to_numeric(df["closing_price"], errors="coerce")
 
-        df_valid = df.dropna(subset=["closing_price"])
-        if df_valid.empty:
-            print("No valid closing price data found — kurtosis cannot be computed.")
-        else:
-            prices = df_valid["closing_price"].values
-            log_returns = np.diff(np.log(prices))
-            n = len(log_returns)
-            mean = np.sum(log_returns) / n
-            std = np.sqrt(np.sum((log_returns - mean) ** 2) / n)
-            kurtosis = np.sum(((log_returns - mean) / std) ** 4) / n
-            excess_kurtosis = kurtosis - 3.0
-            print(f"Kurtosis: {kurtosis}")
-            print(f"Excess Kurtosis: {excess_kurtosis}")
+            df_valid = df.dropna(subset=["closing_price"])
+            if df_valid.empty:
+                print(
+                    "No valid closing price data found — kurtosis cannot be computed."
+                )
+            else:
+                prices = df_valid["closing_price"].values
+                log_returns = np.diff(np.log(prices))
+                n = len(log_returns)
+                mean = np.sum(log_returns) / n
+                std = np.sqrt(np.sum((log_returns - mean) ** 2) / n)
+                kurtosis = np.sum(((log_returns - mean) / std) ** 4) / n
+                excess_kurtosis = kurtosis - 3.0
+                print(f"Kurtosis: {kurtosis}")
+                print(f"Excess Kurtosis: {excess_kurtosis}")
 
-        fig, ax = plt.subplots(figsize=(12, 6))
-        ax.plot(df["tick"], df["closing_price"], linewidth=1)
-        ax.set_title("Closing Prices Over Time")
-        ax.set_xlabel("Tick")
-        ax.set_ylabel("Closing Price ($)")
-        ax.grid(True, alpha=0.3)
-        fig.tight_layout()
-        plt.savefig(f"{FILE_NAME}.png")
-        plt.show()
+            fig, ax = plt.subplots(figsize=(12, 6))
+            ax.plot(df["tick"], df["closing_price"], linewidth=1)
+            ax.set_title("Closing Prices Over Time")
+            ax.set_xlabel("Tick")
+            ax.set_ylabel("Closing Price ($)")
+            ax.grid(True, alpha=0.3)
+            fig.tight_layout()
+            plt.savefig(f"{FILE_NAME}.png")
+            plt.show()
