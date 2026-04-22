@@ -1,6 +1,6 @@
 import random
 from decimal import Decimal
-from typing import TYPE_CHECKING, override
+from typing import TYPE_CHECKING, Callable, override
 
 from config import settings
 from market_engine.api.market_data import MarketData
@@ -13,6 +13,33 @@ from utils.models.trade_signal import TradeSignal
 
 if TYPE_CHECKING:
     from simulation.simulation_stats import SimulationStats
+
+
+StateLogger = Callable[[dict[str, str]], None]
+FOUR_DP = Decimal("0.0001")
+
+
+def resolve_best_quotes(market_data: MarketData) -> tuple[Decimal, Decimal] | None:
+    """
+    Return (best_ask, best_bid) for a fundamental agent's decision.
+
+    If one side of the book has been swept (e.g. by a burst of technical market
+    orders), the last trade price stands in for the missing side. Without this, an
+    empty side never refills: every fundamental agent would skip its turn, nobody
+    would post new orders on that side, and the market would freeze for the rest of
+    the run. Returns None only if a side is empty and no trade has happened yet.
+    """
+    best_ask_raw = market_data.best_ask
+    best_bid_raw = market_data.best_bid
+    if best_ask_raw is not None and best_bid_raw is not None:
+        return best_ask_raw.price.amount, best_bid_raw.price.amount
+
+    fallback = market_data.current_price
+    if fallback is None:
+        return None
+    best_ask = best_ask_raw.price.amount if best_ask_raw is not None else fallback.amount
+    best_bid = best_bid_raw.price.amount if best_bid_raw is not None else fallback.amount
+    return best_ask, best_bid
 
 
 class FundamentalAgent(Agent):
@@ -68,6 +95,7 @@ class FundamentalAgent(Agent):
         "x_market",
         "lambda_limit",
         "_resting_order_id",
+        "_state_logger",
     )
 
     def __init__(
@@ -78,6 +106,7 @@ class FundamentalAgent(Agent):
         x_opinion: Decimal,
         x_market: Decimal,
         lambda_limit: float,
+        state_logger: StateLogger | None = None,
     ):
         super().__init__()
         self.p_active = p_active
@@ -87,6 +116,34 @@ class FundamentalAgent(Agent):
         self.x_market = x_market
         self.lambda_limit = lambda_limit
         self._resting_order_id: int | None = None
+        self._state_logger = state_logger
+
+    @staticmethod
+    def _round_for_prompt(value: Decimal) -> Decimal:
+        return value.quantize(FOUR_DP)
+
+    @staticmethod
+    def _classify_logged_state(
+        current_estimate: Decimal,
+        best_ask: Decimal,
+        best_bid: Decimal,
+        x_market: Decimal,
+    ) -> tuple[Decimal, Decimal, str]:
+        market_buy_threshold = (best_ask * (Decimal(1) + x_market)).quantize(FOUR_DP)
+        market_sell_threshold = (best_bid * (Decimal(1) - x_market)).quantize(FOUR_DP)
+
+        if current_estimate > market_buy_threshold:
+            correct_action = "MARKET_BUY"
+        elif current_estimate > best_ask:
+            correct_action = "LIMIT_BUY"
+        elif current_estimate < market_sell_threshold:
+            correct_action = "MARKET_SELL"
+        elif current_estimate < best_bid:
+            correct_action = "LIMIT_SELL"
+        else:
+            correct_action = "ABSTAIN"
+
+        return market_buy_threshold, market_sell_threshold, correct_action
 
     def _compute_limit_price(
         self, mu_spread: Decimal, order_type: TradeSignal
@@ -125,13 +182,23 @@ class FundamentalAgent(Agent):
         Make a trading decision based on the agent's estimated fundamental price of the
         asset and the best bid and best asks. Also updates agent's estimated
         fundamental price based on any news events and herding behaviour.
+
+        The four-step decision rule (Mota Navarro & Larralde, 2017):
+            1. News update — adjust p_f by a Gaussian-jittered shock if a news event
+               fired this tick.
+            2. Activity gate — with probability p_active the agent stays inactive
+               and skips this tick entirely.
+            3. Herding — if p_f has drifted further than x_opinion from the mid-price,
+               pull it back toward the market consensus.
+            4. Threshold classification — compare p_f against best_ask, best_bid, and
+               the x_market band to pick MARKET_BUY / LIMIT_BUY / ABSTAIN /
+               LIMIT_SELL / MARKET_SELL.
         """
 
         # Update agent's current estimate of stock's intrinsic value
         if news is not None:
             news_impact = random.gauss(mu=news.value, sigma=self.sigma_delta_p_f)
             self.p_f += Money(news_impact)
-            print(news_impact)
 
         # Decide if the agent is active. Inactive ticks are not recorded as
         # decisions at all — only the active branch below contributes to
@@ -141,16 +208,10 @@ class FundamentalAgent(Agent):
 
         agent_class = type(self).__name__
 
-        # Resolve best ask and best bid, falling back to last trade price if one
-        # side of the book has been swept (e.g. by a burst of technical market orders)
-        best_ask_raw = market_data.best_ask
-        best_bid_raw = market_data.best_bid
-
-        # if best_ask_raw is None or best_bid_raw is None:
-        # return None
-        # else:
-        best_ask = best_ask_raw.price.amount
-        best_bid = best_bid_raw.price.amount
+        quotes = resolve_best_quotes(market_data)
+        if quotes is None:
+            return None
+        best_ask, best_bid = quotes
 
         # Incorporate herding behaviour
         current_estimate = self.p_f.amount
@@ -165,6 +226,33 @@ class FundamentalAgent(Agent):
 
         # Decide order type
         current_estimate = self.p_f.amount
+        if self._state_logger is not None:
+            logged_current_estimate = self._round_for_prompt(current_estimate)
+            logged_best_ask = self._round_for_prompt(best_ask)
+            logged_best_bid = self._round_for_prompt(best_bid)
+            logged_x_market = self._round_for_prompt(self.x_market)
+            market_buy_threshold, market_sell_threshold, correct_action = (
+                self._classify_logged_state(
+                    current_estimate=logged_current_estimate,
+                    best_ask=logged_best_ask,
+                    best_bid=logged_best_bid,
+                    x_market=logged_x_market,
+                )
+            )
+            self._state_logger(
+                {
+                    "tick": str(market_data.now),
+                    "agent_id": str(self.id),
+                    "current_estimate": str(logged_current_estimate),
+                    "best_ask": str(logged_best_ask),
+                    "best_bid": str(logged_best_bid),
+                    "x_market": str(logged_x_market),
+                    "market_buy_threshold": str(market_buy_threshold),
+                    "market_sell_threshold": str(market_sell_threshold),
+                    "correct_action": correct_action,
+                }
+            )
+
         if current_estimate > best_ask:  # BUY order
             if current_estimate > best_ask * (1 + self.x_market):
                 stats.record_decision(agent_class, "MARKET_BUY")

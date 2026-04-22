@@ -1,14 +1,13 @@
 import random
 from decimal import Decimal
-from typing import TYPE_CHECKING, Literal, override
-
-from pydantic import BaseModel
-
+from typing import TYPE_CHECKING, override
 
 from config import settings
 from llms.BaseLLMClient import BaseLLMClient
 from market_engine.api.market_data import MarketData
 from simulation.agents.agent import Agent
+from simulation.agents.fundamental_agent import resolve_best_quotes
+from simulation.agents.llm_prompts import PromptInputs, get_prompt_variant
 from simulation.news_event import NewsEvent
 from utils.models.money import Money
 from utils.models.order import LimitOrder, MarketOrder, OrderBase
@@ -19,38 +18,20 @@ if TYPE_CHECKING:
     from simulation.simulation_stats import SimulationStats
 
 
-class ToolCall(BaseModel):
-    action: Literal["STRONG_UP", "WEAK_UP", "STRONG_DOWN", "WEAK_DOWN", "NEUTRAL"]
-
-
-# Mapping from decontextualized action names back to original names for stats/orders
-_ACTION_MAP = {
-    "STRONG_UP": "MARKET_BUY",
-    "WEAK_UP": "LIMIT_BUY",
-    "STRONG_DOWN": "MARKET_SELL",
-    "WEAK_DOWN": "LIMIT_SELL",
-    "NEUTRAL": "ABSTAIN",
-}
-
-
-PROMPT = (
-    "You are a classification system. You are given a value and two boundaries "
-    "(an upper boundary and a lower boundary), and you must classify the value "
-    "into one of five categories.\n\n"
-    "Value: {current_estimate}\n"
-    "Upper boundary: {best_ask}\n"
-    "Lower boundary: {best_bid}\n\n"
-    "Follow these rules exactly:\n\n"
-    "If the value is above the upper boundary, choose STRONG_UP if the value is "
-    "also above {market_buy_threshold}, otherwise choose WEAK_UP.\n"
-    "If the value is below the lower boundary, choose STRONG_DOWN if the value is "
-    "also below {market_sell_threshold}, otherwise choose WEAK_DOWN.\n"
-    "If the value is between the lower and upper boundary (inclusive), choose NEUTRAL.\n"
-    "Return one of: STRONG_UP, WEAK_UP, STRONG_DOWN, WEAK_DOWN, NEUTRAL.\n"
-)
-
-
 class LLMFundamentalAgent(Agent):
+    """
+    Hybrid fundamental agent used in the Phase 3 ablations.
+
+    The news update, activity gate, and herding adjustment in `decide` are kept
+    identical to the rule-based `FundamentalAgent`; only the final five-way
+    classification (MARKET_BUY / LIMIT_BUY / ABSTAIN / LIMIT_SELL / MARKET_SELL)
+    is delegated to the LLM, so any deviation from the rule-based baseline is
+    attributable to the model rather than to a different decision pipeline.
+
+    `prompt_variant` names the prompt used (see `simulation/agents/llm_prompts.py`);
+    each Phase 3 experiment used a different one.
+    """
+
     __slots__ = (
         "p_active",
         "p_f",
@@ -60,6 +41,7 @@ class LLMFundamentalAgent(Agent):
         "lambda_limit",
         "_resting_order_id",
         "_llm_client",
+        "_prompt_variant",
     )
 
     def __init__(
@@ -71,6 +53,7 @@ class LLMFundamentalAgent(Agent):
         x_market: Decimal,
         lambda_limit: float,
         llm_client: BaseLLMClient,
+        prompt_variant: str = "exp1_financial_formula",
     ):
         super().__init__()
         self.p_active = p_active
@@ -81,29 +64,30 @@ class LLMFundamentalAgent(Agent):
         self.lambda_limit = lambda_limit
         self._resting_order_id: int | None = None
         self._llm_client = llm_client
+        self._prompt_variant = get_prompt_variant(prompt_variant)
 
     @staticmethod
     def _convert_tool_call_to_order(
-        tool_call: ToolCall,
+        action: str,
         agent_id: int,
         timestamp: int,
         limit_buy_price: Money | None,
         limit_sell_price: Money | None,
     ) -> OrderBase | None:
-        if tool_call.action == "NEUTRAL":
+        if action == "ABSTAIN":
             return None
 
-        elif tool_call.action == "STRONG_UP":
+        elif action == "MARKET_BUY":
             return MarketOrder(
                 size=1, side=Side.BUY, timestamp=timestamp, agent_id=agent_id
             )
 
-        elif tool_call.action == "STRONG_DOWN":
+        elif action == "MARKET_SELL":
             return MarketOrder(
                 size=1, side=Side.SELL, timestamp=timestamp, agent_id=agent_id
             )
 
-        elif tool_call.action == "WEAK_UP":
+        elif action == "LIMIT_BUY":
             return LimitOrder(
                 size=1,
                 side=Side.BUY,
@@ -112,7 +96,7 @@ class LLMFundamentalAgent(Agent):
                 agent_id=agent_id,
             )
 
-        elif tool_call.action == "WEAK_DOWN":
+        elif action == "LIMIT_SELL":
             return LimitOrder(
                 size=1,
                 side=Side.SELL,
@@ -172,18 +156,12 @@ class LLMFundamentalAgent(Agent):
 
         agent_class = type(self).__name__
 
-        # Resolve best ask and best bid, falling back to last trade price if one
-        # side of the book has been swept (e.g. by a burst of technical market orders)
-        best_ask_raw = market_data.best_ask
-        best_bid_raw = market_data.best_bid
-
-        if best_ask_raw is None or best_bid_raw is None:
-            # Active but unable to act — counts as an abstain.
+        quotes = resolve_best_quotes(market_data)
+        if quotes is None:
+            # Active but unable to act (empty side, no trade yet) — counts as an abstain.
             stats.record_decision(agent_class, "ABSTAIN")
             return None
-
-        best_ask = best_ask_raw.price.amount
-        best_bid = best_bid_raw.price.amount
+        best_ask, best_bid = quotes
 
         # Incorporate herding behaviour
         current_estimate = self.p_f.amount
@@ -196,22 +174,30 @@ class LLMFundamentalAgent(Agent):
             else:
                 self.p_f = Money(mu_spread * (1 + self.x_opinion))
 
-        # Pre-compute the market-order thresholds so the LLM only has to compare
-        # values, not perform arithmetic. Wrap in Money() to keep the displayed
-        # precision consistent with best_ask / best_bid.
+        current_estimate = self.p_f.amount
+        # Round x_market for the prompt: unrounded it can run to ~55 decimal places,
+        # which confused the LLMs. Thresholds are pre-computed so variants that show
+        # them only ask the model to compare values, not do arithmetic.
+        rounded_x_market = Decimal(str(round(float(self.x_market), 4)))
         market_buy_threshold = Money(best_ask * (Decimal(1) + self.x_market)).amount
         market_sell_threshold = Money(best_bid * (Decimal(1) - self.x_market)).amount
 
-        prompt = PROMPT.format(
-            current_estimate=self.p_f.amount,
-            best_ask=best_ask,
-            best_bid=best_bid,
-            market_buy_threshold=market_buy_threshold,
-            market_sell_threshold=market_sell_threshold,
+        state = PromptInputs(
+            current_estimate=str(current_estimate),
+            best_ask=str(best_ask),
+            best_bid=str(best_bid),
+            x_market=str(rounded_x_market),
+            market_buy_threshold=str(market_buy_threshold),
+            market_sell_threshold=str(market_sell_threshold),
         )
+        # The live experiment runs sent the prompt with a trailing newline; keep it
+        # so re-runs send byte-identical prompts.
+        prompt = self._prompt_variant.render(state) + "\n"
 
         # Query the LLM
-        response = self._llm_client.generate(prompt=prompt, schema=ToolCall)
+        response = self._llm_client.generate(
+            prompt=prompt, schema=self._prompt_variant.schema
+        )
 
         if not response:
             # LLM call failed — active but no trade placed.
@@ -221,10 +207,11 @@ class LLMFundamentalAgent(Agent):
         limit_buy_price = self._compute_limit_price(mu_spread, TradeSignal.BUY)
         limit_sell_price = self._compute_limit_price(mu_spread, TradeSignal.SELL)
 
-        stats.record_decision(agent_class, _ACTION_MAP[response.action])
+        action = self._prompt_variant.to_action(response.action)
+        stats.record_decision(agent_class, action)
 
         return self._convert_tool_call_to_order(
-            tool_call=response,
+            action=action,
             agent_id=self.id,
             timestamp=market_data.now,
             limit_buy_price=limit_buy_price,

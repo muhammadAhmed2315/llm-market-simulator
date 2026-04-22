@@ -208,3 +208,8 @@ __marimo__/
 
 # Benchmarks
 .benchmarks
+# Output of the default `python app.py` run
+statistics/quick_run/
+
+# Trained LoRA adapters (too large for git; kept locally)
+lora/adapters/

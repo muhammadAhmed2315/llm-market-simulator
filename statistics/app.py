@@ -153,7 +153,7 @@ def figure_7(filepath: str) -> None:
     Main plot: autocorrelation of log returns (τ=1) for lags 0–200.
     Inset:     log return time series computed with τ=50.
     """
-    filepath = os.path.join(os.path.dirname(__file__), "results", filepath)
+    filepath = os.path.join(os.path.dirname(__file__), filepath)
 
     def load_prices(path: str) -> np.ndarray:
         df = pd.read_csv(path)
@@ -177,28 +177,32 @@ def figure_7(filepath: str) -> None:
 
     # τ=1 log returns and their autocorrelation
     returns_1 = np.log(prices[1:] / prices[:-1])
-    lags = np.arange(201)
-    acf = autocorrelation(returns_1, max_lag=200)
+    lags = np.arange(2, 201)
+    acf = autocorrelation(returns_1, max_lag=200)[2:]
 
     # τ=50 log returns and their autocorrelation for the inset
+    # Start at lag 50 since consecutive τ=50 returns overlap for shorter lags
     returns_50 = np.log(prices[50:] / prices[:-50])
-    lags_50 = np.arange(20001)
-    acf_50 = autocorrelation(returns_50, max_lag=20000)
+    max_lag_50 = min(20000, len(returns_50) - 1)
+    lags_50 = np.arange(50, max_lag_50 + 1)
+    acf_50 = autocorrelation(returns_50, max_lag=max_lag_50)[50:]
 
     fig, ax = plt.subplots(figsize=(10, 6))
 
     ax.plot(lags, acf, color="red", linewidth=1.0)
     ax.axhline(0, color="black", linewidth=0.6, linestyle="--")
-    ax.set_title("Autocorrelation of Log Returns (τ = 1, Run 5)")
+    ax.set_ylim(-1, 1)
+    ax.set_title("Autocorrelation of Returns (τ = 1, Run 5)")
     ax.set_xlabel("Lag")
     ax.set_ylabel("Autocorrelation")
     ax.grid(True, alpha=0.3)
     ax.set_facecolor("white")
 
     # Inset: ACF of τ=50 returns, lags 0–20,000
-    ax_inset = ax.inset_axes([0.45, 0.45, 0.52, 0.48])
+    ax_inset = ax.inset_axes([0.55, 0.55, 0.4, 0.38])
     ax_inset.plot(lags_50, acf_50, color="blue", linewidth=0.5)
     ax_inset.axhline(0, color="black", linewidth=0.6, linestyle="--")
+    ax_inset.set_ylim(-1, 1)
     ax_inset.set_title("ACF of Log Returns (τ = 50)", fontsize=8)
     ax_inset.set_xlabel("Lag", fontsize=7)
     ax_inset.set_ylabel("Autocorrelation", fontsize=7)
@@ -225,7 +229,7 @@ def figure_8a(filepath: str) -> None:
     returns are correlated over a short period of time, but not over longer periods of
     time
     """
-    filepath = os.path.join(os.path.dirname(__file__), "results", filepath)
+    filepath = os.path.join(os.path.dirname(__file__), filepath)
 
     df = pd.read_csv(filepath)
     df["closing_price"] = (
@@ -254,9 +258,8 @@ def figure_8a(filepath: str) -> None:
         lags, acf_abs_returns, color="red", linewidth=1.0, label="ACF of |log returns|"
     )
     ax.axhline(0, color="black", linewidth=0.6, linestyle="--")
-    ax.set_title(
-        "Autocorrelation of Log Returns and Absolute Log Returns (Run 5, τ = 1)"
-    )
+    ax.set_ylim(-0.1, 0.15)
+    ax.set_title("Autocorrelation of Returns and Absolute Returns (Run 5, τ = 1)")
     ax.set_xlabel("Lag")
     ax.set_ylabel("Autocorrelation")
     ax.legend()
@@ -274,7 +277,7 @@ def figure_9a(filepath: str) -> None:
     Plots the probability density function (PDF) of normalised log returns
     on a semi-log scale alongside a Gaussian curve to show fat tails.
     """
-    filepath = os.path.join(os.path.dirname(__file__), "results", filepath)
+    filepath = os.path.join(os.path.dirname(__file__), filepath)
 
     df = pd.read_csv(filepath)
     df["closing_price"] = (
@@ -339,7 +342,7 @@ def figure_10a(filepath: str) -> None:
     (negative returns, red) being heavier than the right tail (positive returns,
     blue) shows the negative skewness of the distribution.
     """
-    filepath = os.path.join(os.path.dirname(__file__), "results", filepath)
+    filepath = os.path.join(os.path.dirname(__file__), filepath)
 
     df = pd.read_csv(filepath)
     df["closing_price"] = (
@@ -442,13 +445,18 @@ def plot_all_runs(results_dir: str = None) -> None:
     plt.show()
 
 
-def plot_log_returns_with_technical_activity(run: int) -> None:
+def plot_log_returns_with_technical_activity(
+    run: int, folder: str = "results", start_chunk: int = 0
+) -> None:
     """Plot log returns with vertical lines at technical agent active timesteps.
 
     Args:
-        run: The run number (e.g. 0 loads results/0.csv and results/0_technical_agent_activity.csv).
+        run: The run number (e.g. 0 loads <folder>/0.csv and
+            <folder>/0_technical_agent_activity.csv).
+        folder: Folder under `statistics/` containing the run CSVs.
+        start_chunk: First chunk index to render (skips earlier chunks).
     """
-    results_dir = os.path.join(os.path.dirname(__file__), "results")
+    results_dir = os.path.join(os.path.dirname(__file__), folder)
     prices_path = os.path.join(results_dir, f"{run}.csv")
     activity_path = os.path.join(results_dir, f"{run}_technical_agent_activity.csv")
 
@@ -467,7 +475,7 @@ def plot_log_returns_with_technical_activity(run: int) -> None:
     chunk_size = 10_000
     n_chunks = len(log_returns) // chunk_size
 
-    for i in range(n_chunks + 1):
+    for i in range(start_chunk, n_chunks + 1):
         start = i * chunk_size
         end = start + chunk_size
 
@@ -629,53 +637,48 @@ def plot_price_with_mao_signals(folder: str, run: int) -> None:
 
 
 if __name__ == "__main__":
-    FOLDERS = [
-        "gemini-3.1-flash-lite-preview",
-        "gemma4:e4b",
-        "llama3.2:3b",
-        "qwen2.5:7b",
-        "qwen3.5:9b",
-        "gemma4:e2b",
-        "llama3.1:8b",
-        "phi4-mini",
-        "qwen3.5:4b",
-        "qwen3:8b",
-    ]
-    for folder in FOLDERS:
-        for i in range(5):
-            FILE_NAME = f"Experiment 4/{folder}/{i}"
+    FILE = "1delete/0.csv"
+    abs_path = os.path.join(os.path.dirname(__file__), FILE)
 
-            df = pd.read_csv(f"{FILE_NAME}.csv")
-            df["closing_price"] = (
-                df["closing_price"]
-                .astype(str)
-                .str.replace("$", "", regex=False)
-                .str.strip()
-            )
-            df["closing_price"] = pd.to_numeric(df["closing_price"], errors="coerce")
+    df = load_data(abs_path)
+    prices = df["closing_price"].to_numpy()
+    log_returns = np.log(prices[1:] / prices[:-1])
 
-            df_valid = df.dropna(subset=["closing_price"])
-            if df_valid.empty:
-                print(
-                    "No valid closing price data found — kurtosis cannot be computed."
-                )
-            else:
-                prices = df_valid["closing_price"].values
-                log_returns = np.diff(np.log(prices))
-                n = len(log_returns)
-                mean = np.sum(log_returns) / n
-                std = np.sqrt(np.sum((log_returns - mean) ** 2) / n)
-                kurtosis = np.sum(((log_returns - mean) / std) ** 4) / n
-                excess_kurtosis = kurtosis - 3.0
-                print(f"Kurtosis: {kurtosis}")
-                print(f"Excess Kurtosis: {excess_kurtosis}")
+    n = len(log_returns)
+    mean = log_returns.mean()
+    std = log_returns.std()
+    kurtosis = np.sum(((log_returns - mean) / std) ** 4) / n
+    print(f"Kurtosis: {kurtosis}")
+    print(f"Excess Kurtosis: {kurtosis - 3.0}")
 
-            fig, ax = plt.subplots(figsize=(12, 6))
-            ax.plot(df["tick"], df["closing_price"], linewidth=1)
-            ax.set_title("Closing Prices Over Time")
-            ax.set_xlabel("Tick")
-            ax.set_ylabel("Closing Price ($)")
-            ax.grid(True, alpha=0.3)
-            fig.tight_layout()
-            plt.savefig(f"{FILE_NAME}.png")
-            plt.show()
+    # Closing price trajectory
+    fig, ax = plt.subplots(figsize=(14, 5))
+    ax.plot(df["tick"], df["closing_price"], color="steelblue", linewidth=0.8)
+    ax.set_title("Closing Price Trajectory — 1delete/0.csv")
+    ax.set_xlabel("Tick")
+    ax.set_ylabel("Closing Price ($)")
+    ax.grid(True, alpha=0.3)
+    ax.set_facecolor("white")
+    fig.set_facecolor("white")
+    fig.tight_layout()
+    plt.show()
+
+    # Log returns time series
+    fig, ax = plt.subplots(figsize=(14, 5))
+    ax.plot(df["tick"].to_numpy()[1:], log_returns, color="darkred", linewidth=0.6)
+    ax.axhline(0, color="black", linewidth=0.6, linestyle="--")
+    ax.set_title("Log Returns (τ = 1) — 1delete/0.csv")
+    ax.set_xlabel("Tick")
+    ax.set_ylabel("Log Return r(t)")
+    ax.grid(True, alpha=0.3)
+    ax.set_facecolor("white")
+    fig.set_facecolor("white")
+    fig.tight_layout()
+    plt.show()
+
+    figure_8a(FILE)
+
+    # These need 0_technical_agent_activity.csv and 0_mao_{buy,sell}_signals.csv
+    # alongside 0.csv in 1delete/ — re-run app.py after wiring CSV writing.
+    plot_log_returns_with_technical_activity(run=0, folder="1delete", start_chunk=1)
+    plot_price_with_mao_signals(folder="1delete", run=0)

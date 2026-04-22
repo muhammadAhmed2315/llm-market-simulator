@@ -1,0 +1,26 @@
+configuration,run,market_buy,limit_buy,market_sell,limit_sell,abstain,active_orders,sell_share,market_order_share,changed_ticks,max_flat_stretch,passes_1x,passes_1.5x,passes_2x,passes_3x,passes_4x
+"abm-only, Experiment 1",0,959,5743,560,7208,736,14470,0.536835,0.104976,0.764765,6,True,True,True,True,True
+"abm-only, Experiment 1",1,839,6476,1176,5589,749,14080,0.480469,0.143111,0.859860,4,True,True,True,True,True
+"abm-only, Experiment 1",2,1151,5863,1074,5761,1003,13849,0.493537,0.160661,0.890782,4,True,True,True,True,True
+"abm-only, Experiment 1",3,761,6512,577,6588,626,14438,0.496260,0.092672,0.773774,7,True,True,True,True,True
+"abm-only, Experiment 1",4,898,5678,440,7312,770,14328,0.541039,0.093384,0.748749,7,True,True,True,True,True
+"llama3.2:3b, Experiment 1",0,6,675,0,0,14311,681,0.000000,0.008811,0.005015,952,False,False,False,False,False
+"llama3.2:3b, Experiment 1",1,4,652,0,0,14320,656,0.000000,0.006098,0.003125,928,False,False,False,False,False
+"llama3.2:3b, Experiment 1",2,7,552,0,0,14217,559,0.000000,0.012522,0.005010,930,False,False,False,False,False
+"llama3.2:3b, Experiment 1",3,4,609,0,0,14385,613,0.000000,0.006525,0.003115,929,False,False,False,False,False
+"llama3.2:3b, Experiment 1",4,8,369,0,0,14727,377,0.000000,0.021220,0.006018,962,False,False,False,False,False
+"LoRA llama3.2:3b, Experiment 1",0,1041,5237,450,7393,865,14121,0.555414,0.105587,0.814815,8,True,True,True,True,True
+"LoRA llama3.2:3b, Experiment 1",1,582,7399,1206,5234,719,14421,0.446571,0.123986,0.798799,5,True,True,True,True,True
+"LoRA llama3.2:3b, Experiment 1",2,977,5923,942,6105,985,13947,0.505270,0.137592,0.868869,5,True,True,True,True,True
+"LoRA llama3.2:3b, Experiment 1",3,710,6566,526,6546,620,14348,0.492891,0.086144,0.735736,14,True,True,True,True,True
+"LoRA llama3.2:3b, Experiment 1",4,757,5838,385,7390,779,14370,0.541058,0.079471,0.719720,8,True,True,True,True,False
+"qwen3:8b, Experiment 1",0,33,69,0,0,14841,102,0.000000,0.323529,0.005005,994,False,False,False,False,False
+"qwen3:8b, Experiment 1",1,29,63,0,0,14826,92,0.000000,0.315217,0.004004,995,False,False,False,False,False
+"qwen3:8b, Experiment 1",2,35,54,0,0,14937,89,0.000000,0.393258,0.005005,995,False,False,False,False,False
+"qwen3:8b, Experiment 1",3,32,52,0,0,14973,84,0.000000,0.380952,0.004004,996,False,False,False,False,False
+"qwen3:8b, Experiment 1",4,35,65,0,0,14925,100,0.000000,0.350000,0.005005,995,False,False,False,False,False
+"LoRA qwen3:8b, Experiment 1",0,924,6017,489,6930,659,14360,0.516643,0.098398,0.755756,9,True,True,True,True,True
+"LoRA qwen3:8b, Experiment 1",1,137,1766,366,1360,11303,3629,0.475613,0.138606,0.223223,734,False,False,False,False,False
+"LoRA qwen3:8b, Experiment 1",2,897,6307,1021,5984,739,14209,0.492997,0.134985,0.850851,5,True,True,True,True,True
+"LoRA qwen3:8b, Experiment 1",3,683,6452,582,6706,606,14423,0.505304,0.087707,0.761762,10,True,True,True,True,True
+"LoRA qwen3:8b, Experiment 1",4,710,5163,451,5585,3108,11909,0.506844,0.097489,0.646647,144,True,True,False,False,False

@@ -28,6 +28,7 @@ from utils.events.event_types import AgentAdded, TimestepTick, TradeExecuted
 from utils.models.money import Money
 from utils.models.order import LimitOrder, OrderBase
 from utils.models.side import Side
+from utils.models.trade_signal import TradeSignal
 
 
 @dataclass
@@ -55,8 +56,9 @@ class Simulation:
     data updates.
     """
 
-    def __init__(self) -> None:
+    def __init__(self, decision_workers: int = 4) -> None:
         self.clock: int = 0
+        self.decision_workers = decision_workers
         self.event_bus = EventBus()
         self.order_book = OrderBook(self.event_bus)
         self.market_data = MarketData(self.event_bus)
@@ -97,9 +99,27 @@ class Simulation:
         shuffled_agents = list(self.agents.values())
         random.shuffle(shuffled_agents)
 
+        # If no LLM-backed agents are present, run decide() sequentially. The thread
+        # pool only helps when decide() blocks on network I/O (LLM calls); for the
+        # rule-based agents it adds GIL-bound thread scheduling that makes the order
+        # of random.* draws across agents non-deterministic, breaking seed-based
+        # reproducibility.
+        has_llm_agents = any(
+            isinstance(a, LLMFundamentalAgent) for a in self.agents.values()
+        )
+
         # Create empty order queue (.append and .popleft)
         # TODO: Maybe make this a dataclass
         order_queue: list[OrderBase] = []
+
+        # Unique (short, long) MAO windows in use across the technical agent population
+        mao_windows: list[tuple[int, int]] = sorted(
+            {
+                (a._short_window, a._long_window)
+                for a in self.agents.values()
+                if isinstance(a, TechnicalAgent)
+            }
+        )
 
         # Generate news events
         if self.news is not None:
@@ -108,9 +128,17 @@ class Simulation:
 
         self._initialise_order_book()
 
-        # Main simulation loop
+        # Main simulation loop. Each tick:
+        #   1. Pull the news event scheduled for this tick (if any).
+        #   2. Run every agent's decide() in parallel via a ThreadPoolExecutor and
+        #      collect the resulting orders.
+        #   3. Shuffle the order queue so submission order doesn't leak agent-iteration
+        #      order into the book.
+        #   4. Execute orders sequentially against the book; record the closing price
+        #      and advance the clock.
         for i in range(steps):
-            print(f"*** {i}/{steps} ***")
+            if i % 500 == 0:
+                print(f"*** {i}/{steps} ***")
 
             # Get the news event
             news = None
@@ -122,53 +150,59 @@ class Simulation:
                     news = news_events[news_pointer]
                     news_pointer += 1
 
-            # Iterate over each agent and call `decide()` in parallel
-            with ThreadPoolExecutor(max_workers=4) as executor:
-                futures = {
-                    executor.submit(
-                        agent.decide, self.market_data, news, self.stats
-                    ): agent
-                    for agent in shuffled_agents
-                }
-                for future in as_completed(futures):
-                    agent = futures[future]
-                    order_request = future.result()
+            # Iterate over each agent and call `decide()`. Use the thread pool only
+            # when LLM-backed agents are present (decide() blocks on network I/O);
+            # otherwise run sequentially to preserve seed-based reproducibility.
+            if has_llm_agents:
+                with ThreadPoolExecutor(max_workers=self.decision_workers) as executor:
+                    futures = {
+                        executor.submit(
+                            agent.decide, self.market_data, news, self.stats
+                        ): agent
+                        for agent in shuffled_agents
+                    }
+                    for future in as_completed(futures):
+                        agent = futures[future]
+                        order_request = future.result()
 
+                        if order_request is not None:
+                            order_queue.append(order_request)
+            else:
+                for agent in shuffled_agents:
+                    order_request = agent.decide(self.market_data, news, self.stats)
                     if order_request is not None:
                         order_queue.append(order_request)
 
             # Shuffle the order queue
             random.shuffle(order_queue)
 
-            # ranges = [(1000, 2000), (2000, 4000)]
-
-            # for short, long in ranges:
-            #     mao_signal = self.market_data.moving_average_oscillator(
-            #         short=short, long=long
-            #     )
-
-            #     if mao_signal == TradeSignal.BUY:
-            #         self.stats.record_mao_buy_signals(
-            #             short=short, long=long, timestamp=self.clock
-            #         )
-            #     elif mao_signal == TradeSignal.SELL:
-            #         self.stats.record_mao_sell_signals(
-            #             short=short, long=long, timestamp=self.clock
-            #         )
+            for short, long in mao_windows:
+                mao_signal = self.market_data.moving_average_oscillator(
+                    short=short, long=long
+                )
+                if mao_signal == TradeSignal.BUY:
+                    self.stats.record_mao_buy_signals(
+                        short=short, long=long, timestamp=self.clock
+                    )
+                elif mao_signal == TradeSignal.SELL:
+                    self.stats.record_mao_sell_signals(
+                        short=short, long=long, timestamp=self.clock
+                    )
 
             # TODO: Consider using a queue instead (though orders are shuffled); maybe
             #       could just replace with a stack
             for order in order_queue:
                 owner = self.agents[order.agent_id]
 
-                # If a FundamentalAgent placed this order, then cancel all of that
-                # agent's resting orders
+                # Invariant: a FundamentalAgent / LLMFundamentalAgent has at most one
+                # open resting order at a time. Cancel any prior resting order before
+                # placing the new one so a stale quote can't sit alongside the new one.
                 if isinstance(owner, (FundamentalAgent, LLMFundamentalAgent)):
                     if owner._resting_order_id is not None:
                         self.order_book.cancel_order(owner._resting_order_id)
                         owner._resting_order_id = None
-                # else:
-                #     self.stats.record_technical_agent_activity(self.clock)
+                else:
+                    self.stats.record_technical_agent_activity(self.clock)
 
                 fills = self.order_book.place_order(order=order)
 
@@ -196,9 +230,9 @@ class Simulation:
 
             order_queue.clear()
 
-            if i > 0 and i % 50 == 0:
-                print(f"Rate limit pause at tick {i}...")
-                # time.sleep(30)
+            # if i > 0 and i % 50 == 0:
+            # print(f"Rate limit pause at tick {i}...")
+            # time.sleep(30)
 
             self.clock += 1
 
@@ -213,27 +247,6 @@ class Simulation:
     # == PRIVATE API ==
     # =================
     def _initialise_order_book(self) -> None:
-        # initial_orders = [
-        #     # Bids
-        #     LimitOrder(size=5, price=Money(25), side=Side.BUY, timestamp=0, agent_id=0),
-        #     LimitOrder(
-        #         size=8, price=Money(21.50), side=Side.BUY, timestamp=0, agent_id=1
-        #     ),
-        #     LimitOrder(size=3, price=Money(21), side=Side.BUY, timestamp=0, agent_id=2),
-        #     # Asks
-        #     LimitOrder(
-        #         size=4, price=Money(23), side=Side.SELL, timestamp=0, agent_id=3
-        #     ),
-        #     LimitOrder(
-        #         size=6, price=Money(23.5), side=Side.SELL, timestamp=0, agent_id=4
-        #     ),
-        #     LimitOrder(
-        #         size=2, price=Money(24), side=Side.SELL, timestamp=0, agent_id=5
-        #     ),
-        # ]
-        # for order in initial_orders:
-        #     self.order_book.place_order(order)
-
         offset = settings.INITIAL_ORDER_BOOK_SPREAD
 
         fundamental_agents = [
@@ -299,7 +312,7 @@ class Simulation:
     # == EVENT HANDLERS ==
     # ====================
     def _on_trade(self, event: TradeExecuted) -> None:
-        print("Executing trade...")
+        # print("Executing trade...")
 
         trade = event.trade
         if trade.maker_side == Side.BUY:

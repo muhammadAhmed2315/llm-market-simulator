@@ -9,6 +9,14 @@ from pydantic import BaseModel
 class BaseLLMClient(ABC):
     @abstractmethod
     def generate(self, prompt: str, schema: Type[BaseModel]) -> Type[BaseModel] | bool:
+        """
+        Generate a structured response from the LLM and validate it against `schema`.
+
+        Returns a populated `schema` instance on success. Returns `False` if the
+        backend exhausted its retries or the response could not be parsed/validated;
+        callers (e.g. LLMFundamentalAgent.decide) treat that as an abstention rather
+        than a placed order.
+        """
         ...
 
     @staticmethod

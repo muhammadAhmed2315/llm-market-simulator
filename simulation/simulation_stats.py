@@ -47,13 +47,12 @@ class SimulationStats:
 
         # <agent_class_name, {action: count}> where action is one of DECISION_ACTIONS.
         # Only decisions made while the agent was "active" are recorded.
+        # Used in Phase 3 to compare the order-type mix produced by each SLM against
+        # the rule-based and Gemini baselines; aggregated per experiment via the
+        # markdown round-trip helpers below and consumed by analysis/* and
+        # statistics/decision_analysis.py.
         self.decision_counts: dict[str, dict[str, int]] = defaultdict(
             _empty_decision_bucket
-        )
-
-        # <disposition_name, {"BUY": [timesteps], "SELL": [timesteps]}>
-        self.value_agent_activity: dict[str, dict[str, list[int]]] = defaultdict(
-            lambda: {"BUY": [], "SELL": []}
         )
 
     def record_closing_price(self, timestamp: int, price: Money) -> None:
@@ -77,12 +76,6 @@ class SimulationStats:
                 f"Unknown decision action {action!r}; expected one of {DECISION_ACTIONS}"
             )
         self.decision_counts[agent_class][action] += 1
-
-    def record_value_agent_activity(
-        self, disposition: str, action: str, timestamp: int
-    ) -> None:
-        if action in ("BUY", "SELL"):
-            self.value_agent_activity[disposition][action].append(timestamp)
 
     def decision_summary_markdown(self, title: str | None = None) -> str:
         """Render `decision_counts` as a markdown table.
@@ -109,12 +102,18 @@ def render_decision_counts_markdown(
         lines.append(f"# {title}")
         lines.append("")
 
-    header_cells = ["Agent type", *(DECISION_LABELS[a] for a in DECISION_ACTIONS), "Total"]
+    header_cells = [
+        "Agent type",
+        *(DECISION_LABELS[a] for a in DECISION_ACTIONS),
+        "Total",
+    ]
     lines.append("| " + " | ".join(header_cells) + " |")
     lines.append("|" + "---|" + "---:|" * (len(DECISION_ACTIONS) + 1))
 
     if not counts:
-        lines.append("| _(no decisions recorded)_ |" + " |" * (len(DECISION_ACTIONS) + 1))
+        lines.append(
+            "| _(no decisions recorded)_ |" + " |" * (len(DECISION_ACTIONS) + 1)
+        )
     else:
         for agent_class in sorted(counts.keys()):
             bucket = counts[agent_class]

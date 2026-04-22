@@ -1,8 +1,10 @@
+from dataclasses import replace
 from decimal import Decimal
 from itertools import accumulate
 
 import pytest
 
+from config import settings as _settings
 from market_engine.api.market_data import MarketData
 from market_engine.api.order_book import OrderBook
 from utils.events.event_bus import EventBus
@@ -27,8 +29,14 @@ def build_cum_sums(trades: list[Trade]) -> list[Decimal]:
 # FIXTURES
 # ==============================
 @pytest.fixture
-def market_context() -> MarketContext:
+def market_context(monkeypatch: pytest.MonkeyPatch) -> MarketContext:
     """Creates a fresh OrderBook and MarketData instance for each test (limit orders only)."""
+    # Depth publication is gated off by default for performance; enable it so
+    # MarketData receives VolumeUpdated events on place_order, not just cancel_order.
+    monkeypatch.setattr(
+        "market_engine.api.order_book.settings",
+        replace(_settings, PUBLISH_ORDER_BOOK_DEPTH=True),
+    )
     event_bus = EventBus()
     market = OrderBook(event_bus)
     market_data = MarketData(event_bus)
@@ -47,18 +55,20 @@ def test_cancel_single_limit_orders(market_context: MarketContext) -> None:
     sell_order = LimitOrder(100, Money(50), Side.SELL, 0, 1)
 
     market.place_order(buy_order)
-    assert market_data.bid_depth[Money(50)].total_volume == 100
-    assert market_data.bid_depth[Money(50)].order_count == 1
+    bid_depth = dict(market_data.bid_depth)
+    assert bid_depth[Money(50)].total_volume == 100
+    assert bid_depth[Money(50)].order_count == 1
 
     market.cancel_order(buy_order.id)
-    assert Money(50) not in market_data.bid_depth
+    assert Money(50) not in dict(market_data.bid_depth)
 
     market.place_order(sell_order)
-    assert market_data.ask_depth[Money(50)].total_volume == 100
-    assert market_data.ask_depth[Money(50)].order_count == 1
+    ask_depth = dict(market_data.ask_depth)
+    assert ask_depth[Money(50)].total_volume == 100
+    assert ask_depth[Money(50)].order_count == 1
 
     market.cancel_order(sell_order.id)
-    assert Money(50) not in market_data.ask_depth
+    assert Money(50) not in dict(market_data.ask_depth)
 
 
 @pytest.mark.parametrize(
@@ -75,32 +85,32 @@ def test_cancel_multiple_limit_orders(
     Verify that cancelling multiple limit orders from the order book updates the depth map.
     """
     market, market_data = market_context
-    depth = getattr(market_data, depth_attr)
+    depth = dict(getattr(market_data, depth_attr))
     assert len(depth) == 0
 
     orders = [LimitOrder(100, Money(50), side, 0, i) for i in range(3)]
     for order in orders:
         market.place_order(order)
 
-    depth = getattr(market_data, depth_attr)
+    depth = dict(getattr(market_data, depth_attr))
     assert len(depth) == 1
     assert depth[Money(50)].total_volume == 300
     assert depth[Money(50)].order_count == 3
 
     market.cancel_order(orders[1].id)
-    depth = getattr(market_data, depth_attr)
+    depth = dict(getattr(market_data, depth_attr))
     assert len(depth) == 1
     assert depth[Money(50)].total_volume == 200
     assert depth[Money(50)].order_count == 2
 
     market.cancel_order(orders[0].id)
-    depth = getattr(market_data, depth_attr)
+    depth = dict(getattr(market_data, depth_attr))
     assert len(depth) == 1
     assert depth[Money(50)].total_volume == 100
     assert depth[Money(50)].order_count == 1
 
     market.cancel_order(orders[2].id)
-    depth = getattr(market_data, depth_attr)
+    depth = dict(getattr(market_data, depth_attr))
     assert len(depth) == 0
 
 
@@ -122,7 +132,7 @@ def test_single_limit_order_depth(
     order = LimitOrder(100, Money(price), side, 0, 0)
     market.place_order(order)
 
-    depth = getattr(market_data, depth_attr)
+    depth = dict(getattr(market_data, depth_attr))
     assert len(depth) == 1
     assert Money(price) in depth
     assert depth[Money(price)].total_volume == 100
@@ -217,8 +227,9 @@ def test_market_order_immediate_execution_buy(market_context: MarketContext) -> 
         market.place_order(order)
 
     assert len(market_data._trades) == 0
-    assert market_data.ask_depth[Money(100)].total_volume == 50
-    assert market_data.ask_depth[Money(101)].total_volume == 30
+    ask_depth = dict(market_data.ask_depth)
+    assert ask_depth[Money(100)].total_volume == 50
+    assert ask_depth[Money(101)].total_volume == 30
 
     # Place buy market order that should match against best ask
     market_order = MarketOrder(40, Side.BUY, 0, 2)
@@ -227,7 +238,7 @@ def test_market_order_immediate_execution_buy(market_context: MarketContext) -> 
     assert len(market_data._trades) == 1
     assert market_data._trades[0].price == Money(100)
     assert market_data._trades[0].volume == 40
-    assert market_data.ask_depth[Money(100)].total_volume == 10
+    assert dict(market_data.ask_depth)[Money(100)].total_volume == 10
 
 
 def test_market_order_immediate_execution_sell(market_context: MarketContext) -> None:
@@ -245,8 +256,9 @@ def test_market_order_immediate_execution_sell(market_context: MarketContext) ->
         market.place_order(order)
 
     assert len(market_data._trades) == 0
-    assert market_data.bid_depth[Money(99)].total_volume == 60
-    assert market_data.bid_depth[Money(98)].total_volume == 40
+    bid_depth = dict(market_data.bid_depth)
+    assert bid_depth[Money(99)].total_volume == 60
+    assert bid_depth[Money(98)].total_volume == 40
 
     # Place sell market order that should match against best bid
     market_order = MarketOrder(50, Side.SELL, 0, 2)
@@ -255,7 +267,7 @@ def test_market_order_immediate_execution_sell(market_context: MarketContext) ->
     assert len(market_data._trades) == 1
     assert market_data._trades[0].price == Money(99)
     assert market_data._trades[0].volume == 50
-    assert market_data.bid_depth[Money(99)].total_volume == 10
+    assert dict(market_data.bid_depth)[Money(99)].total_volume == 10
 
 
 def test_market_order_multiple_price_levels_buy(market_context: MarketContext) -> None:
@@ -285,9 +297,10 @@ def test_market_order_multiple_price_levels_buy(market_context: MarketContext) -
     assert market_data._trades[2].price == Money(102)
     assert market_data._trades[2].volume == 10
 
-    assert Money(100) not in market_data.ask_depth
-    assert Money(101) not in market_data.ask_depth
-    assert market_data.ask_depth[Money(102)].total_volume == 40
+    ask_depth = dict(market_data.ask_depth)
+    assert Money(100) not in ask_depth
+    assert Money(101) not in ask_depth
+    assert ask_depth[Money(102)].total_volume == 40
 
 
 def test_market_order_multiple_price_levels_sell(market_context: MarketContext) -> None:
@@ -317,9 +330,10 @@ def test_market_order_multiple_price_levels_sell(market_context: MarketContext) 
     assert market_data._trades[2].price == Money(98)
     assert market_data._trades[2].volume == 10
 
-    assert Money(100) not in market_data.bid_depth
-    assert Money(99) not in market_data.bid_depth
-    assert market_data.bid_depth[Money(98)].total_volume == 35
+    bid_depth = dict(market_data.bid_depth)
+    assert Money(100) not in bid_depth
+    assert Money(99) not in bid_depth
+    assert bid_depth[Money(98)].total_volume == 35
 
 
 def test_market_order_partial_fill_at_level(market_context: MarketContext) -> None:
@@ -333,8 +347,9 @@ def test_market_order_partial_fill_at_level(market_context: MarketContext) -> No
 
     assert len(market_data._trades) == 1
     assert market_data._trades[0].volume == 60
-    assert market_data.ask_depth[Money(50)].total_volume == 40
-    assert market_data.ask_depth[Money(50)].order_count == 1
+    ask_depth = dict(market_data.ask_depth)
+    assert ask_depth[Money(50)].total_volume == 40
+    assert ask_depth[Money(50)].order_count == 1
 
 
 def test_market_order_no_liquidity(market_context: MarketContext) -> None:
@@ -370,7 +385,7 @@ def test_market_order_exact_match(market_context: MarketContext) -> None:
 
     assert len(market_data._trades) == 1
     assert market_data._trades[0].volume == 75
-    assert Money(50) not in market_data.ask_depth
+    assert Money(50) not in dict(market_data.ask_depth)
 
 
 def test_market_order_against_multiple_orders_same_price(
@@ -389,16 +404,18 @@ def test_market_order_against_multiple_orders_same_price(
     market.place_order(sell_order2)
     market.place_order(sell_order3)
 
-    assert market_data.ask_depth[Money(50)].total_volume == 120
-    assert market_data.ask_depth[Money(50)].order_count == 3
+    ask_depth = dict(market_data.ask_depth)
+    assert ask_depth[Money(50)].total_volume == 120
+    assert ask_depth[Money(50)].order_count == 3
 
     market_order = MarketOrder(100, Side.BUY, 0, 3)
     market.place_order(market_order)
 
     assert len(market_data._trades) == 3
     assert sum(trade.volume for trade in market_data._trades) == 100
-    assert market_data.ask_depth[Money(50)].total_volume == 20
-    assert market_data.ask_depth[Money(50)].order_count == 1
+    ask_depth = dict(market_data.ask_depth)
+    assert ask_depth[Money(50)].total_volume == 20
+    assert ask_depth[Money(50)].order_count == 1
 
 
 def test_market_order_updates_best_bid_ask(market_context: MarketContext) -> None:

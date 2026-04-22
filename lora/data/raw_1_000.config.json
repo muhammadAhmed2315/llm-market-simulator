@@ -1,0 +1,33 @@
+{
+  "run_id": 0,
+  "seed_base": 42,
+  "n_ticks": 1000,
+  "n_fundamental": 100,
+  "n_technical": 150,
+  "output": "lora/data/raw_1_000.csv",
+  "progress_every": 100,
+  "fundamental_p_active": "0.15",
+  "initial_p_f_min": 20.0,
+  "initial_p_f_max": 25.0,
+  "sigma_delta_p_f": 0.2,
+  "x_opinion_min": 0.01,
+  "x_opinion_max": 0.1,
+  "x_market_min": 0.005,
+  "x_market_max": 0.25,
+  "lambda_limit": 3,
+  "technical_windows": [
+    {
+      "short": 200,
+      "long": 400
+    },
+    {
+      "short": 100,
+      "long": 200
+    }
+  ],
+  "technical_gamma": 0.01,
+  "technical_max_t_wait": 50,
+  "balanced_sample_size_per_action": 200,
+  "balanced_sample_output_name": "val_1_000.csv",
+  "balanced_sample_seed_offset": 10000
+}

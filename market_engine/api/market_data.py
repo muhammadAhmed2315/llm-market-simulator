@@ -23,10 +23,8 @@ class MarketData:
 
     The MarketData class listens to events on the EventBus and updates its internal
     state to reflect executed trades, best bid and offer (BBO), and order book volume
-    depth.
-
-    TODO: Complete this docstring to also describe what the different attributes of
-          this class do
+    depth. It exposes a read-only view of the market to agents during `decide()`, so
+    agents cannot mutate the order book outside of placing an order.
     """
 
     def __init__(self, event_bus: EventBus, clock: int = 0):

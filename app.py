@@ -11,14 +11,14 @@ from multiprocessing import Pool
 import numpy as np
 
 from config import settings
-from llms.GPTOSSLLMClient import GPTOSSLLMClient
 from llms.GeminiLLMClient import GeminiLLMClient
 from llms.OllamaLLMClient import OllamaLLMClient
+from llms.UnslothLoRALLMClient import UnslothLoRALLMClient
 
 LLM_CLIENTS = {
     "gemini": GeminiLLMClient,
-    "gpt_oss": GPTOSSLLMClient,
     "ollama": OllamaLLMClient,
+    "unsloth_lora": UnslothLoRALLMClient,
 }
 from simulation.agents.fundamental_agent import FundamentalAgent
 from simulation.agents.llm_fundamental_agent import LLMFundamentalAgent
@@ -31,13 +31,14 @@ from simulation.simulation_stats import (
 )
 
 
-def main(batch: dict) -> None:
+def build_simulation(batch: dict) -> Simulation:
+    """Seed the RNGs and build the simulation (agents and news) described by `batch`."""
     # Re-seed RNGs so forked processes get independent random sequences
     random.seed(42 + batch["index"])
     np.random.seed(42 + batch["index"])
 
     # Initialise the simulation
-    simulation = Simulation()
+    simulation = Simulation(decision_workers=batch.get("decision_workers", 4))
 
     # Configure news
     foo = lambda: random.gauss(mu=settings.MU_NEWS, sigma=settings.SIGMA_NEWS)
@@ -61,7 +62,7 @@ def main(batch: dict) -> None:
         )
 
     # Add LLM fundamental agents
-    llm_client_cls = LLM_CLIENTS[batch.get("llm_client_type", "gpt_oss")]
+    llm_client_cls = LLM_CLIENTS[batch.get("llm_client_type", "ollama")]
     llm_model = batch.get("llm_model")
     for _ in range(batch["n_llm_fundamental"]):
         client_kwargs = {"model": llm_model} if llm_model is not None else {}
@@ -74,6 +75,7 @@ def main(batch: dict) -> None:
                 x_market=Decimal(random.uniform(0.005, 0.25)),
                 lambda_limit=3,
                 llm_client=llm_client_cls(**client_kwargs),
+                prompt_variant=batch.get("prompt_variant", "exp1_financial_formula"),
             )
         )
 
@@ -90,12 +92,18 @@ def main(batch: dict) -> None:
                 )
             )
 
+    return simulation
+
+
+def main(batch: dict) -> None:
+    simulation = build_simulation(batch)
+
     start = time.perf_counter()
     simulation.run(batch["n_ticks"])
     end = time.perf_counter()
     print(f"Took {end - start:.6f} seconds")
 
-    base_dir = f"statistics/{batch['n_technical']}"
+    base_dir = batch.get("base_dir", f"statistics/{batch['n_technical']}")
     os.makedirs(base_dir, exist_ok=True)
 
     with open(f"{base_dir}/{batch['index']}.csv", "w", newline="") as f:
@@ -103,6 +111,29 @@ def main(batch: dict) -> None:
         writer.writerow(["tick", "closing_price"])
         for value in simulation.stats.closing_prices:
             writer.writerow([value.timestamp, value.price])
+
+    activity_path = f"{base_dir}/{batch['index']}_technical_agent_activity.csv"
+    with open(activity_path, "w", newline="") as f:
+        writer = csv.writer(f)
+        writer.writerow(["tick", "n_active"])
+        for tick in sorted(simulation.stats.technical_agent_activity):
+            writer.writerow([tick, simulation.stats.technical_agent_activity[tick]])
+
+    buy_path = f"{base_dir}/{batch['index']}_mao_buy_signals.csv"
+    with open(buy_path, "w", newline="") as f:
+        writer = csv.writer(f)
+        writer.writerow(["tick", "short", "long"])
+        for (short, long), ticks in simulation.stats.mao_buy_signals.items():
+            for tick in ticks:
+                writer.writerow([tick, short, long])
+
+    sell_path = f"{base_dir}/{batch['index']}_mao_sell_signals.csv"
+    with open(sell_path, "w", newline="") as f:
+        writer = csv.writer(f)
+        writer.writerow(["tick", "short", "long"])
+        for (short, long), ticks in simulation.stats.mao_sell_signals.items():
+            for tick in ticks:
+                writer.writerow([tick, short, long])
 
     # Per-run decision summary (markdown)
     decisions_md_title = (
@@ -117,7 +148,7 @@ def main(batch: dict) -> None:
 
 
 def func_parent(batch) -> None:
-    base_dir = f"statistics/{batch['n_technical']}"
+    base_dir = batch.get("base_dir", f"statistics/{batch['n_technical']}")
     csv_path = f"{base_dir}/{batch['index']}.csv"
     decisions_md_path = f"{base_dir}/{batch['index']}_decisions.md"
     if os.path.exists(csv_path) and os.path.exists(decisions_md_path):
@@ -141,19 +172,30 @@ def func_parent(batch) -> None:
             traceback.print_exc()
 
 
+# What `python app.py` runs. Each dict is one batch of `n_runs` simulations; its
+# settings are saved next to the results as config.json, so past experiments can be
+# re-run by copying their config.json back in here.
+#
+# The default is a quick rule-based run (no LLM, so no Ollama, GPU or API key needed):
+# the Phase 3 ABM-only baseline population, run for 5,000 ticks.
+#
+# For LLM runs, set "n_llm_fundamental" > 0 and add:
+#   "llm_client_type": "ollama" | "gemini" | "unsloth_lora",
+#   "llm_model": "<model name>",
+#   "prompt_variant": one of simulation/agents/llm_prompts.py's PROMPT_VARIANTS
+#                     (default "exp1_financial_formula").
 BATCHES = [
     {
-        "n_runs": 5,
-        "n_ticks": 1_000,
-        "n_fundamental": 0,
-        "n_llm_fundamental": 100,
+        "n_runs": 2,
+        "n_ticks": 5_000,
+        "n_fundamental": 100,
+        "n_llm_fundamental": 0,
         "n_technical": 150,
         "technical_windows": [
             {"short": 200, "long": 400},
             {"short": 100, "long": 200},
         ],
-        "llm_client_type": "gemini",  # "gemini" | "gpt_oss" | "ollama"
-        "llm_model": "gemini-3.1-flash-lite-preview",  # omit to use the client's default model
+        "base_dir": "statistics/quick_run",
     },
 ]
 
@@ -166,19 +208,25 @@ if __name__ == "__main__":
     completed = 0
     num_workers = 1
     print(f"Starting simulations with {num_workers} workers")
-    with Pool(processes=num_workers) as pool:
-        for _ in pool.imap_unordered(func_parent, expanded):
-            completed += 1
-            pct = completed / total * 100
-            bar_len = 40
-            filled = int(bar_len * completed // total)
-            bar = "█" * filled + "░" * (bar_len - filled)
-            sys.stdout.write(f"\r|{bar}| {pct:5.1f}%  ({completed}/{total} batches)")
-            sys.stdout.flush()
+    try:
+        with Pool(processes=num_workers) as pool:
+            for _ in pool.imap_unordered(func_parent, expanded):
+                completed += 1
+                pct = completed / total * 100
+                bar_len = 40
+                filled = int(bar_len * completed // total)
+                bar = "█" * filled + "░" * (bar_len - filled)
+                sys.stdout.write(
+                    f"\r|{bar}| {pct:5.1f}%  ({completed}/{total} batches)"
+                )
+                sys.stdout.flush()
+    except KeyboardInterrupt:
+        print("\nInterrupted by user. Exiting cleanly.")
+        sys.exit(130)
     print()
 
     for batch in BATCHES:
-        base_dir = f"statistics/{batch['n_technical']}"
+        base_dir = batch.get("base_dir", f"statistics/{batch['n_technical']}")
         config_path = f"{base_dir}/config.json"
         with open(config_path, "w") as f:
             json.dump({k: v for k, v in batch.items() if k != "index"}, f, indent=2)

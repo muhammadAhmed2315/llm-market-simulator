@@ -94,6 +94,18 @@ class TechnicalAgent(Agent):
         """
         Make a trading decision based on the Moving Average Oscillator strategy and
         profit-taking logic.
+
+        Two paths can fire on a given tick:
+            - MAO scheduling: a fresh BUY/SELL signal does not place an order
+              immediately; it schedules a market order to be sent after a uniform
+              [0, max_t_wait]-tick delay, mimicking the heterogeneous reaction times
+              in Mota Navarro & Larralde (2017).
+            - Profit-taking: after a scheduled BUY has executed, the agent watches
+              its last fill and emits an immediate market sell once the price has
+              risen by more than gamma — even if the original MAO signal has not
+              flipped.
+
+        Technical agents only ever issue market orders or abstain.
         """
 
         # Get the MAO signal and current market state
