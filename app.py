@@ -103,7 +103,7 @@ def main(batch: dict) -> None:
     end = time.perf_counter()
     print(f"Took {end - start:.6f} seconds")
 
-    base_dir = batch.get("base_dir", f"statistics/{batch['n_technical']}")
+    base_dir = batch.get("base_dir", f"results/scratch/{batch['n_technical']}")
     os.makedirs(base_dir, exist_ok=True)
 
     with open(f"{base_dir}/{batch['index']}.csv", "w", newline="") as f:
@@ -148,7 +148,7 @@ def main(batch: dict) -> None:
 
 
 def func_parent(batch) -> None:
-    base_dir = batch.get("base_dir", f"statistics/{batch['n_technical']}")
+    base_dir = batch.get("base_dir", f"results/scratch/{batch['n_technical']}")
     csv_path = f"{base_dir}/{batch['index']}.csv"
     decisions_md_path = f"{base_dir}/{batch['index']}_decisions.md"
     if os.path.exists(csv_path) and os.path.exists(decisions_md_path):
@@ -195,7 +195,7 @@ BATCHES = [
             {"short": 200, "long": 400},
             {"short": 100, "long": 200},
         ],
-        "base_dir": "statistics/quick_run",
+        "base_dir": "results/scratch/quick_run",
     },
 ]
 
@@ -226,7 +226,7 @@ if __name__ == "__main__":
     print()
 
     for batch in BATCHES:
-        base_dir = batch.get("base_dir", f"statistics/{batch['n_technical']}")
+        base_dir = batch.get("base_dir", f"results/scratch/{batch['n_technical']}")
         config_path = f"{base_dir}/config.json"
         with open(config_path, "w") as f:
             json.dump({k: v for k, v in batch.items() if k != "index"}, f, indent=2)

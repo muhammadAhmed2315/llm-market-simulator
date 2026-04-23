@@ -46,7 +46,7 @@ class UnslothLoRALLMClient(BaseLLMClient):
 
     def __init__(
         self,
-        model: str = "offline_eval/lora/adapters/llama3.2-3b-exp1-rule-sft-1epoch",
+        model: str = "lora/adapters/llama3_2_3b_exp1_rule_sft_1epoch",
         max_new_tokens: int = 32,
         max_seq_length: int = 1024,
         max_batch_size: int = 16,

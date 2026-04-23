@@ -27,23 +27,18 @@ if str(PROJECT_ROOT) not in sys.path:
 from simulation.agents.llm_prompts import PROMPT_VARIANTS, PromptInputs
 
 DEFAULT_ADAPTER_DIR = (
-    PROJECT_ROOT / "lora" / "adapters" / "llama3.2-3b-exp1-rule-sft-1epoch"
+    PROJECT_ROOT / "lora" / "adapters" / "llama3_2_3b_exp1_rule_sft_1epoch"
 )
 DEFAULT_STATES_CSV = (
-    PROJECT_ROOT
-    / "results"
-    / "Phase 3"
-    / "Offline Classifier Evaluation"
-    / "dataset"
-    / "500.csv"
+    PROJECT_ROOT / "classifier_datasets" / "test_panel" / "500.csv"
 )
 DEFAULT_OUTPUT_CSV = (
     PROJECT_ROOT
     / "results"
-    / "Phase 3"
-    / "LoRA Pilot"
+    / "phase3"
+    / "lora"
     / "offline_eval"
-    / "llama3.2-3b-exp1-rule-sft-1epoch.csv"
+    / "llama3_2_3b_exp1_rule_sft_1epoch.csv"
 )
 
 MARKET_ACTIONS = (

@@ -19,10 +19,10 @@ from typing import Any
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
 DEFAULT_MODEL_NAME = "unsloth/Llama-3.2-3B-Instruct-bnb-4bit"
-DEFAULT_TRAIN_JSONL = PROJECT_ROOT / "lora" / "data" / "train_10k_exp1.jsonl"
-DEFAULT_VAL_JSONL = PROJECT_ROOT / "lora" / "data" / "val_1k_exp1.jsonl"
+DEFAULT_TRAIN_JSONL = PROJECT_ROOT / "classifier_datasets" / "lora_training" / "train_10k_exp1.jsonl"
+DEFAULT_VAL_JSONL = PROJECT_ROOT / "classifier_datasets" / "lora_training" / "val_1k_exp1.jsonl"
 DEFAULT_OUTPUT_DIR = (
-    PROJECT_ROOT / "lora" / "adapters" / "llama3.2-3b-exp1-rule-sft"
+    PROJECT_ROOT / "lora" / "adapters" / "llama3_2_3b_exp1_rule_sft"
 )
 
 

@@ -2,7 +2,7 @@
 Build chat-style SFT JSONL files for the LoRA pilot.
 
 The input CSVs are balanced rule-labelled classifier states under
-`lora/data/`. Each row is rendered using the Phase 3 Experiment 1
+`classifier_datasets/lora_training/`. Each row is rendered using the Phase 3 Experiment 1
 financial prompt and paired with the rule-correct JSON action.
 """
 
@@ -22,18 +22,13 @@ if str(PROJECT_ROOT) not in sys.path:
 
 from simulation.agents.llm_prompts import PROMPT_VARIANTS, PromptInputs
 
-DEFAULT_DATASET_DIR = PROJECT_ROOT / "lora" / "data"
+DEFAULT_DATASET_DIR = PROJECT_ROOT / "classifier_datasets" / "lora_training"
 
 DEFAULT_TRAIN_CSV = DEFAULT_DATASET_DIR / "train_10_000.csv"
 DEFAULT_VAL_CSV = DEFAULT_DATASET_DIR / "val_1_000.csv"
-DEFAULT_OUTPUT_DIR = PROJECT_ROOT / "lora" / "data"
+DEFAULT_OUTPUT_DIR = DEFAULT_DATASET_DIR
 DEFAULT_HOLDOUT_CSV = (
-    PROJECT_ROOT
-    / "results"
-    / "Phase 3"
-    / "Offline Classifier Evaluation"
-    / "dataset"
-    / "500.csv"
+    PROJECT_ROOT / "classifier_datasets" / "test_panel" / "500.csv"
 )
 
 MARKET_ACTIONS = {

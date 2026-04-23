@@ -49,8 +49,7 @@ class SimulationStats:
         # Only decisions made while the agent was "active" are recorded.
         # Used in Phase 3 to compare the order-type mix produced by each SLM against
         # the rule-based and Gemini baselines; aggregated per experiment via the
-        # markdown round-trip helpers below and consumed by analysis/* and
-        # statistics/decision_analysis.py.
+        # markdown round-trip helpers below and consumed by analysis_scripts/.
         self.decision_counts: dict[str, dict[str, int]] = defaultdict(
             _empty_decision_bucket
         )
