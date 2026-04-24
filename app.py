@@ -4,6 +4,7 @@ import os
 import random
 import sys
 import time
+import traceback
 from collections import defaultdict
 from decimal import Decimal
 from multiprocessing import Pool
@@ -40,12 +41,14 @@ def build_simulation(batch: dict) -> Simulation:
     # Initialise the simulation
     simulation = Simulation(decision_workers=batch.get("decision_workers", 4))
 
-    # Configure news
-    foo = lambda: random.gauss(mu=settings.MU_NEWS, sigma=settings.SIGMA_NEWS)
-    bar = lambda: np.random.poisson(
-        lam=settings.LAMBDA_NEWS
-    )  # TODO: Figure out how this works (f_news)
-    news_config = NewsConfig(event_generator=foo, timing_generator=bar)
+    # Configure news: each shock's size is drawn from N(MU_NEWS, SIGMA_NEWS), and the
+    # gap between shocks (in ticks) from a Poisson distribution with mean LAMBDA_NEWS.
+    news_config = NewsConfig(
+        event_generator=lambda: random.gauss(
+            mu=settings.MU_NEWS, sigma=settings.SIGMA_NEWS
+        ),
+        timing_generator=lambda: np.random.poisson(lam=settings.LAMBDA_NEWS),
+    )
     simulation.configure_news(news_config)
 
     # Add fundamental agents
@@ -147,29 +150,31 @@ def main(batch: dict) -> None:
         f.write(simulation.stats.decision_summary_markdown(title=decisions_md_title))
 
 
-def func_parent(batch) -> None:
+# A crashed run (e.g. the LLM server dropped out) is restarted from scratch, up to this
+# many attempts in total. After that it is abandoned so the remaining runs can carry on;
+# the batch summary then reports it as missing.
+MAX_RUN_ATTEMPTS = 3
+
+
+def run_with_retries(batch: dict) -> None:
     base_dir = batch.get("base_dir", f"results/scratch/{batch['n_technical']}")
     csv_path = f"{base_dir}/{batch['index']}.csv"
     decisions_md_path = f"{base_dir}/{batch['index']}_decisions.md"
-    if os.path.exists(csv_path) and os.path.exists(decisions_md_path):
-        print(
-            f"Skipping group_size={batch['n_technical']}, iteration {batch['index']}/{batch['n_runs']} (already exists)"
-        )
-        return
-    print(
-        f"Running group_size={batch['n_technical']}, iteration {batch['index']}/{batch['n_runs']}"
+    run_label = (
+        f"group_size={batch['n_technical']}, iteration {batch['index']}/{batch['n_runs']}"
     )
-    while True:
+    if os.path.exists(csv_path) and os.path.exists(decisions_md_path):
+        print(f"Skipping {run_label} (already exists)")
+        return
+    print(f"Running {run_label}")
+    for attempt in range(1, MAX_RUN_ATTEMPTS + 1):
         try:
             main(batch)
-            break
+            return
         except Exception as e:
-            print(
-                f"Run crashed (group_size={batch['n_technical']}, iteration {batch['index']}/{batch['n_runs']}): {e}. Retrying..."
-            )
-            import traceback
-
+            print(f"Run crashed ({run_label}, attempt {attempt}/{MAX_RUN_ATTEMPTS}): {e}")
             traceback.print_exc()
+    print(f"Giving up on {run_label} after {MAX_RUN_ATTEMPTS} attempts")
 
 
 # What `python app.py` runs. Each dict is one batch of `n_runs` simulations; its
@@ -210,7 +215,7 @@ if __name__ == "__main__":
     print(f"Starting simulations with {num_workers} workers")
     try:
         with Pool(processes=num_workers) as pool:
-            for _ in pool.imap_unordered(func_parent, expanded):
+            for _ in pool.imap_unordered(run_with_retries, expanded):
                 completed += 1
                 pct = completed / total * 100
                 bar_len = 40

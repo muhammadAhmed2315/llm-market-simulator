@@ -39,13 +39,13 @@ class MarketData:
         self._ask_depth: VolumeMapView = []
 
         # Moving Average Oscillator (MAO) caching for performance optimization
-        self._mao_previous: dict[tuple[int, int], float] = {}  # (fast,slow)->float
-        self._mao_window_cache: dict[int, float] = {}
+        self._mao_previous: dict[tuple[int, int], Decimal] = {}  # (short, long) -> value
+        self._mao_window_cache: dict[int, Decimal] = {}
         self._mao_signal_cache: dict[tuple[int, int], TradeSignal] = {}
 
-        # TODO: Limit the size of this in the future (especially important for memory
-        #       usage of longer simulations)
-        self._cum_sums: deque[float] = deque([0])
+        # Running sums of closing prices, used for the MAO's moving averages. Bounded
+        # to the longest technical-agent window when agents are added (_on_agent_added).
+        self._cum_sums: deque[Decimal] = deque([Decimal(0)])
 
         # Subscribe to relevant market events to keep state in sync
         event_bus.subscribe(TradeExecuted, self._on_trade)
@@ -96,9 +96,6 @@ class MarketData:
         recent prices and generates a signal when the oscillator crosses zero:
         BUY on negative -> positive crossover, SELL on positive -> negative crossover,
         otherwise NONE.
-
-        # TODO: Could make this so that t_wait() is selected on each timestep, like in
-        #       the source code
         """
         # If this signal has already been computed by another agent this timestep
         original_key = (short, long)

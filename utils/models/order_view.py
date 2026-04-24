@@ -6,7 +6,7 @@ from utils.models.side import Side
 
 
 @dataclass(frozen=True, slots=True)
-class MarketOrderView:  # TODO: Is this even needed?
+class MarketOrderView:
     """
     Immutable, read-only snapshot of a MarketOrder.
 

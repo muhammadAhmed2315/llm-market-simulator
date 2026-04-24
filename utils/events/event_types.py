@@ -77,5 +77,9 @@ class VolumeUpdated:
 
 @dataclass(frozen=True, slots=True)
 class AgentAdded:
-    # TODO: Add a docstring comment here
+    """
+    Published when a TechnicalAgent joins the simulation, so MarketData can keep enough
+    price history for the agent's long moving-average window.
+    """
+
     agent: Agent

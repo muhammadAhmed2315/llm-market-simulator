@@ -56,19 +56,19 @@ class FundamentalAgent(Agent):
 
     Parameters
     ----------
-    p_active : float
+    p_active : Decimal
         Probability (0 - 1) that the agent becomes active and considers trading at each
         time step
-    initial_p_f : float
+    initial_p_f : Decimal
         Initial estimate of the asset's fundamental price
     sigma_delta_p_f : float
-        Variance parameter for how news impacts this agent's fundamental price estimate.
-        Higher values mean more diverse interpretations of news. This is square rooted
-        (converted to standard deviation) so it can be used with `random.gauss()`.
-    x_opinion : float
+        Standard deviation of the agent's own noise on each news shock: the agent's
+        p_f moves by a draw from N(news value, sigma_delta_p_f), passed straight to
+        `random.gauss()`. Higher values mean more diverse interpretations of news.
+    x_opinion : Decimal
         Opinion threshold (χ_opinion). If |1 - p_f/μ_spread| > x_opinion, the agent
         adjusts p_f towards the market consensus (herding behavior).
-    x_market : float
+    x_market : Decimal
         Market order threshold (χ_market). Determines when to place market orders vs.
         limit orders.
     lambda_limit : float
@@ -77,7 +77,7 @@ class FundamentalAgent(Agent):
 
     Attributes
     ----------
-    p_f : float
+    p_f : Money
         Current fundamental price estimate (updated by news events)
 
     References
@@ -163,7 +163,7 @@ class FundamentalAgent(Agent):
             price = mu_spread - d
             while (
                 price < settings.MONEY_QUANTIZATION_TEMPLATE
-            ):  # matches their reflection loop
+            ):  # redraw until the buy price is at least one cent
                 d = Decimal(random.expovariate(self.lambda_limit))
                 price = mu_spread - d
         else:
@@ -171,7 +171,7 @@ class FundamentalAgent(Agent):
 
         return Money(price)
 
-    @override  # TODO: Update `news` to be float instead of NewsEvent
+    @override
     def decide(
         self,
         market_data: MarketData,
@@ -186,8 +186,8 @@ class FundamentalAgent(Agent):
         The four-step decision rule (Mota Navarro & Larralde, 2017):
             1. News update — adjust p_f by a Gaussian-jittered shock if a news event
                fired this tick.
-            2. Activity gate — with probability p_active the agent stays inactive
-               and skips this tick entirely.
+            2. Activity gate — the agent is active with probability p_active;
+               otherwise it skips this tick entirely.
             3. Herding — if p_f has drifted further than x_opinion from the mid-price,
                pull it back toward the market consensus.
             4. Threshold classification — compare p_f against best_ask, best_bid, and

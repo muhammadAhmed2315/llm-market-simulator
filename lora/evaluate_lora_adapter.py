@@ -14,7 +14,7 @@ import csv
 import json
 import re
 import time
-from collections import Counter, defaultdict
+from collections import Counter
 from pathlib import Path
 import sys
 from typing import Any

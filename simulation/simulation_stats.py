@@ -28,7 +28,7 @@ def _empty_decision_bucket() -> dict[str, int]:
 
 class PriceTick(NamedTuple):
     timestamp: int
-    price: Money
+    price: Money | None  # None until the first trade
 
 
 class SimulationStats:
@@ -54,7 +54,7 @@ class SimulationStats:
             _empty_decision_bucket
         )
 
-    def record_closing_price(self, timestamp: int, price: Money) -> None:
+    def record_closing_price(self, timestamp: int, price: Money | None) -> None:
         self.closing_prices.append(PriceTick(timestamp, price))
 
     def record_technical_agent_activity(self, timestamp: int) -> None:

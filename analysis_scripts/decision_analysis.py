@@ -4,7 +4,6 @@ Compares average order-type proportions of SLM (local) models vs Gemini.
 """
 
 import re
-import os
 import numpy as np
 import matplotlib.pyplot as plt
 from pathlib import Path
@@ -222,7 +221,7 @@ def print_summary(data: dict):
         print(f"  {exp_name}")
         print(f"{'='*60}")
 
-        print(f"\n  Gemini 3.1 Flash Lite Preview:")
+        print("\n  Gemini 3.1 Flash Lite Preview:")
         for k in ORDER_TYPES:
             print(f"    {k:12s}: {exp['gemini'][k]*100:6.2f}%")
         buy = (exp['gemini']['MarketBuy'] + exp['gemini']['LimitBuy']) * 100
@@ -238,7 +237,7 @@ def print_summary(data: dict):
         print(f"    {'Buy':12s}: {buy:6.2f}%")
         print(f"    {'Sell':12s}: {sell:6.2f}%")
 
-        print(f"\n  Individual SLM models:")
+        print("\n  Individual SLM models:")
         for model, props in sorted(exp["slm_individual"].items()):
             vals = " | ".join(f"{props[k]*100:5.1f}%" for k in ORDER_TYPES)
             print(f"    {model:20s}: {vals}")

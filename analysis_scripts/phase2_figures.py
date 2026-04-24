@@ -128,7 +128,6 @@ def figure_5(results_dir: str = None, n_runs: int = 10) -> None:
             key=lambda x: int(x[:-4]),
         )
         sample = random.sample(csv_files, min(n_runs, len(csv_files)))
-        folder_name = os.path.basename(folder_path)
 
         paths = [os.path.join(folder_path, f) for f in sample]
         series = [load_run(p) for p in paths]
@@ -581,7 +580,6 @@ def plot_most_active_chunk(
     for t in chunk_active:
         ax.axvline(x=t, color="lightblue", linewidth=0.5, alpha=0.4, zorder=1)
 
-    print(best_streak_len)
     ax.set_title(
         f"Log Returns & Technical Agent Activity (Run {best_run}, t={t_start}–{t_end})"
     )

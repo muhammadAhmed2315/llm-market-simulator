@@ -114,21 +114,16 @@ class OrderBook:
             # Otherwise execute the trade
             trade_price = best_order.price
             trade_volume = min(order.size, best_order.size)
-            order_count_decrement = (
-                1 if trade_volume == order.size and isinstance(order, LimitOrder) else 0
-            )
             order.fill(trade_volume)
             best_order.fill(trade_volume)
 
-            # Update the depth of the correct side of the order book
+            # Remove the traded volume from the resting side's depth. The order count
+            # is left alone here: if the resting order is now fully filled,
+            # cancel_order() below removes it from the book and decrements the count.
             if best_order.side == Side.BUY:
-                self._bid_depth.decrement(
-                    trade_price, trade_volume, order_count_decrement
-                )
+                self._bid_depth.decrement(trade_price, trade_volume, 0)
             else:
-                self._ask_depth.decrement(
-                    trade_price, trade_volume, order_count_decrement
-                )
+                self._ask_depth.decrement(trade_price, trade_volume, 0)
 
             # Save the trade
             new_trade = Trade(
@@ -254,7 +249,7 @@ class OrderBook:
             order.side,
         )
 
-    def _get_best_bid(self) -> OrderBase:
+    def _get_best_bid(self) -> OrderBase | None:
         """
         Retrieve the highest-price buy order currently in the book, or None if the buy
         side of the book is currently empty.
@@ -263,7 +258,7 @@ class OrderBook:
             return None
         return self._bid_side.peekitem(0)[1].peek_order()
 
-    def _get_best_ask(self) -> OrderBase:
+    def _get_best_ask(self) -> OrderBase | None:
         """
         Retrieve the lowest-price sell order currently in the book, or None if the sell
         side of the book is currently empty.
@@ -294,7 +289,7 @@ class OrderBook:
         Cancel an existing order in the book using its ID.
 
         Removes the order from the queue, updates volume maps, deletes empty price
-        levels in the volume ma, and emits market data events.
+        levels, and emits market data events.
         """
         if order_id not in self._order_map:
             return
@@ -337,18 +332,18 @@ class OrderBook:
 
         # Collect sell orders (ascending prices)
         for price, queue in self._ask_side.items():
-            node = queue._head.next
+            node = queue.peek_node()
             while node is not None:
                 order = node.value
-                sell_rows.append(f"{order.size} @ {price} ({order.id[:8]})")
+                sell_rows.append(f"{order.size} @ {price} ({order.id})")
                 node = node.next
 
         # Collect buy orders (descending prices)
         for price, queue in self._bid_side.items():
-            node = queue._head.next
+            node = queue.peek_node()
             while node is not None:
                 order = node.value
-                buy_rows.append(f"{order.size} @ {price} ({order.id[:8]})")
+                buy_rows.append(f"{order.size} @ {price} ({order.id})")
                 node = node.next
 
         max_rows = max(len(buy_rows), len(sell_rows), 1)
@@ -365,7 +360,7 @@ class OrderBook:
         for i in range(max_rows):
             buy = buy_rows[i] if i < len(buy_rows) else ""
             sell = sell_rows[i] if i < len(sell_rows) else ""
-            lines.append(f"| {buy:<{COL_WIDTH-2}}| {sell:<{COL_WIDTH-2}}|")
+            lines.append(f"| {buy:<{COL_WIDTH - 1}}| {sell:<{COL_WIDTH - 1}}|")
 
         lines.append(border)
         return "\n".join(lines)

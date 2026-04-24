@@ -35,7 +35,7 @@ class TechnicalAgent(Agent):
         profit taking or not.
     max_t_wait : int
         Maximum waiting time (in time steps) before executing an order after receiving a
-        signal from the MAO indicator. The actual wait time is sampled from [1, max_t_wait].
+        signal from the MAO indicator. The actual wait time is sampled from [0, max_t_wait].
         This delay allows the price to move in the predicted direction.
 
     References
@@ -112,8 +112,6 @@ class TechnicalAgent(Agent):
         signal = market_data.moving_average_oscillator(
             self._short_window, self._long_window
         )
-        # if signal != TradeSignal.NONE:
-        # print(signal)
 
         current_time = market_data.now
         current_price = market_data.current_price
@@ -127,7 +125,6 @@ class TechnicalAgent(Agent):
             self._mao_execution_time = current_time + delay
             self._mao_order_type = signal
             self._profit_taking_active = False
-            # print(f"Scheduled an order for: {self._mao_execution_time}")
 
         # Check if profit-taking conditions are met (only active after a buy order)
         if self._profit_taking_active:
@@ -156,7 +153,6 @@ class TechnicalAgent(Agent):
             self._profit_taking_active = self._mao_order_type == TradeSignal.BUY
             self._mao_pending = False
             self._mao_execution_time = -1
-            # print("Placing an order")
             if self._mao_order_type == TradeSignal.BUY:
                 stats.record_decision(agent_class, "MARKET_BUY")
                 return MarketOrder(

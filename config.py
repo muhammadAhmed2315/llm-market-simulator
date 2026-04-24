@@ -14,9 +14,10 @@ class SimSettings:
     Attributes:
         MU_NEWS: Mean of the normal distribution for news impact values
         SIGMA_NEWS: Standard deviation of the normal distribution for news impact
-        LAMBDA_NEWS: Rate parameter for Poisson distribution controlling news frequency
-        INITIAL_ORDER_BOOK_SPREAD: Initial price spread between limit bid and limit ask
-            orders in the order book
+        LAMBDA_NEWS: Mean number of ticks between news events (the gaps are drawn from
+            a Poisson distribution with this mean)
+        INITIAL_ORDER_BOOK_SPREAD: Maximum distance of each seed order from the
+            mid-price when the order book is initialised
         VOLUME_MAP_VIEW_DEPTH: Number of price levels to display in 'VolumeMapView'
             objects
         DEFAULT_ORDER_SIZE: Default quantity for orders when size is not specified

@@ -25,6 +25,29 @@ def build_cum_sums(trades: list[Trade]) -> list[Decimal]:
     return [*accumulate(values)]
 
 
+def start_new_tick(market_data: MarketData) -> None:
+    """
+    Clear MarketData's per-tick MAO caches, as MarketData._on_tick does at the start
+    of every simulation tick. Without this, the first signal computed in a test is
+    cached and returned for every later call, so the crossover logic never runs.
+    """
+    market_data._mao_window_cache.clear()
+    market_data._mao_signal_cache.clear()
+
+
+def mao_signals(
+    market_data: MarketData, trades: list[Trade], short: int, long: int
+) -> list[TradeSignal]:
+    """Feed `trades` into MarketData one per tick and return the MAO signal after each."""
+    signals = []
+    for trade, cum_sum in zip(trades, build_cum_sums(trades)):
+        market_data._trades.append(trade)
+        market_data._cum_sums.append(cum_sum)
+        start_new_tick(market_data)
+        signals.append(market_data.moving_average_oscillator(short, long))
+    return signals
+
+
 # ==============================
 # FIXTURES
 # ==============================
@@ -418,6 +441,50 @@ def test_market_order_against_multiple_orders_same_price(
     assert ask_depth[Money(50)].order_count == 1
 
 
+@pytest.mark.parametrize(
+    "resting_side, depth_name", [(Side.SELL, "ask_depth"), (Side.BUY, "bid_depth")]
+)
+def test_limit_order_taker_updates_depth(
+    market_context: MarketContext, resting_side: Side, depth_name: str
+) -> None:
+    """
+    Verify that a crossing limit order leaves the correct volume and order count at
+    the level it trades against, when it fills one resting order completely and the
+    next one partially.
+    """
+    market, market_data = market_context
+    taker_side = Side.BUY if resting_side == Side.SELL else Side.SELL
+    market.place_order(LimitOrder(5, Money(50), resting_side, 0, 0))
+    market.place_order(LimitOrder(4, Money(50), resting_side, 0, 1))
+
+    market.place_order(LimitOrder(7, Money(50), taker_side, 0, 2))
+
+    depth = dict(getattr(market_data, depth_name))
+    assert depth[Money(50)].total_volume == 2
+    assert depth[Money(50)].order_count == 1
+
+
+@pytest.mark.parametrize(
+    "resting_side, depth_name", [(Side.SELL, "ask_depth"), (Side.BUY, "bid_depth")]
+)
+def test_limit_order_takers_clear_level_from_depth(
+    market_context: MarketContext, resting_side: Side, depth_name: str
+) -> None:
+    """
+    Verify that when crossing limit orders fill every resting order at a price, the
+    level is removed from the depth map rather than left behind with zero volume.
+    """
+    market, market_data = market_context
+    taker_side = Side.BUY if resting_side == Side.SELL else Side.SELL
+    market.place_order(LimitOrder(1, Money(50), resting_side, 0, 0))
+    market.place_order(LimitOrder(1, Money(50), resting_side, 0, 1))
+
+    market.place_order(LimitOrder(1, Money(50), taker_side, 0, 2))
+    market.place_order(LimitOrder(1, Money(50), taker_side, 0, 3))
+
+    assert Money(50) not in dict(getattr(market_data, depth_name))
+
+
 def test_market_order_updates_best_bid_ask(market_context: MarketContext) -> None:
     """
     Verify that executing a market order updates the best bid/ask appropriately.
@@ -491,6 +558,7 @@ def test_mao_not_enough_historical_prices(market_context: MarketContext) -> None
         Trade(0, Money(102.0), *dummy), Trade(0, Money(103.0), *dummy)
     ]
     market_data._cum_sums = [Decimal(0)] + build_cum_sums(market_data._trades)
+    start_new_tick(market_data)
     assert market_data.moving_average_oscillator(short=5, long=10) == TradeSignal.NONE
     # fmt: on
 
@@ -501,6 +569,7 @@ def test_mao_not_enough_historical_prices(market_context: MarketContext) -> None
         (Trade(0, Money(104.0), *dummy)),
     ]
     market_data._cum_sums = [Decimal(0)] + build_cum_sums(market_data._trades)
+    start_new_tick(market_data)
     # fmt: on
 
     assert market_data.moving_average_oscillator(short=5, long=10) == TradeSignal.NONE
@@ -512,6 +581,7 @@ def test_mao_not_enough_historical_prices(market_context: MarketContext) -> None
         (Trade(0, Money(104.0), *dummy)), (Trade(0, Money(105.0), *dummy))
     ]
     market_data._cum_sums = [Decimal(0)] + build_cum_sums(market_data._trades)
+    start_new_tick(market_data)
     # fmt: on
 
     assert market_data.moving_average_oscillator(short=5, long=10) == TradeSignal.NONE
@@ -525,38 +595,46 @@ def test_mao_not_enough_historical_prices(market_context: MarketContext) -> None
         (Trade(0, Money(108.0), *dummy))
     ]
     market_data._cum_sums = [Decimal(0)] + build_cum_sums(market_data._trades)
+    start_new_tick(market_data)
     # fmt: on
 
     assert market_data.moving_average_oscillator(short=5, long=10) == TradeSignal.NONE
+
+
+# The oscillator compares a short and a long moving average. Until the long window
+# has filled, MarketData computes it from all the prices seen so far (see
+# moving_average_oscillator), so crossovers can fire during this warm-up. Expected
+# signals below include those warm-up crossovers.
+
+DUMMY = [0, 0, 0, 0, 0, 0, Side.BUY, Side.SELL]
+
+
+def trades_at(*prices: float) -> list[Trade]:
+    return [Trade(0, Money(price), *DUMMY) for price in prices]
+
+
+NONE, BUY, SELL = TradeSignal.NONE, TradeSignal.BUY, TradeSignal.SELL
+
+UPTREND = trades_at(
+    42.15, 42.35, 42.68, 42.93, 43.22, 43.61, 44.02, 44.35, 44.75, 45.22
+)
+DOWNTREND = trades_at(
+    58.92, 58.65, 58.35, 58.05, 57.75, 57.52, 57.28, 56.98, 56.72, 56.48
+)
+CHOPPY = trades_at(
+    88.45, 89.50, 87.85, 90.15, 88.35, 90.45, 89.05, 91.25, 89.75, 92.05
+)
 
 
 @pytest.mark.parametrize("fast, slow", [(i, i * 2) for i in range(1, 6)])
 def test_mao_uptrend(market_context: MarketContext, fast: int, slow: int) -> None:
     """
     Verify that moving_average_oscillator emits only NONE signals during a
-    sustained upward trend, avoiding premature BUY signals.
+    sustained upward trend, as the short average stays above the long one.
     """
     _, market_data = market_context
-    dummy = [0, 0, 0, 0, 0, 0, Side.BUY, Side.SELL]
-    # fmt: off
-    upward_trend = [
-        (Trade(0, Money(42.15), *dummy)), (Trade(0, Money(42.35), *dummy)), 
-        (Trade(0, Money(42.68), *dummy)), (Trade(0, Money(42.93), *dummy)), 
-        (Trade(0, Money(43.22), *dummy)), (Trade(0, Money(43.61), *dummy)), 
-        (Trade(0, Money(44.02), *dummy)), (Trade(0, Money(44.35), *dummy)), 
-        (Trade(0, Money(44.75), *dummy)), (Trade(0, Money(45.22), *dummy))
-    ]
-    uptrend_cum_sums = build_cum_sums(upward_trend)
-    # fmt: on
-    trading_signals = []
 
-    for i in range(len(upward_trend)):
-        market_data._trades.append(upward_trend[i])
-        market_data._cum_sums.append(uptrend_cum_sums[i])
-        market_data._mao_window_cache.clear()
-        trading_signals.append(market_data.moving_average_oscillator(fast, slow))
-
-    assert trading_signals == [TradeSignal.NONE for i in range(10)]
+    assert mao_signals(market_data, UPTREND, fast, slow) == [NONE] * 10
 
 
 @pytest.mark.parametrize("fast, slow", [(i, i * 2) for i in range(1, 6)])
@@ -566,200 +644,91 @@ def test_mao_downtrend(market_context: MarketContext, fast: int, slow: int) -> N
     sustained downward trend, avoiding premature SELL signals.
     """
     _, market_data = market_context
-    dummy = [0, 0, 0, 0, 0, 0, Side.BUY, Side.SELL]
-    # fmt: off
-    downward_trend = [
-        (Trade(0, Money(58.92), *dummy)), (Trade(0, Money(58.65), *dummy)), 
-        (Trade(0, Money(58.35), *dummy)), (Trade(0, Money(58.05), *dummy)), 
-        (Trade(0, Money(57.75), *dummy)), (Trade(0, Money(57.52), *dummy)),
-        (Trade(0, Money(57.28), *dummy)), (Trade(0, Money(56.98), *dummy)), 
-        (Trade(0, Money(56.72), *dummy)), (Trade(0, Money(56.48), *dummy))
-    ]
-    downtrend_cum_sums = build_cum_sums(downward_trend)
-    # fmt: on
-    trading_signals = []
 
-    for i in range(len(downward_trend)):
-        market_data._trades.append(downward_trend[i])
-        market_data._cum_sums.append(downtrend_cum_sums[i])
-        market_data._mao_window_cache.clear()
-        trading_signals.append(market_data.moving_average_oscillator(fast, slow))
-
-    assert trading_signals == [TradeSignal.NONE for i in range(10)]
+    assert mao_signals(market_data, DOWNTREND, fast, slow) == [NONE] * 10
 
 
-# def test_mao_bull_trap(market_context: MarketContext) -> None:
-# """
-# Verify that moving_average_oscillator detects a bull trap by issuing a SELL
-# signal after a failed upward breakout.
-# """
-# _, market_data = market_context
-# dummy = [0, 0, 0, 0, 0, 0, Side.BUY, Side.SELL]
-# fmt: off
-# bull_trap = [
-# (Trade(0, Money(49.20), *dummy)), (Trade(0, Money(49.82), *dummy)),
-# (Trade(0, Money(50.48), *dummy)), (Trade(0, Money(51.22), *dummy)),
-# (Trade(0, Money(52.10), *dummy)), (Trade(0, Money(52.45), *dummy)),
-# (Trade(0, Money(51.85), *dummy)), (Trade(0, Money(50.98), *dummy)),
-# (Trade(0, Money(50.15), *dummy)), (Trade(0, Money(49.25), *dummy))
-# ]
-# bull_trap_cum_sums = build_cum_sums(bull_trap)
-# expected_result = [
-# TradeSignal.NONE, TradeSignal.NONE, TradeSignal.NONE, TradeSignal.NONE,
-# TradeSignal.NONE, TradeSignal.NONE, TradeSignal.SELL, TradeSignal.NONE,
-# TradeSignal.NONE, TradeSignal.NONE
-# ]
-# fmt: on
-# trading_signals = []
-#
-# for i in range(len(bull_trap)):
-# market_data._trades.append(bull_trap[i])
-# market_data._cum_sums.append(bull_trap_cum_sums[i])
-# market_data._mao_window_cache.clear()
-# trading_signals.append(market_data.moving_average_oscillator(1, 2))
-#
-# assert trading_signals == expected_result
-
-
-@pytest.mark.parametrize("fast, slow", [(i, i * 2) for i in range(2, 6)])
-def test_mao_choppy(market_context: MarketContext, fast: int, slow: int) -> None:
+def test_mao_bull_trap(market_context: MarketContext) -> None:
     """
-    Verify that moving_average_oscillator suppresses signals in choppy market
-    conditions when using longer window lengths.
+    Verify that moving_average_oscillator detects a bull trap by issuing a SELL
+    signal after a failed upward breakout.
     """
     _, market_data = market_context
-    dummy = [0, 0, 0, 0, 0, 0, Side.BUY, Side.SELL]
+    bull_trap = trades_at(
+        49.20, 49.82, 50.48, 51.22, 52.10, 52.45, 51.85, 50.98, 50.15, 49.25
+    )
+
+    expected = [NONE, NONE, NONE, NONE, NONE, NONE, SELL, NONE, NONE, NONE]
+    assert mao_signals(market_data, bull_trap, 1, 2) == expected
+
+
+@pytest.mark.parametrize(
+    "fast, slow, expected",
+    [
+        (2, 4, [NONE] * 10),
+        # Warm-up: with only 5 prices the long window holds all of them, and the
+        # short (3) and long (5) averages cross twice before the long window fills.
+        (3, 6, [NONE, NONE, NONE, NONE, SELL, BUY, NONE, NONE, NONE, NONE]),
+        (4, 8, [NONE] * 10),
+        (5, 10, [NONE] * 10),
+    ],
+)
+def test_mao_choppy(
+    market_context: MarketContext, fast: int, slow: int, expected: list[TradeSignal]
+) -> None:
+    """
+    Verify that moving_average_oscillator suppresses signals in choppy market
+    conditions when using longer window lengths, apart from warm-up crossovers.
+    """
+    _, market_data = market_context
+
+    assert mao_signals(market_data, CHOPPY, fast, slow) == expected
+
+
+def test_mao_choppy_short_windows(market_context: MarketContext) -> None:
+    """
+    Verify that moving_average_oscillator produces frequent BUY and SELL signals
+    in choppy markets when using very short window lengths.
+    """
+    _, market_data = market_context
+
+    expected = [NONE, NONE, SELL, BUY, SELL, BUY, SELL, BUY, SELL, BUY]
+    assert mao_signals(market_data, CHOPPY, 1, 2) == expected
+
+
+def test_mao_v_recovery(market_context: MarketContext) -> None:
+    """
+    Verify that moving_average_oscillator issues a BUY signal during a sharp
+    V-shaped recovery after a sustained decline.
+    """
+    _, market_data = market_context
+    v_recovery = trades_at(
+        55.80, 54.68, 53.42, 52.15, 51.78, 52.88, 54.68, 56.78, 59.85, 62.38
+    )
+
+    expected = [NONE, NONE, NONE, NONE, NONE, NONE, BUY, NONE, NONE, NONE]
+    assert mao_signals(market_data, v_recovery, 2, 5) == expected
+
+
+def test_mao_sideways(market_context: MarketContext) -> None:
+    """
+    Verify that moving_average_oscillator produces mostly NONE signals in a
+    sideways market, with occasional BUY and SELL signals from minor crossovers.
+    """
+    _, market_data = market_context
     # fmt: off
-    choppy = [
-        (Trade(0, Money(88.45), *dummy)), (Trade(0, Money(89.50), *dummy)),
-        (Trade(0, Money(87.85), *dummy)), (Trade(0, Money(90.15), *dummy)),
-        (Trade(0, Money(88.35), *dummy)), (Trade(0, Money(90.45), *dummy)),
-        (Trade(0, Money(89.05), *dummy)), (Trade(0, Money(91.25), *dummy)),
-        (Trade(0, Money(89.75), *dummy)), (Trade(0, Money(92.05), *dummy))
+    sideways = trades_at(
+        76.45, 76.52, 76.38, 76.48, 76.55, 76.42, 76.51, 76.48, 76.39, 76.46,
+        76.53, 76.41, 76.49, 76.52, 76.44, 76.50, 76.47, 76.43, 76.51, 76.48,
+        76.45, 76.52, 76.46, 76.49, 76.48, 76.44, 76.51, 76.47, 76.50, 76.46,
+    )
+    expected = [
+        # Ticks 0-16: warm-up (the 17-tick long window is not yet full)
+        NONE, NONE, NONE, NONE, SELL, BUY, NONE, SELL, NONE, NONE,
+        NONE, BUY, NONE, NONE, NONE, NONE, SELL,
+        # Ticks 17-29: both windows full
+        NONE, BUY, SELL, BUY, NONE, NONE, NONE, NONE, SELL, NONE, NONE, BUY, SELL,
     ]
-    choppy_cum_sums = build_cum_sums(choppy)
     # fmt: on
-    trading_signals = []
 
-    for i in range(len(choppy)):
-        market_data._trades.append(choppy[i])
-        market_data._cum_sums.append(choppy_cum_sums[i])
-        market_data._mao_window_cache.clear()
-        trading_signals.append(market_data.moving_average_oscillator(fast, slow))
-
-    assert trading_signals == [TradeSignal.NONE for i in range(10)]
-
-
-# def test_mao_choppy_short_windows(market_context: MarketContext) -> None:
-# """
-# Verify that moving_average_oscillator produces frequent BUY and SELL signals
-# in choppy markets when using very short window lengths.
-# """
-# _, market_data = market_context
-# dummy = [0, 0, 0, 0, 0, 0, Side.BUY, Side.SELL]
-# fmt: off
-# choppy = [
-# (Trade(0, Money(88.45), *dummy)), (Trade(0, Money(89.50), *dummy)),
-# (Trade(0, Money(87.85), *dummy)), (Trade(0, Money(90.15), *dummy)),
-# (Trade(0, Money(88.35), *dummy)), (Trade(0, Money(90.45), *dummy)),
-# (Trade(0, Money(89.05), *dummy)), (Trade(0, Money(91.25), *dummy)),
-# (Trade(0, Money(89.75), *dummy)), (Trade(0, Money(92.05), *dummy))
-# ]
-# choppy_cum_sums = build_cum_sums(choppy)
-# expected_results = [
-# TradeSignal.NONE, TradeSignal.NONE, TradeSignal.SELL, TradeSignal.BUY,
-# TradeSignal.SELL, TradeSignal.BUY, TradeSignal.SELL, TradeSignal.BUY,
-# TradeSignal.SELL, TradeSignal.BUY
-# ]
-# fmt: on
-# trading_signals = []
-#
-# for i in range(len(choppy)):
-# market_data._trades.append(choppy[i])
-# market_data._cum_sums.append(choppy_cum_sums[i])
-# market_data._mao_window_cache.clear()
-# trading_signals.append(market_data.moving_average_oscillator(1, 2))
-#
-# assert trading_signals == expected_results
-
-
-# def test_mao_v_recovery(market_context: MarketContext) -> None:
-# """
-# Verify that moving_average_oscillator issues a BUY signal during a sharp
-# V-shaped recovery after a sustained decline.
-# """
-# _, market_data = market_context
-# dummy = [0, 0, 0, 0, 0, 0, Side.BUY, Side.SELL]
-# fmt: off
-# v_recovery = [
-# (Trade(0, Money(55.80), *dummy)), (Trade(0, Money(54.68), *dummy)),
-# (Trade(0, Money(53.42), *dummy)), (Trade(0, Money(52.15), *dummy)),
-# (Trade(0, Money(51.78), *dummy)), (Trade(0, Money(52.88), *dummy)),
-# (Trade(0, Money(54.68), *dummy)), (Trade(0, Money(56.78), *dummy)),
-# (Trade(0, Money(59.85), *dummy)), (Trade(0, Money(62.38), *dummy))
-# ]
-# v_recovery_cum_sums = build_cum_sums(v_recovery)
-# expected_result = [
-# TradeSignal.NONE, TradeSignal.NONE, TradeSignal.NONE, TradeSignal.NONE,
-# TradeSignal.NONE, TradeSignal.NONE, TradeSignal.BUY, TradeSignal.NONE,
-# TradeSignal.NONE, TradeSignal.NONE
-# ]
-# fmt: on
-# trading_signals = []
-#
-# for i in range(len(v_recovery)):
-# market_data._trades.append(v_recovery[i])
-# market_data._cum_sums.append(v_recovery_cum_sums[i])
-# market_data._mao_window_cache.clear()
-# trading_signals.append(market_data.moving_average_oscillator(2, 5))
-#
-# assert trading_signals == expected_result
-
-
-# def test_mao_sideways(market_context: MarketContext) -> None:
-# """
-# Verify that moving_average_oscillator produces mostly NONE signals in a
-# sideways market, with occasional BUY and SELL signals from minor crossovers.
-# """
-# _, market_data = market_context
-# dummy = [0, 0, 0, 0, 0, 0, Side.BUY, Side.SELL]
-# fmt: off
-# sideways = [
-# (Trade(0, Money(76.45), *dummy)), (Trade(0, Money(76.52), *dummy)),
-# (Trade(0, Money(76.38), *dummy)), (Trade(0, Money(76.48), *dummy)),
-# (Trade(0, Money(76.55), *dummy)), (Trade(0, Money(76.42), *dummy)),
-# (Trade(0, Money(76.51), *dummy)), (Trade(0, Money(76.48), *dummy)),
-# (Trade(0, Money(76.39), *dummy)), (Trade(0, Money(76.46), *dummy)),
-# (Trade(0, Money(76.53), *dummy)), (Trade(0, Money(76.41), *dummy)),
-# (Trade(0, Money(76.49), *dummy)), (Trade(0, Money(76.52), *dummy)),
-# (Trade(0, Money(76.44), *dummy)), (Trade(0, Money(76.50), *dummy)),
-# (Trade(0, Money(76.47), *dummy)), (Trade(0, Money(76.43), *dummy)),
-# (Trade(0, Money(76.51), *dummy)), (Trade(0, Money(76.48), *dummy)),
-# (Trade(0, Money(76.45), *dummy)), (Trade(0, Money(76.52), *dummy)),
-# (Trade(0, Money(76.46), *dummy)), (Trade(0, Money(76.49), *dummy)),
-# (Trade(0, Money(76.48), *dummy)), (Trade(0, Money(76.44), *dummy)),
-# (Trade(0, Money(76.51), *dummy)), (Trade(0, Money(76.47), *dummy)),
-# (Trade(0, Money(76.50), *dummy)), (Trade(0, Money(76.46), *dummy))
-# ]
-# sideways_cum_sums = build_cum_sums(sideways)
-# expected_result = [
-# TradeSignal.NONE, TradeSignal.NONE, TradeSignal.NONE, TradeSignal.NONE,
-# TradeSignal.NONE, TradeSignal.NONE, TradeSignal.NONE, TradeSignal.NONE,
-# TradeSignal.NONE, TradeSignal.NONE, TradeSignal.NONE, TradeSignal.NONE,
-# TradeSignal.NONE, TradeSignal.NONE, TradeSignal.NONE, TradeSignal.NONE,
-# TradeSignal.NONE, TradeSignal.NONE, TradeSignal.BUY, TradeSignal.SELL,
-# TradeSignal.BUY, TradeSignal.NONE, TradeSignal.NONE, TradeSignal.NONE,
-# TradeSignal.NONE, TradeSignal.SELL, TradeSignal.NONE, TradeSignal.NONE,
-# TradeSignal.BUY, TradeSignal.SELL
-# ]
-# fmt: on
-#
-# trading_signals = []
-#
-# for i in range(len(sideways)):
-# market_data._trades.append(sideways[i])
-# market_data._cum_sums.append(sideways_cum_sums[i])
-# market_data._mao_window_cache.clear()
-# trading_signals.append(market_data.moving_average_oscillator(3, 17))
-#
-# assert trading_signals == expected_result
+    assert mao_signals(market_data, sideways, 3, 17) == expected

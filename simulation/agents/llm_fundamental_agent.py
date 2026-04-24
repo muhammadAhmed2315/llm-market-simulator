@@ -123,7 +123,7 @@ class LLMFundamentalAgent(Agent):
             price = mu_spread - d
             while (
                 price < settings.MONEY_QUANTIZATION_TEMPLATE
-            ):  # matches their reflection loop
+            ):  # redraw until the buy price is at least one cent
                 d = Decimal(random.expovariate(self.lambda_limit))
                 price = mu_spread - d
         else:
@@ -131,7 +131,7 @@ class LLMFundamentalAgent(Agent):
 
         return Money(price)
 
-    @override  # TODO: Update `news` to be float instead of NewsEvent
+    @override
     def decide(
         self,
         market_data: MarketData,

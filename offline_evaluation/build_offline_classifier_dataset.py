@@ -3,9 +3,12 @@ Build the offline classifier dataset from rule-based fundamental-agent states.
 
 The script runs one baseline-style simulation, logs each active fundamental
 agent's classifier inputs (current_estimate, best_ask, best_bid, x_market and
-the derived market_buy / market_sell thresholds) to raw.csv, writes the run
-settings to config.json, and then creates a balanced 500.csv with 100 random
-examples of each of the five action labels. The rule-based step-4 outcome is
+the derived market_buy / market_sell thresholds) to `CONFIG.output`, writes the
+run settings next to it as `<output name>.config.json`, and then creates a
+balanced sample with `balanced_sample_size_per_action` random examples of each
+of the five action labels. The committed datasets were built this way:
+test_panel/raw.csv -> 500.csv (100 per action) and lora_training/raw_1_000.csv
+-> val_1_000.csv (200 per action). The rule-based step-4 outcome is
 treated as ground truth, so the resulting panel can be used for offline
 prompt-variant evaluation and for the LoRA SFT pipeline without any further
 order-book interaction.
@@ -235,8 +238,9 @@ class StateCsvLogger:
     Thread-safe CSV writer used by the fundamental-agent logging hook.
 
     FundamentalAgent calls this object whenever it has a classifier state to log.
-    Decisions are made in worker threads, so writes are guarded by a lock and the
-    file is flushed regularly enough to watch long runs progress.
+    Writes are guarded by a lock in case decide() runs in worker threads (as it does
+    when LLM agents are present), and the file is flushed regularly enough to watch
+    long runs progress.
     """
 
     def __init__(self, path: Path, run_id: int, progress_every: int):
@@ -277,7 +281,7 @@ class StateCsvLogger:
         """
 
         with self._lock:
-            # Fundamental agents decide in worker threads, so writes need a lock.
+            # decide() may run in worker threads, so writes need a lock.
             self._writer.writerow({"run_id": self.run_id, **row})
             self.rows_written += 1
             self._file.flush()

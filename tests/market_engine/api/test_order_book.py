@@ -552,3 +552,30 @@ def test_market_orders_alternating_sides_with_spread(market: OrderBook) -> None:
     assert len(sell_trades) == 1
     assert sell_trades[0].price == Money(95)
     assert sell_trades[0].volume == 20
+
+
+# ==============================
+# DISPLAY TESTS
+# ==============================
+def test_str_lists_resting_orders(market: OrderBook) -> None:
+    """
+    Verify that printing a non-empty book shows each resting order's size, price and
+    ID on the correct side.
+    """
+    bid = LimitOrder(3, Money(49), Side.BUY, 0, 1)
+    ask = LimitOrder(2, Money(51), Side.SELL, 0, 2)
+    market.place_order(bid)
+    market.place_order(ask)
+
+    text = str(market)
+
+    assert f"3 @ $49.00 ({bid.id})" in text
+    assert f"2 @ $51.00 ({ask.id})" in text
+
+
+def test_str_empty_book(market: OrderBook) -> None:
+    """Verify that printing an empty book shows the headers without raising."""
+    text = str(market)
+
+    assert "Buy Orders" in text
+    assert "Sell Orders" in text

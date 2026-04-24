@@ -1,14 +1,16 @@
 import re
 from abc import ABC, abstractmethod
 from functools import lru_cache
-from typing import Type
+from typing import Literal, Type
 
 from pydantic import BaseModel
 
 
 class BaseLLMClient(ABC):
     @abstractmethod
-    def generate(self, prompt: str, schema: Type[BaseModel]) -> Type[BaseModel] | bool:
+    def generate(
+        self, prompt: str, schema: Type[BaseModel]
+    ) -> BaseModel | Literal[False]:
         """
         Generate a structured response from the LLM and validate it against `schema`.
 

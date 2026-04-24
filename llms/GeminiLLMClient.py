@@ -1,8 +1,8 @@
 import os
 import random
 import time
-import threading  # Added threading
-from typing import Type
+import threading
+from typing import Literal, Type
 
 from dotenv import load_dotenv
 from google import genai
@@ -17,6 +17,13 @@ load_dotenv()
 # Variables stored here are isolated to the specific thread accessing them.
 thread_local = threading.local()
 
+# Seconds to wait for one API reply before the attempt counts as failed and is retried.
+REQUEST_TIMEOUT_SECONDS = 60
+
+# Retry jitter uses its own generator so a failed API call doesn't consume numbers
+# from the simulation's seeded `random` stream.
+_jitter_rng = random.Random()
+
 
 class GeminiLLMClient(BaseLLMClient):
     def __init__(
@@ -26,6 +33,15 @@ class GeminiLLMClient(BaseLLMClient):
     ):
         self.model = model
         self.max_retries = max_retries
+        # Fail when the client is built, with a clear message, rather than with a
+        # KeyError inside the first API call mid-run.
+        self._project = os.environ.get("GOOGLE_CLOUD_PROJECT")
+        if not self._project:
+            raise RuntimeError(
+                "GOOGLE_CLOUD_PROJECT is not set. Copy .env.example to .env and set it, "
+                "or export it in the environment."
+            )
+        self._location = os.environ.get("GOOGLE_CLOUD_LOCATION", "us-central1")
 
     def _get_client(self) -> genai.Client:
         # Check if the current thread already has an initialized client
@@ -33,12 +49,15 @@ class GeminiLLMClient(BaseLLMClient):
             # Initialize exactly ONCE per thread
             thread_local.client = genai.Client(
                 vertexai=True,
-                project=os.environ["GOOGLE_CLOUD_PROJECT"],
-                location=os.environ.get("GOOGLE_CLOUD_LOCATION", "us-central1"),
+                project=self._project,
+                location=self._location,
+                http_options=types.HttpOptions(timeout=REQUEST_TIMEOUT_SECONDS * 1000),
             )
         return thread_local.client
 
-    def generate(self, prompt: str, schema: Type[BaseModel]) -> Type[BaseModel] | bool:
+    def generate(
+        self, prompt: str, schema: Type[BaseModel]
+    ) -> BaseModel | Literal[False]:
         prompt += f" Return ONLY a valid JSON in the format: {self._get_schema_as_string(schema)}"
 
         # Get the dedicated client for this specific thread
@@ -66,20 +85,22 @@ class GeminiLLMClient(BaseLLMClient):
 
             except Exception as e:
                 print(f"API request failed: {e}")
-                # Keep the jitter, it prevents the 4 threads from syncing up
-                time.sleep((2**i) + random.uniform(0, 1))
+                # Back off before the next attempt (not after the last one). The jitter
+                # stops the agent threads retrying in lockstep.
+                if i < self.max_retries - 1:
+                    time.sleep((2**i) + _jitter_rng.uniform(0, 1))
                 continue
 
         # If we exhausted retries and still have no response
         if response is None:
             return False
 
-        # Extract the raw JSON object from the response text
+        # Extract the raw JSON object from the response text (an empty reply has no
+        # text, which is treated like a reply with no JSON in it)
         try:
-            clean = self._extract_json(response.text)
-        except (ValueError, AttributeError):
-            if response is not None:
-                print(f"Failed to extract JSON. Raw text: {response.text}")
+            clean = self._extract_json(response.text or "")
+        except ValueError:
+            print(f"Failed to extract JSON. Raw text: {response.text}")
             return False
 
         # Try to parse the JSON into the target Pydantic model

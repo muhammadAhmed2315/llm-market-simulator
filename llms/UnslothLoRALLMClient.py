@@ -6,7 +6,7 @@ import time
 import warnings
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Type
+from typing import Any, Literal, Type
 
 from pydantic import BaseModel, ValidationError
 
@@ -128,7 +128,7 @@ class UnslothLoRALLMClient(BaseLLMClient):
         cls,
         schema: Type[BaseModel],
         response_text: str,
-    ) -> BaseModel | bool:
+    ) -> BaseModel | Literal[False]:
         action = cls._parse_action(response_text)
         if action is None:
             print(f"Unsloth LoRA returned no action. Raw response: {response_text!r}")
@@ -246,7 +246,9 @@ class UnslothLoRALLMClient(BaseLLMClient):
                     request.result = False
                     request.event.set()
 
-    def generate(self, prompt: str, schema: Type[BaseModel]) -> Type[BaseModel] | bool:
+    def generate(
+        self, prompt: str, schema: Type[BaseModel]
+    ) -> BaseModel | Literal[False]:
         cls = type(self)
         request = _BatchRequest(
             prompt=prompt,

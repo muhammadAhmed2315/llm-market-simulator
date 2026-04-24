@@ -1,15 +1,13 @@
-# High-level loop:
-# 1. Increment time step t -> t + 1
-# 2. Generate news (possibly) and update all fundamental agents' p_f
-# 3. Determine which agents are active this step
-# 4. Iterate over those agents (in a random order)
-#    - Agent observes the current order book and last price
-#    - Agent decides
-#    - Agent submits the order
-#    - Immediately process it in the order book
-# 5. End timestep, record closing price, returns, etc.
+"""
+The simulation loop: coordinates the agents, order book, news and statistics.
+
+Each tick, every agent decides from the market state at the start of the tick (so no
+agent sees another agent's order from the same tick). The submitted orders are then
+shuffled and executed one at a time against the order book, and the closing price is
+recorded. Simulation.run lists the exact steps.
+"""
+
 import random
-import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
 from typing import Callable
@@ -108,8 +106,7 @@ class Simulation:
             isinstance(a, LLMFundamentalAgent) for a in self.agents.values()
         )
 
-        # Create empty order queue (.append and .popleft)
-        # TODO: Maybe make this a dataclass
+        # Orders submitted this tick: shuffled, then executed in that order
         order_queue: list[OrderBase] = []
 
         # Unique (short, long) MAO windows in use across the technical agent population
@@ -130,11 +127,14 @@ class Simulation:
 
         # Main simulation loop. Each tick:
         #   1. Pull the news event scheduled for this tick (if any).
-        #   2. Run every agent's decide() in parallel via a ThreadPoolExecutor and
-        #      collect the resulting orders.
+        #   2. Run every agent's decide() and collect the resulting orders: in a
+        #      thread pool when LLM agents are present (their decide() waits on
+        #      network calls), otherwise sequentially.
         #   3. Shuffle the order queue so submission order doesn't leak agent-iteration
         #      order into the book.
-        #   4. Execute orders sequentially against the book; record the closing price
+        #   4. Record this tick's MAO crossover signals.
+        #   5. Execute orders one at a time against the book (first cancelling a
+        #      fundamental agent's previous resting order), record the closing price,
         #      and advance the clock.
         for i in range(steps):
             if i % 500 == 0:
@@ -189,8 +189,6 @@ class Simulation:
                         short=short, long=long, timestamp=self.clock
                     )
 
-            # TODO: Consider using a queue instead (though orders are shuffled); maybe
-            #       could just replace with a stack
             for order in order_queue:
                 owner = self.agents[order.agent_id]
 
@@ -217,23 +215,7 @@ class Simulation:
                 timestamp=i, price=self.market_data.current_price
             )
 
-            if self.clock % 100 == 0:
-                # bid side
-                bid_side_volume = 0
-                for key in self.order_book._bid_depth._volume_map:
-                    bid_side_volume += self.order_book._bid_depth.get_volume(key)
-
-                # ask side
-                ask_side_volume = 0
-                for key in self.order_book._ask_depth._volume_map:
-                    ask_side_volume += self.order_book._ask_depth.get_volume(key)
-
             order_queue.clear()
-
-            # if i > 0 and i % 50 == 0:
-            # print(f"Rate limit pause at tick {i}...")
-            # time.sleep(30)
-
             self.clock += 1
 
             # Publish an event to let MarketData know that the simulation has moved to
@@ -303,17 +285,15 @@ class Simulation:
         """
         news_times = self._generate_news_times(steps)
         res = []
-        for time in news_times:
+        for news_time in news_times:
             value = self.news.event_generator()
-            res.append(NewsEvent(time, value))
+            res.append(NewsEvent(news_time, value))
         return res
 
     # ====================
     # == EVENT HANDLERS ==
     # ====================
     def _on_trade(self, event: TradeExecuted) -> None:
-        # print("Executing trade...")
-
         trade = event.trade
         if trade.maker_side == Side.BUY:
             buyer = self.agents[trade.maker_agent_id]
