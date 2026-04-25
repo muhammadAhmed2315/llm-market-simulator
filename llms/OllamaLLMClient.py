@@ -1,9 +1,12 @@
+import logging
 from typing import Literal, Type
 
 import ollama
 from pydantic import BaseModel, ValidationError
 
 from llms.BaseLLMClient import BaseLLMClient
+
+logger = logging.getLogger(__name__)
 
 
 class OllamaLLMClient(BaseLLMClient):
@@ -30,7 +33,7 @@ class OllamaLLMClient(BaseLLMClient):
 
         for i in range(self.max_retries):
             if i > 0:
-                print(f"Retrying {i}/{self.max_retries}")
+                logger.warning("Retrying (%d/%d)", i, self.max_retries)
             # Send the prompt to the local Ollama model
             response = self._client.chat(
                 model=self.model,

@@ -13,7 +13,5 @@
       "short": 100,
       "long": 200
     }
-  ],
-  "llm_client_type": "gemini",
-  "llm_model": "gemma-4-e4b-it"
+  ]
 }

@@ -15,5 +15,6 @@
     }
   ],
   "llm_client_type": "gemini",
-  "llm_model": "gemini-3.1-flash-lite-preview"
+  "llm_model": "gemini-3.1-flash-lite-preview",
+  "prompt_variant": "exp4_decontextualised"
 }

@@ -45,10 +45,10 @@ class Money:
             raise TypeError("Money cannot be constructed from bool")
 
         if not isinstance(amount, Decimal):
-            if isinstance(amount, float):
-                amount = Decimal.from_float(amount)
-            else:
-                amount = Decimal(amount)
+            # A float is converted via its shortest repr (2.675 -> Decimal("2.675")),
+            # not its exact binary value (2.67499999...), the same way __mul__ and
+            # __truediv__ convert float scalars, so Money(2.675) == Money(1) * 2.675.
+            amount = Decimal(str(amount)) if isinstance(amount, float) else Decimal(amount)
 
         if not amount.is_finite():
             raise ValueError("Money amount must be finite (not NaN or Infinity)")

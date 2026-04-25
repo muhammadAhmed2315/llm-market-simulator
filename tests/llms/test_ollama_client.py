@@ -57,3 +57,13 @@ def test_server_down_raises_instead_of_abstaining(monkeypatch) -> None:
 
     with pytest.raises(ConnectionError):
         client.generate("prompt", MarketActionResponse)
+
+
+def test_retries_are_logged_as_warnings(monkeypatch, caplog) -> None:
+    """Verify that retries are reported through logging (not print), once per retry."""
+    client = make_client(monkeypatch, lambda **_: fake_reply("no json here"))
+
+    with caplog.at_level("WARNING", logger="llms.OllamaLLMClient"):
+        client.generate("prompt", MarketActionResponse)
+
+    assert [r.getMessage() for r in caplog.records] == ["Retrying (1/3)", "Retrying (2/3)"]

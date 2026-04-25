@@ -1,3 +1,4 @@
+import logging
 import os
 import random
 import time
@@ -12,6 +13,8 @@ from pydantic import BaseModel, ValidationError
 from llms.BaseLLMClient import BaseLLMClient
 
 load_dotenv()
+
+logger = logging.getLogger(__name__)
 
 # Create a thread-local storage object.
 # Variables stored here are isolated to the specific thread accessing them.
@@ -66,7 +69,7 @@ class GeminiLLMClient(BaseLLMClient):
         response = None
         for i in range(self.max_retries):
             if i > 0:
-                print(f"Retrying ({i}/{self.max_retries})")
+                logger.warning("Retrying (%d/%d)", i, self.max_retries)
 
             try:
                 response = client.models.generate_content(
@@ -84,7 +87,7 @@ class GeminiLLMClient(BaseLLMClient):
                 break
 
             except Exception as e:
-                print(f"API request failed: {e}")
+                logger.warning("API request failed: %s", e)
                 # Back off before the next attempt (not after the last one). The jitter
                 # stops the agent threads retrying in lockstep.
                 if i < self.max_retries - 1:
@@ -100,12 +103,12 @@ class GeminiLLMClient(BaseLLMClient):
         try:
             clean = self._extract_json(response.text or "")
         except ValueError:
-            print(f"Failed to extract JSON. Raw text: {response.text}")
+            logger.warning("Failed to extract JSON. Raw text: %r", response.text)
             return False
 
         # Try to parse the JSON into the target Pydantic model
         try:
             return schema.model_validate_json(clean)
         except ValidationError as e:
-            print(f"Validation Error: {e}")
+            logger.warning("Reply failed schema validation: %s", e)
             return False

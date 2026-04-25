@@ -15,5 +15,6 @@
     }
   ],
   "llm_client_type": "ollama",
-  "llm_model": "gemma4:e4b"
+  "llm_model": "gemma4:e4b",
+  "prompt_variant": "exp2_precomputed_thresholds"
 }

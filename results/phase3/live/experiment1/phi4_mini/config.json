@@ -15,5 +15,6 @@
     }
   ],
   "llm_client_type": "ollama",
-  "llm_model": "phi4-mini"
+  "llm_model": "phi4-mini",
+  "prompt_variant": "exp1_financial_formula"
 }

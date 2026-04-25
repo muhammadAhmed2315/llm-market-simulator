@@ -15,5 +15,6 @@
     }
   ],
   "llm_client_type": "ollama",
-  "llm_model": "phi4-mini:3.8b"
+  "llm_model": "phi4-mini:3.8b",
+  "prompt_variant": "exp3_structured_few_shot"
 }

@@ -320,9 +320,10 @@ class OrderBook:
             self._event_bus.publish(
                 BBOUpdated(self._get_best_bid_view(), self._get_best_ask_view())
             )
-            self._event_bus.publish(
-                VolumeUpdated(self._bid_depth.to_view(), self._ask_depth.to_view())
-            )
+            if settings.PUBLISH_ORDER_BOOK_DEPTH:
+                self._event_bus.publish(
+                    VolumeUpdated(self._bid_depth.to_view(), self._ask_depth.to_view())
+                )
 
     def __str__(self) -> str:
         COL_WIDTH = 35

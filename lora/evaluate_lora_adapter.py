@@ -90,6 +90,11 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument("--max-new-tokens", type=int, default=32)
     parser.add_argument("--row-limit", type=int, default=None)
     parser.add_argument("--progress-every", type=int, default=25)
+    parser.add_argument(
+        "--overwrite",
+        action="store_true",
+        help="replace an existing output CSV and summary instead of stopping",
+    )
     return parser
 
 
@@ -273,6 +278,16 @@ def apply_chat_template(tokenizer: Any, prompt: str) -> str:
 def main() -> None:
     args = build_arg_parser().parse_args()
 
+    # Check before loading the model, so a mistake costs seconds rather than a full
+    # evaluation. The default output path is a committed result.
+    summary_path = args.output_csv.with_suffix(".summary.md")
+    existing = [str(p) for p in (args.output_csv, summary_path) if p.exists()]
+    if existing and not args.overwrite:
+        raise FileExistsError(
+            f"Refusing to overwrite {', '.join(existing)}. "
+            "Pass a different --output-csv, or --overwrite."
+        )
+
     # Import Unsloth before Transformers so its patches are applied.
     from unsloth import FastLanguageModel
 
@@ -339,8 +354,6 @@ def main() -> None:
 
     elapsed = time.perf_counter() - started
     write_results(args.output_csv, results)
-
-    summary_path = args.output_csv.with_suffix(".summary.md")
     write_summary(summary_path, results, elapsed)
 
     valid = sum(row["is_valid"] for row in results)

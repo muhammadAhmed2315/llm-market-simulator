@@ -15,5 +15,6 @@
     }
   ],
   "llm_client_type": "ollama",
-  "llm_model": "qwen3.5:9b"
+  "llm_model": "qwen3.5:9b",
+  "prompt_variant": "exp3_structured_few_shot"
 }

@@ -1,5 +1,6 @@
 import csv
 import json
+import logging
 import os
 import random
 import sys
@@ -23,6 +24,7 @@ LLM_CLIENTS = {
 }
 from simulation.agents.fundamental_agent import FundamentalAgent
 from simulation.agents.llm_fundamental_agent import LLMFundamentalAgent
+from simulation.agents.llm_prompts import PROMPT_VARIANTS, get_prompt_variant
 from simulation.agents.technical_agent import TechnicalAgent
 from simulation.simulation import NewsConfig, Simulation
 from simulation.simulation_stats import (
@@ -55,7 +57,7 @@ def build_simulation(batch: dict) -> Simulation:
     for _ in range(batch["n_fundamental"]):
         simulation.add_agent(
             FundamentalAgent(
-                p_active=Decimal(0.15),
+                p_active=Decimal("0.15"),
                 initial_p_f=Decimal(random.uniform(20.0, 25.0)),
                 sigma_delta_p_f=0.2,
                 x_opinion=Decimal(random.uniform(0.01, 0.1)),
@@ -71,14 +73,14 @@ def build_simulation(batch: dict) -> Simulation:
         client_kwargs = {"model": llm_model} if llm_model is not None else {}
         simulation.add_agent(
             LLMFundamentalAgent(
-                p_active=Decimal(0.15),
+                p_active=Decimal("0.15"),
                 initial_p_f=Decimal(random.uniform(20.0, 25.0)),
                 sigma_delta_p_f=0.2,
                 x_opinion=Decimal(random.uniform(0.01, 0.1)),
                 x_market=Decimal(random.uniform(0.005, 0.25)),
                 lambda_limit=3,
                 llm_client=llm_client_cls(**client_kwargs),
-                prompt_variant=batch.get("prompt_variant", "exp1_financial_formula"),
+                prompt_variant=batch["prompt_variant"],
             )
         )
 
@@ -96,6 +98,22 @@ def build_simulation(batch: dict) -> Simulation:
             )
 
     return simulation
+
+
+def validate_batch(batch: dict) -> None:
+    """
+    Reject a batch with LLM agents but no valid `prompt_variant`, before any run starts.
+    There is deliberately no default: the variant decides which experiment a run
+    belongs to, so it must be recorded in the batch (and therefore in config.json).
+    """
+    if batch["n_llm_fundamental"] == 0:
+        return
+    if "prompt_variant" not in batch:
+        raise ValueError(
+            "Batch has LLM agents but no 'prompt_variant'. Set it to one of: "
+            f"{sorted(PROMPT_VARIANTS)}"
+        )
+    get_prompt_variant(batch["prompt_variant"])  # raises ValueError if unknown
 
 
 def main(batch: dict) -> None:
@@ -121,6 +139,14 @@ def main(batch: dict) -> None:
         writer.writerow(["tick", "n_active"])
         for tick in sorted(simulation.stats.technical_agent_activity):
             writer.writerow([tick, simulation.stats.technical_agent_activity[tick]])
+
+    # Every tick is written, including ticks with no trades (volume 0)
+    volume_path = f"{base_dir}/{batch['index']}_trading_volume.csv"
+    with open(volume_path, "w", newline="") as f:
+        writer = csv.writer(f)
+        writer.writerow(["tick", "volume"])
+        for tick in range(batch["n_ticks"]):
+            writer.writerow([tick, simulation.stats.trading_volume.get(tick, 0)])
 
     buy_path = f"{base_dir}/{batch['index']}_mao_buy_signals.csv"
     with open(buy_path, "w", newline="") as f:
@@ -188,7 +214,7 @@ def run_with_retries(batch: dict) -> None:
 #   "llm_client_type": "ollama" | "gemini" | "unsloth_lora",
 #   "llm_model": "<model name>",
 #   "prompt_variant": one of simulation/agents/llm_prompts.py's PROMPT_VARIANTS
-#                     (default "exp1_financial_formula").
+#                     (required: there is no default).
 BATCHES = [
     {
         "n_runs": 2,
@@ -206,6 +232,15 @@ BATCHES = [
 
 
 if __name__ == "__main__":
+    # Library code logs problems (e.g. LLM retries) through `logging`; show warnings
+    # and above with a timestamp. Progress messages are plain prints.
+    logging.basicConfig(
+        level=logging.WARNING,
+        format="%(asctime)s | %(levelname)s | %(name)s | %(message)s",
+    )
+    for batch in BATCHES:
+        validate_batch(batch)
+
     expanded = [
         {**batch, "index": i} for batch in BATCHES for i in range(batch["n_runs"])
     ]

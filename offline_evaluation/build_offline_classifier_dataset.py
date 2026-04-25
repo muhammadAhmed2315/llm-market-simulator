@@ -14,6 +14,7 @@ prompt-variant evaluation and for the LoRA SFT pipeline without any further
 order-book interaction.
 """
 
+import argparse
 import csv
 import json
 import random
@@ -353,14 +354,29 @@ def build_simulation(
     return simulation
 
 
-def main(config: StateLoggingConfig = CONFIG) -> None:
+def main(config: StateLoggingConfig = CONFIG, overwrite: bool = False) -> None:
     """
     Run the full offline dataset build.
 
-    This creates the output directory, writes config.json, runs the simulation to
-    produce raw.csv, closes the logger, builds the balanced 500.csv, and prints a
-    short summary of what was written.
+    This creates the output directory, writes the run config, runs the simulation
+    to produce the raw states file, closes the logger, builds the balanced sample,
+    and prints a short summary of what was written.
+
+    The committed datasets back the dissertation's results, so the build refuses
+    to replace existing output files unless `overwrite` is True.
     """
+
+    outputs = [
+        config.output,
+        config.output.with_suffix(".config.json"),
+        config.output.parent / config.balanced_sample_output_name,
+    ]
+    existing = [str(path) for path in outputs if path.exists()]
+    if existing and not overwrite:
+        raise FileExistsError(
+            f"Refusing to overwrite {', '.join(existing)}. Change CONFIG.output and "
+            "CONFIG.balanced_sample_output_name, or pass --overwrite."
+        )
 
     config.output.parent.mkdir(parents=True, exist_ok=True)
     # Write this before the run so a crashed run still leaves its settings behind.
@@ -402,4 +418,10 @@ def main(config: StateLoggingConfig = CONFIG) -> None:
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument(
+        "--overwrite",
+        action="store_true",
+        help="replace existing output files instead of stopping",
+    )
+    main(overwrite=parser.parse_args().overwrite)

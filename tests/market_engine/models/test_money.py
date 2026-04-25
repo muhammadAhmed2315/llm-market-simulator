@@ -128,6 +128,15 @@ def test_mul_money_and_float() -> None:
     assert float(10.05) * Money(20) == Money(201)
 
 
+def test_float_constructor_matches_float_multiplication() -> None:
+    """
+    A float is converted the same way whether it is passed to the constructor or used
+    as a multiplier: via its decimal repr, so 2.675 rounds half-even to $2.68 (its
+    exact binary value, 2.67499999..., would round down to $2.67).
+    """
+    assert Money(2.675) == Money(1) * 2.675 == Money("2.68")
+
+
 def test_mul_money_and_others() -> None:
     """Multiplication with non-integer or Money operands raises TypeError."""
     with pytest.raises(TypeError):

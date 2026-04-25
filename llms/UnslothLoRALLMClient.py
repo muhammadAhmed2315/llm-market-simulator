@@ -1,5 +1,6 @@
-import json
 import copy
+import json
+import logging
 import re
 import threading
 import time
@@ -11,6 +12,8 @@ from typing import Any, Literal, Type
 from pydantic import BaseModel, ValidationError
 
 from llms.BaseLLMClient import BaseLLMClient
+
+logger = logging.getLogger(__name__)
 
 
 warnings.filterwarnings(
@@ -131,15 +134,17 @@ class UnslothLoRALLMClient(BaseLLMClient):
     ) -> BaseModel | Literal[False]:
         action = cls._parse_action(response_text)
         if action is None:
-            print(f"Unsloth LoRA returned no action. Raw response: {response_text!r}")
+            logger.warning("Unsloth LoRA returned no action. Raw response: %r", response_text)
             return False
 
         try:
             return schema.model_validate({"action": action})
         except ValidationError as exc:
-            print(
-                "Unsloth LoRA returned invalid action "
-                f"{action!r}. Raw response: {response_text!r}. Error: {exc}"
+            logger.warning(
+                "Unsloth LoRA returned invalid action %r. Raw response: %r. Error: %s",
+                action,
+                response_text,
+                exc,
             )
             return False
 
@@ -194,7 +199,7 @@ class UnslothLoRALLMClient(BaseLLMClient):
                     generation_config=generation_config,
                 )
         except Exception as exc:
-            print(f"Unsloth LoRA generation failed: {exc}")
+            logger.warning("Unsloth LoRA generation failed: %s", exc)
             for request in requests:
                 request.result = False
                 request.event.set()
@@ -241,7 +246,7 @@ class UnslothLoRALLMClient(BaseLLMClient):
                     max_new_tokens=max_new_tokens,
                 )
             except Exception as exc:
-                print(f"Unsloth LoRA batch processing failed: {exc}")
+                logger.warning("Unsloth LoRA batch processing failed: %s", exc)
                 for request in requests:
                     request.result = False
                     request.event.set()

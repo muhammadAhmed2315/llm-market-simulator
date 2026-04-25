@@ -15,5 +15,6 @@
     }
   ],
   "llm_client_type": "ollama",
-  "llm_model": "llama3.2:3b"
+  "llm_model": "llama3.2:3b",
+  "prompt_variant": "exp2_precomputed_thresholds"
 }

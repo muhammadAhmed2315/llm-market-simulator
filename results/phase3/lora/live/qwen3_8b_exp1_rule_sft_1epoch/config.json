@@ -17,5 +17,6 @@
     }
   ],
   "llm_client_type": "unsloth_lora",
-  "llm_model": "lora/adapters/qwen3_8b_exp1_rule_sft_1epoch"
+  "llm_model": "lora/adapters/qwen3_8b_exp1_rule_sft_1epoch",
+  "prompt_variant": "exp1_financial_formula"
 }

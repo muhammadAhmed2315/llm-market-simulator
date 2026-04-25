@@ -15,5 +15,6 @@
     }
   ],
   "llm_client_type": "ollama",
-  "llm_model": "qwen3.5:4b"
+  "llm_model": "qwen3.5:4b",
+  "prompt_variant": "exp1_financial_formula"
 }

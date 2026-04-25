@@ -1,7 +1,11 @@
+from dataclasses import replace
+
 import pytest
 
+from config import settings as _settings
 from market_engine.api.order_book import OrderBook
 from utils.events.event_bus import EventBus
+from utils.events.event_types import BBOUpdated, VolumeUpdated
 from utils.models.money import Money
 from utils.models.order import LimitOrder, MarketOrder
 from utils.models.side import Side
@@ -552,6 +556,37 @@ def test_market_orders_alternating_sides_with_spread(market: OrderBook) -> None:
     assert len(sell_trades) == 1
     assert sell_trades[0].price == Money(95)
     assert sell_trades[0].volume == 20
+
+
+# ==============================
+# EVENT TESTS
+# ==============================
+@pytest.mark.parametrize(
+    "publish_depth, expected_events",
+    [(False, [BBOUpdated]), (True, [BBOUpdated, VolumeUpdated])],
+)
+def test_cancel_order_respects_depth_publishing_flag(
+    monkeypatch: pytest.MonkeyPatch, publish_depth: bool, expected_events: list
+) -> None:
+    """
+    Verify that cancelling an order publishes VolumeUpdated only when
+    PUBLISH_ORDER_BOOK_DEPTH is on, the same as place_order does.
+    """
+    monkeypatch.setattr(
+        "market_engine.api.order_book.settings",
+        replace(_settings, PUBLISH_ORDER_BOOK_DEPTH=publish_depth),
+    )
+    event_bus = EventBus()
+    market = OrderBook(event_bus)
+    order = LimitOrder(5, Money(50), Side.BUY, 0, "A")
+    market.place_order(order)
+
+    published = []
+    for event_type in (BBOUpdated, VolumeUpdated):
+        event_bus.subscribe(event_type, lambda event: published.append(type(event)))
+    market.cancel_order(order.id)
+
+    assert published == expected_events
 
 
 # ==============================

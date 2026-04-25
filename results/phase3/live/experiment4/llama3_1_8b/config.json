@@ -15,5 +15,6 @@
     }
   ],
   "llm_client_type": "ollama",
-  "llm_model": "llama3.1:8b"
+  "llm_model": "llama3.1:8b",
+  "prompt_variant": "exp4_decontextualised"
 }
