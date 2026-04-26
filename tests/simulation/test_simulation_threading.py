@@ -88,3 +88,30 @@ def test_rule_based_run_uses_no_pool(counting_executor) -> None:
     simulation.run(50)
 
     assert counting_executor.created == 0
+
+
+class FlakyLLMClient:
+    """Fails (returns False) on every other call, otherwise answers ABSTAIN."""
+
+    def __init__(self, model: str | None = None):
+        self.calls = 0
+
+    def generate(self, prompt, schema):
+        self.calls += 1
+        return False if self.calls % 2 == 0 else schema(action="ABSTAIN")
+
+
+def test_llm_run_writes_failure_counts(monkeypatch, tmp_path) -> None:
+    """
+    Verify that an LLM run writes <index>_llm_failures.csv with one row per tick, and
+    that failed calls show up in it.
+    """
+    monkeypatch.setitem(app.LLM_CLIENTS, "fake", FlakyLLMClient)
+    batch = {**llm_batch(n_llm=5), "n_runs": 1, "n_ticks": 50, "base_dir": str(tmp_path)}
+
+    app.main(batch)
+
+    lines = (tmp_path / "0_llm_failures.csv").read_text().splitlines()
+    assert lines[0] == "tick,failures"
+    assert len(lines) == 1 + 50
+    assert sum(int(line.split(",")[1]) for line in lines[1:]) > 0

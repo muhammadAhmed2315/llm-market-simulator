@@ -148,6 +148,15 @@ def main(batch: dict) -> None:
         for tick in range(batch["n_ticks"]):
             writer.writerow([tick, simulation.stats.trading_volume.get(tick, 0)])
 
+    # LLM calls with no usable answer (also counted as ABSTAIN in the decisions table)
+    if batch["n_llm_fundamental"] > 0:
+        failures_path = f"{base_dir}/{batch['index']}_llm_failures.csv"
+        with open(failures_path, "w", newline="") as f:
+            writer = csv.writer(f)
+            writer.writerow(["tick", "failures"])
+            for tick in range(batch["n_ticks"]):
+                writer.writerow([tick, simulation.stats.llm_failures.get(tick, 0)])
+
     buy_path = f"{base_dir}/{batch['index']}_mao_buy_signals.csv"
     with open(buy_path, "w", newline="") as f:
         writer = csv.writer(f)

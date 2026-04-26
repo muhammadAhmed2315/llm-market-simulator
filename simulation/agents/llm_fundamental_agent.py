@@ -200,8 +200,11 @@ class LLMFundamentalAgent(Agent):
         )
 
         if not response:
-            # LLM call failed — active but no trade placed.
+            # No usable answer after the client's retries: active but no trade placed.
+            # Still recorded as ABSTAIN, as in the saved runs, and also counted as a
+            # failure so the two can be told apart.
             stats.record_decision(agent_class, "ABSTAIN")
+            stats.record_llm_failure(market_data.now)
             return
 
         limit_buy_price = self._compute_limit_price(mu_spread, TradeSignal.BUY)

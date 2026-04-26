@@ -32,7 +32,7 @@ All six variant folders are present (`experiment1`, `experiment2`, `experiment3`
 |---|---|---:|---:|
 | E4 | `gemini-3.1-flash-lite-preview` | 1 | 0.2% |
 
-All other 59,999 responses are valid. Valid rate is `100.0%` for every (model, variant) cell except E4/Gemini at `99.8%`. The six-variant panel is complete and usable without exclusions.
+All other 29,999 responses are valid. Valid rate is `100.0%` for every (model, variant) cell except E4/Gemini at `99.8%`. The six-variant panel is complete and usable without exclusions.
 
 ## 2. Core Metrics
 

@@ -1,3 +1,4 @@
+import threading
 from collections import defaultdict
 from typing import NamedTuple
 
@@ -33,12 +34,22 @@ class PriceTick(NamedTuple):
 
 class SimulationStats:
     def __init__(self):
+        # In LLM runs, agents record decisions and LLM failures from worker threads.
+        # `count += 1` is a read, an add and a write, so without a lock two threads
+        # could read the same value and one update would be lost. Everything else is
+        # recorded by the main thread only.
+        self._lock = threading.Lock()
+
         self.closing_prices: list[PriceTick] = []
 
         # <timestep, number of technical agents active>
         self.technical_agent_activity: dict[int, int] = defaultdict(int)
         # <timestep, number of orders placed (trading volume)>
         self.trading_volume: dict[int, int] = defaultdict(int)
+        # <timestep, number of LLM calls that returned no usable answer>. These are
+        # also recorded as ABSTAIN in decision_counts (so the decision tables keep
+        # their meaning); this counter lets failures be told apart from real abstains.
+        self.llm_failures: dict[int, int] = defaultdict(int)
 
         # <(short, long), [timesteps  fired]>
         self.mao_buy_signals: dict[tuple[int, int], list[int]] = defaultdict(list)
@@ -69,12 +80,17 @@ class SimulationStats:
     def record_trading_volume(self, timestamp: int, volume: int) -> None:
         self.trading_volume[timestamp] += volume
 
+    def record_llm_failure(self, timestamp: int) -> None:
+        with self._lock:
+            self.llm_failures[timestamp] += 1
+
     def record_decision(self, agent_class: str, action: str) -> None:
         if action not in DECISION_ACTIONS:
             raise ValueError(
                 f"Unknown decision action {action!r}; expected one of {DECISION_ACTIONS}"
             )
-        self.decision_counts[agent_class][action] += 1
+        with self._lock:
+            self.decision_counts[agent_class][action] += 1
 
     def decision_summary_markdown(self, title: str | None = None) -> str:
         """Render `decision_counts` as a markdown table.

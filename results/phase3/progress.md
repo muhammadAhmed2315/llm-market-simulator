@@ -32,7 +32,7 @@ To validate the experimental framework itself before testing SLMs, the simulatio
 
 Rather than replacing the entire agent with an LLM, the approach taken here is surgical: only the fundamental agent's order-type decision (step 4 of 4 in the `decide()` method) is replaced by the LLM. The remaining steps — news incorporation, activation checks, herding adjustment, and limit price computation — remain rule-based. This isolates the variable under test to a single, well-defined decision point with five possible outcomes (MARKET_BUY, MARKET_SELL, LIMIT_BUY, LIMIT_SELL, ABSTAIN), making it possible to directly compare LLM decisions against the rule-based logic they replace.
 
-The technical agent is left entirely rule-based. Its decision points are purely mechanical (moving average crossover signals, profit-taking thresholds), so replacing them with an LLM in a rule-following test would be trivially easy and not informative. The technical agent becomes interesting in an open-ended experiment (Experiment 4), where instead of following explicit crossover rules, the LLM would be given recent price history and asked whether it sees a trend reversal.
+The technical agent is left entirely rule-based. Its decision points are purely mechanical (moving average crossover signals, profit-taking thresholds), so replacing them with an LLM in a rule-following test would be trivially easy and not informative.
 
 ### Experimental Progression
 
@@ -118,7 +118,7 @@ The decision to test multiple families at overlapping sizes was driven by early 
 | Configuration         | Runs | MarketBuy | LimitBuy | MarketSell | LimitSell | Abstain | Total Active | Buy:Sell Ratio |
 | --------------------- | ---: | --------: | -------: | ---------: | --------: | ------: | -----------: | -------------- |
 | ABM-Only (rule-based) |    5 |     4,608 |   30,272 |      3,827 |    32,458 |   3,884 |       71,165 | ~1:1.04        |
-| Gemini-3.1-Flash-Lite |    1 |       831 |    5,797 |        675 |     6,806 |   1,045 |       14,109 | ~0.88:1        |
+| Gemini-3.1-Flash-Lite |    5 |     4,297 |   31,021 |      3,532 |    31,236 |   4,946 |       70,086 | ~1.02:1        |
 
 Both baselines produced realistic, mean-reverting price dynamics with continuous volatility throughout all 1,000 ticks. The rule-based baseline had roughly even buy/sell splits, and the Gemini model closely replicated this balance.
 
@@ -183,7 +183,7 @@ Where `market_buy_threshold = best_ask x (1 + x_market)` and `market_sell_thresh
 
 | Model                 | Family    |  Size | Runs | Active Orders | Total Sells | Market Orders | Market Outcome       |
 | --------------------- | --------- | ----: | ---: | ------------: | ----------: | ------------: | -------------------- |
-| Gemini-3.1-Flash-Lite | Google    | Large |    1 |        12,086 |       6,428 |         1,229 | **Working**          |
+| Gemini-3.1-Flash-Lite | Google    | Large |    5 |        62,034 |      30,391 |         6,920 | **Working**          |
 | Gemma4:e4b            | Google    |    4B |    5 |         1,157 |           0 |            97 | **Dead** (collapsed) |
 | Gemma4:e2b            | Google    |    2B |    5 |        47,387 |      13,862 |             0 | Dead (no trades)     |
 | Phi4-mini             | Microsoft |  3.8B |    5 |        19,388 |       1,283 |             0 | Dead (no trades)     |
@@ -317,7 +317,7 @@ The prompt was rewritten to eliminate every financial cue:
 - **Labels:** `MARKET_BUY / LIMIT_BUY / ABSTAIN / LIMIT_SELL / MARKET_SELL` → `STRONG_UP / WEAK_UP / NEUTRAL / WEAK_DOWN / STRONG_DOWN`.
 - **Rules:** stripped of any mention of buying, selling, estimates, or stocks — pure value-vs-boundary comparisons.
 
-The Pydantic schema was updated to the new label set, and an internal `_ACTION_MAP` translates the model's response back to the original action names before the order is placed. The LLM therefore never sees the financial vocabulary, but the order-placing behaviour downstream is unchanged.
+The Pydantic schema was updated to the new label set, and an internal `ABSTRACT_ACTION_MAP` translates the model's response back to the original action names before the order is placed. The LLM therefore never sees the financial vocabulary, but the order-placing behaviour downstream is unchanged.
 
 Everything else (agent configuration, number of runs, seeds, temperature, pre-computed thresholds) is identical to Experiment 2. The structured few-shot examples from Experiment 3 were dropped — they reintroduced anchoring effects (see Exp 3 finding 5), and the goal here was to isolate the relabelling, not compound it with scaffolding changes.
 
@@ -327,14 +327,16 @@ Everything else (agent configuration, number of runs, seeds, temperature, pre-co
 | --------------------- | --------- | ----: | ---: | ------------: | ----------: | ------------: | -------------------------- |
 | Gemini-3.1-Flash-Lite | Google    | Large |    5 |        71,199 |      36,461 |         8,259 | **Working**                |
 | Phi4-mini             | Microsoft |  3.8B |    5 |        66,968 |      22,932 |             0 | Dead (no market orders)    |
-| Qwen2.5:7b            | Alibaba   |    7B |    5 |        61,765 |      24,384 |           127 | **Working (weak)**         |
-| Gemma4:e4b            | Google    |    4B |    5 |        28,271 |       8,478 |           688 | **Working**                |
-| Llama3.1:8b           | Meta      |    8B |    5 |        15,499 |       4,332 |         1,696 | **Working**                |
+| Qwen2.5:7b            | Alibaba   |    7B |    5 |        61,765 |      24,384 |           127 | Dead (0/5 runs pass gate)  |
+| Gemma4:e4b            | Google    |    4B |    5 |        28,271 |       8,478 |           688 | Dead (1/5 runs pass gate)  |
+| Llama3.1:8b           | Meta      |    8B |    5 |        15,499 |       4,332 |         1,696 | Dead (1/5 runs pass gate)  |
 | Qwen3.5:9b            | Alibaba   |    9B |    5 |           898 |          29 |           213 | Dead                       |
 | Llama3.2:3b           | Meta      |    3B |    5 |           839 |         250 |           336 | Dead (low activity)        |
 | Qwen3.5:4b            | Alibaba   |    4B |    5 |           273 |          14 |           238 | Dead                       |
 | Qwen3:8b              | Alibaba   |    8B |    5 |           269 |         194 |           210 | Dead (low activity)        |
 | Gemma4:e2b            | Google    |    2B |    5 |             3 |           0 |             0 | Dead (complete abstention) |
+
+*Market Outcome follows the liveness gate (`results/phase3/live/liveness_gate_sensitivity.md`), applied after this write-up: Gemma4:e4b and Llama3.1:8b pass it in 1 of 5 runs and Qwen2.5:7b in none, so all three are classed as Dead, as in the dissertation. Their gains in activity and sells described below stand, but where the findings and comparison call these markets "working", read "much more active, but not live".*
 
 ### Key Findings
 

@@ -75,10 +75,22 @@ def test_limit_sell_places_a_limit_order():
     assert isinstance(order, LimitOrder) and order.side == Side.SELL
 
 
-def test_failed_llm_call_counts_as_abstain():
+def test_failed_llm_call_counts_as_abstain_and_as_a_failure():
+    """
+    A failed call is still an ABSTAIN in the decision table (as in the saved runs),
+    and is also counted as a failure at the current tick.
+    """
     stats = SimulationStats()
     assert make_agent(FakeClient(None)).decide(market(), None, stats) is None
     assert stats.decision_counts["LLMFundamentalAgent"]["ABSTAIN"] == 1
+    assert stats.llm_failures == {7: 1}
+
+
+def test_chosen_abstain_is_not_a_failure():
+    stats = SimulationStats()
+    make_agent(FakeClient("ABSTAIN")).decide(market(), None, stats)
+    assert stats.decision_counts["LLMFundamentalAgent"]["ABSTAIN"] == 1
+    assert stats.llm_failures == {}
 
 
 def test_empty_ask_side_falls_back_to_last_trade_price():
