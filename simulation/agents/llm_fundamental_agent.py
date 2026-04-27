@@ -2,11 +2,13 @@ import random
 from decimal import Decimal
 from typing import TYPE_CHECKING, override
 
-from config import settings
 from llms.BaseLLMClient import BaseLLMClient
 from market_engine.api.market_data import MarketData
 from simulation.agents.agent import Agent
-from simulation.agents.fundamental_agent import resolve_best_quotes
+from simulation.agents.fundamental_agent import (
+    compute_limit_price,
+    resolve_best_quotes,
+)
 from simulation.agents.llm_prompts import PromptInputs, get_prompt_variant
 from simulation.news_event import NewsEvent
 from utils.models.money import Money
@@ -53,7 +55,7 @@ class LLMFundamentalAgent(Agent):
         x_market: Decimal,
         lambda_limit: float,
         llm_client: BaseLLMClient,
-        prompt_variant: str = "exp1_financial_formula",
+        prompt_variant: str,
     ):
         super().__init__()
         self.p_active = p_active
@@ -104,32 +106,6 @@ class LLMFundamentalAgent(Agent):
                 timestamp=timestamp,
                 agent_id=agent_id,
             )
-
-    def _compute_limit_price(
-        self, mu_spread: Decimal, order_type: TradeSignal
-    ) -> Money:
-        """
-        Compute the price for a limit order using a shifted exponential distribution,
-        as described in the paper.
-        """
-
-        if order_type == TradeSignal.NONE:
-            raise ValueError("order_type cannot be TradeSignal.NONE")
-
-        # exponential distance
-        d = Decimal(random.expovariate(self.lambda_limit))
-
-        if order_type == TradeSignal.BUY:
-            price = mu_spread - d
-            while (
-                price < settings.MONEY_QUANTIZATION_TEMPLATE
-            ):  # redraw until the buy price is at least one cent
-                d = Decimal(random.expovariate(self.lambda_limit))
-                price = mu_spread - d
-        else:
-            price = mu_spread + d
-
-        return Money(price)
 
     @override
     def decide(
@@ -207,8 +183,8 @@ class LLMFundamentalAgent(Agent):
             stats.record_llm_failure(market_data.now)
             return
 
-        limit_buy_price = self._compute_limit_price(mu_spread, TradeSignal.BUY)
-        limit_sell_price = self._compute_limit_price(mu_spread, TradeSignal.SELL)
+        limit_buy_price = compute_limit_price(mu_spread, TradeSignal.BUY, self.lambda_limit)
+        limit_sell_price = compute_limit_price(mu_spread, TradeSignal.SELL, self.lambda_limit)
 
         action = self._prompt_variant.to_action(response.action)
         stats.record_decision(agent_class, action)

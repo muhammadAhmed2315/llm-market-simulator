@@ -47,19 +47,17 @@ class UnslothLoRALLMClient(BaseLLMClient):
     _pending: list[_BatchRequest] = []
     _processor_scheduled = False
 
+    # Generation and batching settings. One processor thread serves every client's
+    # requests, so these are shared by all agents rather than set per client.
+    MAX_NEW_TOKENS = 32
+    MAX_SEQ_LENGTH = 1024
+    MAX_BATCH_SIZE = 16
+    BATCH_WAIT_SECONDS = 0.01
+
     def __init__(
-        self,
-        model: str = "lora/adapters/llama3_2_3b_exp1_rule_sft_1epoch",
-        max_new_tokens: int = 32,
-        max_seq_length: int = 1024,
-        max_batch_size: int = 16,
-        batch_wait_seconds: float = 0.01,
+        self, model: str = "lora/adapters/llama3_2_3b_exp1_rule_sft_1epoch"
     ):
         self.model = model
-        self.max_new_tokens = max_new_tokens
-        self.max_seq_length = max_seq_length
-        self.max_batch_size = max_batch_size
-        self.batch_wait_seconds = batch_wait_seconds
 
     @staticmethod
     def _resolve_model_path(model: str) -> str:
@@ -149,61 +147,51 @@ class UnslothLoRALLMClient(BaseLLMClient):
             return False
 
     @classmethod
-    def _apply_chat_template(cls, tokenizer: Any, prompt: str) -> str:
-        return tokenizer.apply_chat_template(
-            [{"role": "user", "content": prompt}],
-            tokenize=False,
-            add_generation_prompt=True,
-            enable_thinking=False,
-        )
-
-    @classmethod
     def _process_batch(
         cls,
         requests: list[_BatchRequest],
         *,
         model_name: str,
-        max_seq_length: int,
-        max_new_tokens: int,
     ) -> None:
-        model, tokenizer, device = cls._load_model(model_name, max_seq_length)
+        model, tokenizer, device = cls._load_model(model_name, cls.MAX_SEQ_LENGTH)
 
-        chat_prompts = [cls._apply_chat_template(tokenizer, request.prompt) for request in requests]
+        chat_prompts = [
+            tokenizer.apply_chat_template(
+                [{"role": "user", "content": request.prompt}],
+                tokenize=False,
+                add_generation_prompt=True,
+                enable_thinking=False,
+            )
+            for request in requests
+        ]
         inputs = tokenizer(
             chat_prompts,
             return_tensors="pt",
             padding=True,
             truncation=True,
-            max_length=max_seq_length,
+            max_length=cls.MAX_SEQ_LENGTH,
             add_special_tokens=False,
         ).to(device)
 
         input_width = inputs["input_ids"].shape[1]
 
-        try:
-            import torch
+        import torch
 
-            generation_config = copy.deepcopy(model.generation_config)
-            # Transformers warns when both `max_new_tokens` and the model's
-            # baked-in `max_length` are set. Use `max_length` directly here:
-            # it is defined as prompt length + generated tokens.
-            generation_config.max_length = input_width + max_new_tokens
-            generation_config.max_new_tokens = None
-            generation_config.do_sample = False
-            generation_config.pad_token_id = tokenizer.pad_token_id
-            generation_config.eos_token_id = tokenizer.eos_token_id
+        generation_config = copy.deepcopy(model.generation_config)
+        # Transformers warns when both `max_new_tokens` and the model's
+        # baked-in `max_length` are set. Use `max_length` directly here:
+        # it is defined as prompt length + generated tokens.
+        generation_config.max_length = input_width + cls.MAX_NEW_TOKENS
+        generation_config.max_new_tokens = None
+        generation_config.do_sample = False
+        generation_config.pad_token_id = tokenizer.pad_token_id
+        generation_config.eos_token_id = tokenizer.eos_token_id
 
-            with cls._generation_lock, torch.inference_mode():
-                generated = model.generate(
-                    **inputs,
-                    generation_config=generation_config,
-                )
-        except Exception as exc:
-            logger.warning("Unsloth LoRA generation failed: %s", exc)
-            for request in requests:
-                request.result = False
-                request.event.set()
-            return
+        with cls._generation_lock, torch.inference_mode():
+            generated = model.generate(
+                **inputs,
+                generation_config=generation_config,
+            )
 
         response_texts = tokenizer.batch_decode(
             generated[:, input_width:],
@@ -222,29 +210,20 @@ class UnslothLoRALLMClient(BaseLLMClient):
         cls,
         *,
         model_name: str,
-        max_seq_length: int,
-        max_new_tokens: int,
-        max_batch_size: int,
-        batch_wait_seconds: float,
     ) -> None:
-        time.sleep(batch_wait_seconds)
+        time.sleep(cls.BATCH_WAIT_SECONDS)
 
         while True:
             with cls._queue_lock:
-                requests = cls._pending[:max_batch_size]
-                del cls._pending[:max_batch_size]
+                requests = cls._pending[: cls.MAX_BATCH_SIZE]
+                del cls._pending[: cls.MAX_BATCH_SIZE]
 
                 if not requests:
                     cls._processor_scheduled = False
                     return
 
             try:
-                cls._process_batch(
-                    requests,
-                    model_name=model_name,
-                    max_seq_length=max_seq_length,
-                    max_new_tokens=max_new_tokens,
-                )
+                cls._process_batch(requests, model_name=model_name)
             except Exception as exc:
                 logger.warning("Unsloth LoRA batch processing failed: %s", exc)
                 for request in requests:
@@ -267,13 +246,7 @@ class UnslothLoRALLMClient(BaseLLMClient):
                 cls._processor_scheduled = True
                 processor = threading.Thread(
                     target=cls._batch_processor,
-                    kwargs={
-                        "model_name": self.model,
-                        "max_seq_length": self.max_seq_length,
-                        "max_new_tokens": self.max_new_tokens,
-                        "max_batch_size": self.max_batch_size,
-                        "batch_wait_seconds": self.batch_wait_seconds,
-                    },
+                    kwargs={"model_name": self.model},
                     daemon=True,
                 )
                 processor.start()

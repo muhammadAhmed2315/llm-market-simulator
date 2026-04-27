@@ -88,40 +88,26 @@ def apply_chat_template(tokenizer: Any, messages: list[dict[str, str]], *, add_g
     )
 
 
-def make_training_arguments(
-    *,
-    output_dir: Path,
-    epochs: float,
-    max_steps: int,
-    learning_rate: float,
-    per_device_train_batch_size: int,
-    gradient_accumulation_steps: int,
-    logging_steps: int,
-    eval_steps: int,
-    save_steps: int,
-    seed: int,
-    overwrite_output_dir: bool,
-    bf16: bool,
-) -> Any:
+def make_training_arguments(args: argparse.Namespace, bf16: bool) -> Any:
     from transformers import TrainingArguments
 
     kwargs: dict[str, Any] = {
-        "output_dir": str(output_dir),
-        "per_device_train_batch_size": per_device_train_batch_size,
-        "per_device_eval_batch_size": per_device_train_batch_size,
-        "gradient_accumulation_steps": gradient_accumulation_steps,
-        "learning_rate": learning_rate,
-        "num_train_epochs": epochs,
-        "max_steps": max_steps,
+        "output_dir": str(args.output_dir),
+        "per_device_train_batch_size": args.per_device_train_batch_size,
+        "per_device_eval_batch_size": args.per_device_train_batch_size,
+        "gradient_accumulation_steps": args.gradient_accumulation_steps,
+        "learning_rate": args.learning_rate,
+        "num_train_epochs": args.epochs,
+        "max_steps": args.max_steps,
         "warmup_ratio": 0.03,
-        "logging_steps": logging_steps,
-        "save_steps": save_steps,
-        "eval_steps": eval_steps,
+        "logging_steps": args.logging_steps,
+        "save_steps": args.save_steps,
+        "eval_steps": args.eval_steps,
         "save_total_limit": 2,
         "optim": "adamw_8bit",
         "weight_decay": 0.01,
         "lr_scheduler_type": "linear",
-        "seed": seed,
+        "seed": args.seed,
         "bf16": bf16,
         "fp16": not bf16,
         "report_to": "none",
@@ -131,7 +117,7 @@ def make_training_arguments(
     # versions. Support either so the same script works across cloud images.
     signature = inspect.signature(TrainingArguments.__init__)
     if "overwrite_output_dir" in signature.parameters:
-        kwargs["overwrite_output_dir"] = overwrite_output_dir
+        kwargs["overwrite_output_dir"] = args.overwrite_output_dir
     if "eval_strategy" in signature.parameters:
         kwargs["eval_strategy"] = "steps"
         kwargs["save_strategy"] = "steps"
@@ -247,20 +233,7 @@ def main() -> None:
     )
 
     bf16 = torch.cuda.is_available() and torch.cuda.is_bf16_supported()
-    training_args = make_training_arguments(
-        output_dir=args.output_dir,
-        epochs=args.epochs,
-        max_steps=args.max_steps,
-        learning_rate=args.learning_rate,
-        per_device_train_batch_size=args.per_device_train_batch_size,
-        gradient_accumulation_steps=args.gradient_accumulation_steps,
-        logging_steps=args.logging_steps,
-        eval_steps=args.eval_steps,
-        save_steps=args.save_steps,
-        seed=args.seed,
-        overwrite_output_dir=args.overwrite_output_dir,
-        bf16=bf16,
-    )
+    training_args = make_training_arguments(args, bf16)
 
     trainer_kwargs: dict[str, Any] = {
         "model": model,

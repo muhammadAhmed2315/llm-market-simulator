@@ -49,8 +49,6 @@ REQUIRED_COLUMNS = [
     "correct_action",
 ]
 
-PROMPT_VISIBLE_COLUMNS = REQUIRED_COLUMNS
-
 
 def render_exp1_prompt(row: dict[str, str]) -> str:
     """Render the Experiment 1 prompt (shared with the offline eval and live agent)."""
@@ -58,7 +56,7 @@ def render_exp1_prompt(row: dict[str, str]) -> str:
 
 
 def prompt_visible_key(row: dict[str, str]) -> tuple[str, ...]:
-    return tuple(row[column] for column in PROMPT_VISIBLE_COLUMNS)
+    return tuple(row[column] for column in REQUIRED_COLUMNS)
 
 
 def load_csv(path: Path) -> list[dict[str, str]]:

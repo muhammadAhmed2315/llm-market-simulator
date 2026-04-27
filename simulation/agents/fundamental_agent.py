@@ -15,7 +15,6 @@ if TYPE_CHECKING:
     from simulation.simulation_stats import SimulationStats
 
 
-StateLogger = Callable[[dict[str, str]], None]
 FOUR_DP = Decimal("0.0001")
 
 
@@ -40,6 +39,34 @@ def resolve_best_quotes(market_data: MarketData) -> tuple[Decimal, Decimal] | No
     best_ask = best_ask_raw.price.amount if best_ask_raw is not None else fallback.amount
     best_bid = best_bid_raw.price.amount if best_bid_raw is not None else fallback.amount
     return best_ask, best_bid
+
+
+def compute_limit_price(
+    mu_spread: Decimal, order_type: TradeSignal, lambda_limit: float
+) -> Money:
+    """
+    Compute the price for a limit order using a shifted exponential distribution,
+    as described in the paper. Shared by FundamentalAgent and LLMFundamentalAgent, so
+    both price their limit orders the same way.
+    """
+
+    if order_type == TradeSignal.NONE:
+        raise ValueError("order_type cannot be TradeSignal.NONE")
+
+    # exponential distance
+    d = Decimal(random.expovariate(lambda_limit))
+
+    if order_type == TradeSignal.BUY:
+        price = mu_spread - d
+        while (
+            price < settings.MONEY_QUANTIZATION_TEMPLATE
+        ):  # redraw until the buy price is at least one cent
+            d = Decimal(random.expovariate(lambda_limit))
+            price = mu_spread - d
+    else:
+        price = mu_spread + d
+
+    return Money(price)
 
 
 class FundamentalAgent(Agent):
@@ -106,7 +133,7 @@ class FundamentalAgent(Agent):
         x_opinion: Decimal,
         x_market: Decimal,
         lambda_limit: float,
-        state_logger: StateLogger | None = None,
+        state_logger: Callable[[dict[str, str]], None] | None = None,
     ):
         super().__init__()
         self.p_active = p_active
@@ -117,10 +144,6 @@ class FundamentalAgent(Agent):
         self.lambda_limit = lambda_limit
         self._resting_order_id: int | None = None
         self._state_logger = state_logger
-
-    @staticmethod
-    def _round_for_prompt(value: Decimal) -> Decimal:
-        return value.quantize(FOUR_DP)
 
     @staticmethod
     def _classify_logged_state(
@@ -144,32 +167,6 @@ class FundamentalAgent(Agent):
             correct_action = "ABSTAIN"
 
         return market_buy_threshold, market_sell_threshold, correct_action
-
-    def _compute_limit_price(
-        self, mu_spread: Decimal, order_type: TradeSignal
-    ) -> Money:
-        """
-        Compute the price for a limit order using a shifted exponential distribution,
-        as described in the paper.
-        """
-
-        if order_type == TradeSignal.NONE:
-            raise ValueError("order_type cannot be TradeSignal.NONE")
-
-        # exponential distance
-        d = Decimal(random.expovariate(self.lambda_limit))
-
-        if order_type == TradeSignal.BUY:
-            price = mu_spread - d
-            while (
-                price < settings.MONEY_QUANTIZATION_TEMPLATE
-            ):  # redraw until the buy price is at least one cent
-                d = Decimal(random.expovariate(self.lambda_limit))
-                price = mu_spread - d
-        else:
-            price = mu_spread + d
-
-        return Money(price)
 
     @override
     def decide(
@@ -227,10 +224,10 @@ class FundamentalAgent(Agent):
         # Decide order type
         current_estimate = self.p_f.amount
         if self._state_logger is not None:
-            logged_current_estimate = self._round_for_prompt(current_estimate)
-            logged_best_ask = self._round_for_prompt(best_ask)
-            logged_best_bid = self._round_for_prompt(best_bid)
-            logged_x_market = self._round_for_prompt(self.x_market)
+            logged_current_estimate = current_estimate.quantize(FOUR_DP)
+            logged_best_ask = best_ask.quantize(FOUR_DP)
+            logged_best_bid = best_bid.quantize(FOUR_DP)
+            logged_x_market = self.x_market.quantize(FOUR_DP)
             market_buy_threshold, market_sell_threshold, correct_action = (
                 self._classify_logged_state(
                     current_estimate=logged_current_estimate,
@@ -266,7 +263,9 @@ class FundamentalAgent(Agent):
                 stats.record_decision(agent_class, "LIMIT_BUY")
                 return LimitOrder(
                     size=settings.DEFAULT_ORDER_SIZE,
-                    price=self._compute_limit_price(mu_spread, TradeSignal.BUY),
+                    price=compute_limit_price(
+                        mu_spread, TradeSignal.BUY, self.lambda_limit
+                    ),
                     side=Side.BUY,
                     timestamp=market_data.now,
                     agent_id=self.id,
@@ -284,7 +283,9 @@ class FundamentalAgent(Agent):
                 stats.record_decision(agent_class, "LIMIT_SELL")
                 return LimitOrder(
                     size=settings.DEFAULT_ORDER_SIZE,
-                    price=self._compute_limit_price(mu_spread, TradeSignal.SELL),
+                    price=compute_limit_price(
+                        mu_spread, TradeSignal.SELL, self.lambda_limit
+                    ),
                     side=Side.SELL,
                     timestamp=market_data.now,
                     agent_id=self.id,

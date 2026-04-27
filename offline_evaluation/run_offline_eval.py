@@ -20,9 +20,7 @@ import sys
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
-from typing import Any, Callable
-
-from pydantic import BaseModel
+from typing import Any
 
 # Let the script run both as `python offline_evaluation/...` and from the repo root.
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -32,15 +30,6 @@ if str(PROJECT_ROOT) not in sys.path:
 from llms.GeminiLLMClient import GeminiLLMClient
 from llms.OllamaLLMClient import OllamaLLMClient
 from simulation.agents.llm_prompts import PROMPT_VARIANTS, PromptInputs, PromptVariant
-
-
-MARKET_ACTIONS = (
-    "MARKET_BUY",
-    "MARKET_SELL",
-    "LIMIT_BUY",
-    "LIMIT_SELL",
-    "ABSTAIN",
-)
 
 MODEL_BACKENDS = {
     "gemini-3.1-flash-lite-preview": "gemini",
@@ -172,45 +161,32 @@ def concise_error(error: Exception, max_length: int = 180) -> str:
 def evaluate_row(
     row: dict[str, str],
     *,
-    prompt_variant: str,
+    variant: PromptVariant,
     model: str,
     backend: str,
     client: Any,
-    schema: type[BaseModel],
-    render_prompt: Callable[[dict[str, str]], str],
-    action_map: dict[str, str] | None,
 ) -> dict[str, Any]:
-    prompt = render_prompt(row)
+    prompt = variant.render(PromptInputs.from_row(row))
     raw_model_action = ""
     predicted_action = ""
     is_valid = False
     error = ""
 
     try:
-        response = client.generate(prompt, schema)
+        response = client.generate(prompt, variant.schema)
     except Exception as exc:
         response = False
         error = concise_error(exc)
 
+    # Every client validates the reply against variant.schema before returning it,
+    # so a response that isn't False always holds one of the variant's labels.
     if response is False:
         if not error:
             error = "generate returned False"
     else:
-        raw_model_action = getattr(response, "action", "")
-        if not raw_model_action:
-            error = "response did not contain an action"
-        elif action_map is None:
-            predicted_action = raw_model_action
-            if predicted_action in MARKET_ACTIONS:
-                is_valid = True
-            else:
-                error = f"unexpected action {raw_model_action!r}"
-        else:
-            predicted_action = action_map.get(raw_model_action, "")
-            if predicted_action:
-                is_valid = True
-            else:
-                error = f"unexpected action {raw_model_action!r}"
+        raw_model_action = response.action
+        predicted_action = variant.to_action(raw_model_action)
+        is_valid = True
 
     is_correct = is_valid and predicted_action == row["correct_action"]
 
@@ -219,7 +195,7 @@ def evaluate_row(
         "run_id": row["run_id"],
         "tick": row["tick"],
         "agent_id": row["agent_id"],
-        "prompt_variant": prompt_variant,
+        "prompt_variant": variant.name,
         "model": model,
         "backend": backend,
         "current_estimate": row["current_estimate"],
@@ -261,9 +237,6 @@ def run_model_prompt(
     )
 
     client = make_client(model, backend)
-    schema = variant.schema
-    render_prompt = lambda row: variant.render(PromptInputs.from_row(row))
-    action_map = variant.action_map
 
     if backend == "gemini":
         parallel_workers = 1
@@ -275,13 +248,10 @@ def run_model_prompt(
         for index, row in enumerate(states, start=1):
             results[index - 1] = evaluate_row(
                 row,
-                prompt_variant=prompt_variant,
+                variant=variant,
                 model=model,
                 backend=backend,
                 client=client,
-                schema=schema,
-                render_prompt=render_prompt,
-                action_map=action_map,
             )
             print(
                 f"    {model} / {prompt_variant}: {index}/{len(states)} rows",
@@ -294,13 +264,10 @@ def run_model_prompt(
                 executor.submit(
                     evaluate_row,
                     row,
-                    prompt_variant=prompt_variant,
+                    variant=variant,
                     model=model,
                     backend=backend,
                     client=client,
-                    schema=schema,
-                    render_prompt=render_prompt,
-                    action_map=action_map,
                 ): idx
                 for idx, row in enumerate(states)
             }
@@ -344,7 +311,10 @@ def run_batch(batch: dict[str, Any]) -> None:
     )
 
     for prompt_variant in batch["prompt_variants"]:
-        if prompt_variant not in PROMPT_VARIANTS or prompt_variant not in VARIANT_FOLDERS:
+        if (
+            prompt_variant not in PROMPT_VARIANTS
+            or prompt_variant not in VARIANT_FOLDERS
+        ):
             raise ValueError(f"Unknown prompt variant {prompt_variant!r}")
 
     for model in batch["models"]:

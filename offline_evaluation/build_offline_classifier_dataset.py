@@ -24,7 +24,6 @@ import time
 from dataclasses import asdict, dataclass
 from decimal import Decimal
 from pathlib import Path
-from typing import Any
 
 import numpy as np
 
@@ -37,7 +36,6 @@ from config import settings
 from simulation.agents.fundamental_agent import FundamentalAgent
 from simulation.agents.technical_agent import TechnicalAgent
 from simulation.simulation import NewsConfig, Simulation
-
 
 CORRECT_ACTIONS = [
     "MARKET_BUY",
@@ -90,7 +88,9 @@ class StateLoggingConfig:
     n_ticks: int = 1_000
     n_fundamental: int = 100
     n_technical: int = 150
-    output: Path = PROJECT_ROOT / "classifier_datasets" / "lora_training" / "raw_1_000.csv"
+    output: Path = (
+        PROJECT_ROOT / "classifier_datasets" / "lora_training" / "raw_1_000.csv"
+    )
     progress_every: int = 100
 
     # Fundamental-agent parameter draws. These mirror the baseline experiment setup.
@@ -121,41 +121,6 @@ class StateLoggingConfig:
 CONFIG = StateLoggingConfig()
 
 
-def config_to_dict(config: StateLoggingConfig) -> dict[str, Any]:
-    """
-    Convert the run config into a JSON-friendly dictionary.
-
-    The dataclass contains a few values that JSON cannot encode directly, mainly
-    Path and Decimal instances. This keeps config.json readable while preserving
-    the exact settings used for the run.
-    """
-
-    def jsonable(value: Any) -> Any:
-        """
-        Recursively convert values that the stdlib JSON encoder does not handle.
-
-        Decimal values are written as strings so their displayed precision is not
-        changed by a float conversion. Paths are written as plain path strings.
-        """
-
-        # Keep config.json readable instead of dumping Python reprs.
-        if isinstance(value, Decimal):
-            return str(value)
-        if isinstance(value, Path):
-            # Relative to the repo root, so the config stays valid if the repo moves.
-            try:
-                return str(value.relative_to(PROJECT_ROOT))
-            except ValueError:
-                return str(value)
-        if isinstance(value, dict):
-            return {key: jsonable(item) for key, item in value.items()}
-        if isinstance(value, (list, tuple)):
-            return [jsonable(item) for item in value]
-        return value
-
-    return jsonable(asdict(config))
-
-
 def write_config(config: StateLoggingConfig) -> Path:
     """
     Write `<raw output name>.config.json` next to the raw output file (e.g.
@@ -166,9 +131,26 @@ def write_config(config: StateLoggingConfig) -> Path:
     is returned for the final status message.
     """
 
+    def jsonable(value: object) -> str:
+        """
+        Convert the values json cannot encode itself (json calls this only for those).
+
+        Decimals are written as strings, so their precision is not changed by a float
+        conversion. Paths are written relative to the repo root, so the config stays
+        valid if the repo moves.
+        """
+        if isinstance(value, Decimal):
+            return str(value)
+        if isinstance(value, Path):
+            try:
+                return str(value.relative_to(PROJECT_ROOT))
+            except ValueError:
+                return str(value)
+        raise TypeError(f"Cannot write {type(value).__name__} to config.json")
+
     config_path = config.output.with_suffix(".config.json")
     with config_path.open("w") as f:
-        json.dump(config_to_dict(config), f, indent=2)
+        json.dump(asdict(config), f, indent=2, default=jsonable)
         f.write("\n")
     return config_path
 
@@ -239,9 +221,9 @@ class StateCsvLogger:
     Thread-safe CSV writer used by the fundamental-agent logging hook.
 
     FundamentalAgent calls this object whenever it has a classifier state to log.
-    Writes are guarded by a lock in case decide() runs in worker threads (as it does
-    when LLM agents are present), and the file is flushed regularly enough to watch
-    long runs progress.
+    Writes are guarded by a lock in case decide() ever runs in worker threads (as it
+    does when LLM agents are present), and the file is flushed regularly enough to
+    watch long runs progress.
     """
 
     def __init__(self, path: Path, run_id: int, progress_every: int):
