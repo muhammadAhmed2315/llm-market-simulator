@@ -1,20 +1,19 @@
-"""Visualisations for the LoRA pilot runs.
+"""
+Visualisations for the LoRA pilot runs.
 
-Plots are saved under ``results/phase3/lora/figures/``. Style mirrors
-``analysis_scripts/phase2_figures.py``: matplotlib subplots on a white background, grid
-alpha=0.3, savefig followed by plt.show.
+Saves plots under `results/phase3/lora/figures/` using the same matplotlib style
+as `analysis_scripts/phase2_figures.py`.
 
 Data sources:
-- ``results/phase3/lora/live/<model>/{0..4}.csv`` — per-run closing
-  prices from 5 in-simulation runs of the LoRA-fine-tuned model.
-- ``results/phase3/lora/live/<model>/{0..4}_decisions.md`` — per-run
-  LLMFundamentalAgent decision counts (round-tripped via
-  ``simulation.simulation_stats.parse_decision_counts_markdown``).
-- ``results/phase3/lora/offline_eval/<model>.csv`` — offline
-  classification panel (500 rows) with ``correct_action`` and
-  ``predicted_action``.
-- ``results/phase3/live/experiment1/<model>/`` — baseline (base SLM / Gemini /
-  abm-only) reference runs in the same prompt variant.
+    - `results/phase3/lora/live/<model>/{0..4}.csv`: per-run closing prices from
+      5 in-simulation runs of each LoRA-fine-tuned model.
+    - `results/phase3/lora/live/<model>/{0..4}_decisions.md`: per-run
+      `LLMFundamentalAgent` decision counts (parsed via
+      `simulation.simulation_stats.parse_decision_counts_markdown`).
+    - `results/phase3/lora/offline_eval/<model>.csv`: 500-row offline
+      classification panel with `correct_action` and `predicted_action`.
+    - `results/phase3/live/experiment1/<model>/`: Experiment 1 reference runs
+      (base SLM, Gemini, and rule-based `abm_only`).
 """
 
 from __future__ import annotations
@@ -84,9 +83,10 @@ def collect_run_prices(run_dir: Path) -> list[tuple[int, np.ndarray]]:
 
 
 def aggregated_decisions(run_dir: Path) -> dict[str, int]:
-    """Sum LLMFundamentalAgent counts across per-run decision markdowns.
+    """
+    Sum `LLMFundamentalAgent` decision counts across per-run markdown files.
 
-    Falls back to FundamentalAgent if no LLM row is present (abm-only).
+    Falls back to `FundamentalAgent` if no LLM row is present (`abm_only`).
     """
     totals = {action: 0 for action in DECISION_ACTIONS}
     for md in sorted(run_dir.glob("*_decisions.md")):
@@ -111,7 +111,7 @@ def autocorrelation(series: np.ndarray, max_lag: int) -> np.ndarray:
 
 
 def plot_run_trajectories(run_dir: Path, title: str, save_name: str) -> None:
-    """All {n}.csv closing-price trajectories on one axes, one colour per run."""
+    """Plot all `{n}.csv` closing-price trajectories in `run_dir` on one set of axes."""
     runs = collect_run_prices(run_dir)
     if not runs:
         print(f"No run CSVs in {run_dir}, skipping {save_name}")
@@ -136,7 +136,7 @@ def plot_run_trajectories(run_dir: Path, title: str, save_name: str) -> None:
 
 
 def plot_lora_vs_base_trajectories(model_key: str, save_name: str) -> None:
-    """Side-by-side: base SLM (left) vs LoRA-fine-tuned SLM (right)."""
+    """Plot base SLM (left) and LoRA-fine-tuned SLM (right) price trajectories side by side."""
     meta = LORA_MODELS[model_key]
     base_dir = BASELINE_DIR / meta["base"]
     lora_dir = LIVE_DIR / model_key
@@ -172,11 +172,11 @@ def plot_lora_vs_base_trajectories(model_key: str, save_name: str) -> None:
 
 
 def plot_decision_mix_bars(save_name: str = "lora_decision_mix.png") -> None:
-    """Stacked horizontal bars: each row is a model, segments are the share of
-    each decision action across all 5 runs.
+    """
+    Plot stacked horizontal bars of decision-action shares across all 5 runs per model.
 
-    Compares LoRA models against the same-prompt baselines (base SLM, Gemini
-    ceiling, abm-only rule baseline).
+    Compares the LoRA models against same-prompt Experiment 1 baselines (base SLM,
+    Gemini, and rule-based `abm_only`).
     """
     targets: list[tuple[str, Path]] = [
         ("abm-only (rule)", BASELINE_DIR / "abm_only"),
@@ -257,7 +257,7 @@ def plot_decision_mix_bars(save_name: str = "lora_decision_mix.png") -> None:
 
 
 def plot_offline_confusion_matrix(model_key: str, save_name: str) -> None:
-    """Heatmap of correct_action x predicted_action from the offline panel."""
+    """Plot a confusion-matrix heatmap of `correct_action` vs `predicted_action` on the offline panel."""
     csv_path = OFFLINE_DIR / f"{model_key}.csv"
     if not csv_path.exists():
         print(f"Offline CSV not found: {csv_path}")
@@ -301,7 +301,7 @@ def plot_offline_confusion_matrix(model_key: str, save_name: str) -> None:
 
 
 def plot_offline_recall_bars(save_name: str = "lora_offline_recall.png") -> None:
-    """Per-class recall, grouped bars across LoRA models."""
+    """Plot grouped per-class recall bars across LoRA models on the offline panel."""
     per_class: dict[str, dict[str, float]] = {}
     for model_key in LORA_MODELS:
         csv_path = OFFLINE_DIR / f"{model_key}.csv"
@@ -362,7 +362,7 @@ def plot_offline_recall_bars(save_name: str = "lora_offline_recall.png") -> None
 
 
 def plot_log_return_acf(run_path: Path, save_name: str, max_lag: int = 200) -> None:
-    """figure_8a-style: ACF of log returns and |log returns| for one run."""
+    """Plot the ACF of log returns and absolute log returns for one run (as in Figure 8a of Mota Navarro & Larralde, 2017)."""
     prices = load_prices(run_path)
     if len(prices) < max_lag + 2:
         max_lag = max(10, len(prices) // 4)
@@ -391,7 +391,7 @@ def plot_log_return_acf(run_path: Path, save_name: str, max_lag: int = 200) -> N
 
 
 def plot_log_return_pdf(run_path: Path, save_name: str) -> None:
-    """figure_9a-style: semi-log PDF of log returns vs Gaussian reference."""
+    """Plot the semi-log PDF of log returns against a Gaussian reference (as in Figure 9a of Mota Navarro & Larralde, 2017)."""
     prices = load_prices(run_path)
     returns = np.log(prices[1:] / prices[:-1])
     returns = returns[np.isfinite(returns)]
@@ -445,7 +445,6 @@ if __name__ == "__main__":
         plot_offline_confusion_matrix(
             model_key, save_name=f"lora_confusion_{model_key}.png"
         )
-        # ACF for run 0 of each LoRA model
         run0 = run_dir / "0.csv"
         if run0.exists():
             plot_log_return_acf(run0, save_name=f"lora_acf_{model_key}.png")

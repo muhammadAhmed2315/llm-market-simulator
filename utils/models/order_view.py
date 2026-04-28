@@ -7,15 +7,7 @@ from utils.models.side import Side
 
 @dataclass(frozen=True, slots=True)
 class MarketOrderView:
-    """
-    Immutable, read-only snapshot of a MarketOrder.
-
-    Attributes:
-        id: Unique identifier of the order.
-        size: Remaining order size.
-        side: Order side (i.e., BUY or SELL).
-        timestamp: Timestamp of when the order was executed.
-    """
+    """Immutable, read-only snapshot of a MarketOrder."""
 
     id: int
     size: int
@@ -25,16 +17,7 @@ class MarketOrderView:
 
 @dataclass(frozen=True, slots=True)
 class LimitOrderView:
-    """
-    Immutable, read-only snapshot of a LimitOrder.
-
-    Attributes:
-        id: Unique identifier of the order.
-        size: Remaining order size.
-        price: Limit price of the order.
-        side: Order side (i.e.,, BUY or SELL).
-        timestamp: Timestamp of when the order was executed.
-    """
+    """Immutable, read-only snapshot of a LimitOrder."""
 
     id: int
     size: int

@@ -40,7 +40,6 @@ def build_simulation(batch: dict) -> Simulation:
     random.seed(42 + batch["index"])
     np.random.seed(42 + batch["index"])
 
-    # Initialise the simulation
     simulation = Simulation(decision_workers=batch.get("decision_workers", 4))
 
     # Configure news: each shock's size is drawn from N(MU_NEWS, SIGMA_NEWS), and the
@@ -53,7 +52,6 @@ def build_simulation(batch: dict) -> Simulation:
     )
     simulation.configure_news(news_config)
 
-    # Add fundamental agents
     for _ in range(batch["n_fundamental"]):
         simulation.add_agent(
             FundamentalAgent(
@@ -66,7 +64,6 @@ def build_simulation(batch: dict) -> Simulation:
             )
         )
 
-    # Add LLM fundamental agents
     llm_client_cls = LLM_CLIENTS[batch.get("llm_client_type", "ollama")]
     llm_model = batch.get("llm_model")
     for _ in range(batch["n_llm_fundamental"]):
@@ -84,7 +81,6 @@ def build_simulation(batch: dict) -> Simulation:
             )
         )
 
-    # Add technical agents
     n_per_group = batch["n_technical"] // len(batch["technical_windows"])
     for window in batch["technical_windows"]:
         for _ in range(n_per_group):
@@ -102,9 +98,10 @@ def build_simulation(batch: dict) -> Simulation:
 
 def validate_batch(batch: dict) -> None:
     """
-    Reject a batch with LLM agents but no valid `prompt_variant`, before any run starts.
-    There is deliberately no default: the variant decides which experiment a run
-    belongs to, so it must be recorded in the batch (and therefore in config.json).
+    Validate that any batch containing LLM agents specifies a known `prompt_variant`.
+
+    There is deliberately no default: the variant determines which experiment a
+    run belongs to, so it must be explicit in the batch and saved `config.json`.
     """
     if batch["n_llm_fundamental"] == 0:
         return
@@ -113,7 +110,7 @@ def validate_batch(batch: dict) -> None:
             "Batch has LLM agents but no 'prompt_variant'. Set it to one of: "
             f"{sorted(PROMPT_VARIANTS)}"
         )
-    get_prompt_variant(batch["prompt_variant"])  # raises ValueError if unknown
+    get_prompt_variant(batch["prompt_variant"])
 
 
 def main(batch: dict) -> None:
@@ -173,7 +170,6 @@ def main(batch: dict) -> None:
             for tick in ticks:
                 writer.writerow([tick, short, long])
 
-    # Per-run decision summary (markdown)
     decisions_md_title = (
         f"Run {batch['index']} decisions "
         f"(n_technical={batch['n_technical']}, "
@@ -280,7 +276,6 @@ if __name__ == "__main__":
         with open(config_path, "w") as f:
             json.dump({k: v for k, v in batch.items() if k != "index"}, f, indent=2)
 
-        # Aggregate per-run decision markdown files into a single batch summary.
         aggregated: dict[str, dict[str, int]] = defaultdict(
             lambda: {a: 0 for a in DECISION_ACTIONS}
         )

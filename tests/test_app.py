@@ -24,7 +24,6 @@ def test_failing_run_is_retried_a_bounded_number_of_times(monkeypatch, tmp_path)
 
 
 def test_successful_run_is_not_retried(monkeypatch, tmp_path) -> None:
-    """Verify that a run which succeeds first time is run exactly once."""
     attempts = []
     monkeypatch.setattr(app, "main", lambda batch: attempts.append(batch["index"]))
     batch = {"index": 0, "n_runs": 1, "n_technical": 150, "base_dir": str(tmp_path)}
@@ -68,10 +67,7 @@ QUICK_BATCH = {
 
 
 def test_trading_volume_matches_executed_trades() -> None:
-    """
-    Verify that the per-tick trading volume written to <index>_trading_volume.csv
-    covers every tick and adds up to the volume of all trades executed in the run.
-    """
+    """Verify that recorded per-tick trading volume sums to the volume of all executed trades."""
     simulation = app.build_simulation(QUICK_BATCH)
     simulation.run(QUICK_BATCH["n_ticks"])
     traded = sum(trade.volume for trade in simulation.market_data._trades)

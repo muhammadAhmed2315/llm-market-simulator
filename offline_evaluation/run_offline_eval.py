@@ -1,15 +1,13 @@
 """
 Run fixed-state offline classifier evaluations for Phase 3 prompt variants.
 
-For each (model, prompt_variant) pair, the runner replays the saved
-fundamental-agent states from a balanced dataset (e.g. classifier_datasets/test_panel/500.csv) through
-the LLM and compares the predicted action to the rule-based ground truth. Order
-book feedback is intentionally cut out of the loop, so this measures the prompt
-+ model in isolation, with no path-dependence on prior LLM mistakes.
+For each (model, prompt_variant) pair, replays saved fundamental-agent states
+from a balanced dataset (e.g. `classifier_datasets/test_panel/500.csv`) through
+the LLM and compares each predicted action to the rule-based ground truth.
+Order-book feedback is excluded so each model and prompt is measured in
+isolation, without path-dependence on earlier mistakes.
 
-The runner uses a small top-level BATCHES list instead of CLI arguments,
-matching the style of the main experiment script while keeping this evaluation
-separate from the market simulator.
+Configured via the top-level `BATCHES` list below (matching `app.py`).
 """
 
 from __future__ import annotations
@@ -52,12 +50,8 @@ BATCHES = [
             "qwen3.5:4b",
             "qwen3:8b",
         ],
+        # Valid variant keys are listed in VARIANT_FOLDERS below.
         "prompt_variants": [
-            # "exp1_financial_formula",
-            # "exp2_precomputed_thresholds",
-            # "exp3_structured_few_shot",
-            # "exp4_decontextualised",
-            # "financial_context_neutral_labels",
             "abstract_context_financial_labels",
         ],
         "row_limit": None,

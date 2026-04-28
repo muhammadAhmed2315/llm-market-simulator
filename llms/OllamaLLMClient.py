@@ -23,34 +23,32 @@ class OllamaLLMClient(BaseLLMClient):
         self, prompt: str, schema: Type[BaseModel]
     ) -> BaseModel | Literal[False]:
         """
-        Bad replies (empty, no JSON, or JSON that fails `schema`) are retried up to
-        `max_retries` times, then reported as False. Connection errors and timeouts are
-        not caught: they propagate and fail the run, so an Ollama outage can't be
-        mistaken for the model choosing to abstain.
+        Query the local Ollama model and validate its JSON reply against `schema`.
+
+        Malformed or invalid replies are retried up to `max_retries` times before
+        returning False. Connection errors and timeouts propagate so an Ollama
+        outage fails the run rather than being mistaken for an abstention.
         """
-        # Append JSON format instructions to the prompt
         prompt += f" Return ONLY a valid JSON in the format: {self._get_schema_as_string(schema)}"
 
         for i in range(self.max_retries):
             if i > 0:
                 logger.warning("Retrying (%d/%d)", i, self.max_retries)
-            # Send the prompt to the local Ollama model
             response = self._client.chat(
                 model=self.model,
                 messages=[{"role": "user", "content": prompt}],
                 format=schema.model_json_schema(),
                 think=False,
-                options={"temperature": 0.8},  # VERY IMPORTANT
+                # Match GeminiLLMClient's sampling temperature; changing this alters outputs.
+                options={"temperature": 0.8},
             )
 
-            # Extract the raw JSON object from the response text (an empty reply has
-            # no content, which is treated like a reply with no JSON in it)
+            # Empty content is treated as missing JSON and retried.
             try:
                 clean = self._extract_json(response.message.content or "")
             except ValueError:
                 continue
 
-            # Try to parse the JSON into the target Pydantic model
             try:
                 return schema.model_validate_json(clean)
             except ValidationError:

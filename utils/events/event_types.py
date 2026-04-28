@@ -14,45 +14,21 @@ from utils.models.trade import Trade
 
 @dataclass(frozen=True, slots=True)
 class TimestepTick:
-    """
-    Event representing the advancement of the simulation clock.
-
-    This event is emitted at the start of each new timestep, allowing subscribers
-    to perform per-tick updates such as clearing caches or recording state.
-
-    Attributes:
-        step (int): The current simulation timestep index.
-    """
+    """Published when the simulation clock advances to the next tick."""
 
     step: int
 
 
 @dataclass(frozen=True, slots=True)
 class TradeExecuted:
-    """
-    Event representing the execution of a trade.
-
-    This event is emitted when a trade has been successfully executed and contains the
-    immutable trade details.
-
-    Attributes:
-        trade (Trade): The executed trade with all immutable execution details.
-    """
+    """Published when the order book executes a trade."""
 
     trade: Trade
 
 
 @dataclass(frozen=True, slots=True)
-class BBOUpdated:
-    """
-    Event representing an update to the current Best Bid and Offer (BBO).
-
-    This event is emitted whenever the best bid or best ask in the order book changes.
-
-    Attributes:
-        best_bid (TView | None): The current best bid order, or None if no bids exist.
-        best_ask (TView | None): The current best ask order, or None if no asks exist.
-    """
+class BBAUpdated:
+    """Published whenever the best bid or best ask in the order book changes."""
 
     best_bid: TView | None
     best_ask: TView | None
@@ -60,16 +36,7 @@ class BBOUpdated:
 
 @dataclass(frozen=True, slots=True)
 class VolumeUpdated:
-    """
-    Event representing an update to the order book volume.
-
-    This event is emitted when the aggregated bid or ask depth changes, providing
-    updated volume maps for both sides of the book.
-
-    Attributes:
-        bid_depth (VolumeMapView): Aggregated volume information for the bid side.
-        ask_depth (VolumeMapView): Aggregated volume information for the ask side.
-    """
+    """Published when aggregated bid or ask depth changes (gated by PUBLISH_ORDER_BOOK_DEPTH)."""
 
     bid_depth: VolumeMapView
     ask_depth: VolumeMapView

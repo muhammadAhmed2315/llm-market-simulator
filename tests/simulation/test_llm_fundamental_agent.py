@@ -76,10 +76,7 @@ def test_limit_sell_places_a_limit_order():
 
 
 def test_failed_llm_call_counts_as_abstain_and_as_a_failure():
-    """
-    A failed call is still an ABSTAIN in the decision table (as in the saved runs),
-    and is also counted as a failure at the current tick.
-    """
+    """A failed call is recorded as ABSTAIN in the decision table and counted as a failure at the current tick."""
     stats = SimulationStats()
     assert make_agent(FakeClient(None)).decide(market(), None, stats) is None
     assert stats.decision_counts["LLMFundamentalAgent"]["ABSTAIN"] == 1

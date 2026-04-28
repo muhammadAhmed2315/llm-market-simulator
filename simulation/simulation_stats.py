@@ -13,7 +13,6 @@ DECISION_ACTIONS: tuple[str, ...] = (
     "ABSTAIN",
 )
 
-# Display labels for the markdown table header.
 DECISION_LABELS: dict[str, str] = {
     "MARKET_BUY": "MarketBuy",
     "LIMIT_BUY": "LimitBuy",
@@ -42,25 +41,23 @@ class SimulationStats:
 
         self.closing_prices: list[PriceTick] = []
 
-        # <timestep, number of technical agents active>
+        # tick -> number of technical agents that submitted an order on that tick
         self.technical_agent_activity: dict[int, int] = defaultdict(int)
-        # <timestep, number of orders placed (trading volume)>
+        # tick -> total shares traded during that tick (per-tick, not cumulative)
         self.trading_volume: dict[int, int] = defaultdict(int)
-        # <timestep, number of LLM calls that returned no usable answer>. These are
-        # also recorded as ABSTAIN in decision_counts (so the decision tables keep
-        # their meaning); this counter lets failures be told apart from real abstains.
+        # tick -> count of LLM calls that returned no usable answer. These are also
+        # recorded as ABSTAIN in decision_counts; this counter lets failures be
+        # distinguished from deliberate abstentions.
         self.llm_failures: dict[int, int] = defaultdict(int)
 
-        # <(short, long), [timesteps  fired]>
+        # (short, long) -> ticks where a crossover signal fired
         self.mao_buy_signals: dict[tuple[int, int], list[int]] = defaultdict(list)
-        # <(short, long), [timesteps  fired]>
         self.mao_sell_signals: dict[tuple[int, int], list[int]] = defaultdict(list)
 
-        # <agent_class_name, {action: count}> where action is one of DECISION_ACTIONS.
-        # Only decisions made while the agent was "active" are recorded.
-        # Used in Phase 3 to compare the order-type mix produced by each SLM against
-        # the rule-based and Gemini baselines; aggregated per experiment via the
-        # markdown round-trip helpers below and consumed by analysis_scripts/.
+        # Maps each agent class name (e.g. "FundamentalAgent") to a dict of counts
+        # for each action in DECISION_ACTIONS. Only ticks where the agent was active
+        # are counted; saved as per-run markdown tables and aggregated across runs
+        # using render_decision_counts_markdown / parse_decision_counts_markdown.
         self.decision_counts: dict[str, dict[str, int]] = defaultdict(
             _empty_decision_bucket
         )
@@ -93,9 +90,10 @@ class SimulationStats:
             self.decision_counts[agent_class][action] += 1
 
     def decision_summary_markdown(self, title: str | None = None) -> str:
-        """Render `decision_counts` as a markdown table.
+        """
+        Render `decision_counts` as a markdown table.
 
-        Rows are one per agent class (sorted alphabetically). Columns are the 5
+        Rows are one per agent class (sorted alphabetically). Columns are the five
         actions in `DECISION_ACTIONS` order plus a total.
         """
         return render_decision_counts_markdown(self.decision_counts, title=title)
@@ -141,12 +139,12 @@ def render_decision_counts_markdown(
 
 
 def parse_decision_counts_markdown(path: str) -> dict[str, dict[str, int]]:
-    """Read a markdown file produced by `render_decision_counts_markdown` and
-    reconstruct the `{agent_class: {action: count}}` mapping.
+    """
+    Parse a markdown table produced by `render_decision_counts_markdown` back into
+    `{agent_class: {action: count}}`.
 
-    Ignores the optional title line and any rows labelled as placeholder
-    (`_(no decisions recorded)_`). Only rows whose cell count matches the
-    expected shape are parsed.
+    Ignores the optional title line and placeholder rows (`_(no decisions recorded)_`).
+    Only rows whose cell count matches the expected shape are parsed.
     """
     expected_cells = 1 + len(DECISION_ACTIONS) + 1  # agent_class + actions + total
     result: dict[str, dict[str, int]] = {}
@@ -167,7 +165,7 @@ def parse_decision_counts_markdown(path: str) -> dict[str, dict[str, int]]:
         if cells and cells[0] == "Agent type":
             in_table = True
             continue
-        # Skip separator row (e.g. "---", "---:")
+        # Skip markdown separator row (e.g. "---", "---:")
         if cells and all(set(c) <= set("-:") for c in cells if c):
             continue
         if not in_table:

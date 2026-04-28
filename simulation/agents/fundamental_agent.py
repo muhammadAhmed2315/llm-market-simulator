@@ -45,15 +45,15 @@ def compute_limit_price(
     mu_spread: Decimal, order_type: TradeSignal, lambda_limit: float
 ) -> Money:
     """
-    Compute the price for a limit order using a shifted exponential distribution,
-    as described in the paper. Shared by FundamentalAgent and LLMFundamentalAgent, so
-    both price their limit orders the same way.
+    Compute a limit-order price using a shifted exponential distribution
+    (Mota Navarro & Larralde, 2017). Shared by FundamentalAgent and
+    LLMFundamentalAgent so both price limit orders identically.
     """
 
     if order_type == TradeSignal.NONE:
         raise ValueError("order_type cannot be TradeSignal.NONE")
 
-    # exponential distance
+    # Exponential distance from the midpoint
     d = Decimal(random.expovariate(lambda_limit))
 
     if order_type == TradeSignal.BUY:
@@ -71,47 +71,34 @@ def compute_limit_price(
 
 class FundamentalAgent(Agent):
     """
-    Fundamental trading agent that estimates the intrinsic value of an asset and trades
-    based on deviations between market price and fundamental price, whilst also
-    incorporating news events and herding behaviour when estimating the fundamental
-    price.
+    Rule-based fundamental agent from Mota Navarro & Larralde (2017).
 
-    This is an implementation of the fundamentl agent described in Mota Navarro &
-    Larralde (2017).
+    Estimates the asset's intrinsic value `p_f` (updated by exogenous news shocks
+    and herding towards the spread midpoint) and issues market orders, limit
+    orders, or abstains based on deviations from the best bid and ask.
 
-    Note that the agent is capable of issuing market and limit orders (or abstaining).
+    Args:
+        p_active: Probability (0 to 1) that the agent considers trading on a given tick.
+        initial_p_f: Starting estimate of the asset's fundamental price.
+        sigma_delta_p_f: Standard deviation of the agent's own noise when reacting to
+            news. On a news shock, `p_f` shifts by a draw from
+            `N(news.value, sigma_delta_p_f)`, so larger values mean agents disagree
+            more on the same headline.
+        x_opinion: Herding threshold (`χ_opinion`). If `p_f` drifts further than this
+            fraction from the spread midpoint (`μ_spread`), the agent pulls `p_f` back
+            towards the market consensus.
+        x_market: Market-order threshold (`χ_market`). Controls how far `p_f` must be
+            beyond the best quote before the agent uses a market order instead of a
+            limit order.
+        lambda_limit: Rate parameter for the exponential distribution used to price
+            limit orders. Higher values place limit orders closer to the midpoint.
+        state_logger: Optional callback that records each active tick's inputs and
+            chosen action (used when building offline datasets).
 
-    Parameters
-    ----------
-    p_active : Decimal
-        Probability (0 - 1) that the agent becomes active and considers trading at each
-        time step
-    initial_p_f : Decimal
-        Initial estimate of the asset's fundamental price
-    sigma_delta_p_f : float
-        Standard deviation of the agent's own noise on each news shock: the agent's
-        p_f moves by a draw from N(news value, sigma_delta_p_f), passed straight to
-        `random.gauss()`. Higher values mean more diverse interpretations of news.
-    x_opinion : Decimal
-        Opinion threshold (χ_opinion). If |1 - p_f/μ_spread| > x_opinion, the agent
-        adjusts p_f towards the market consensus (herding behavior).
-    x_market : Decimal
-        Market order threshold (χ_market). Determines when to place market orders vs.
-        limit orders.
-    lambda_limit : float
-        Rate parameter for the exponential distribution used to determine limit order
-        prices. Higher values concentrate limit orders closer to the spread midpoint.
-
-    Attributes
-    ----------
-    p_f : Money
-        Current fundamental price estimate (updated by news events)
-
-    References
-    ----------
-    Mota Navarro, R., & Larralde, H. (2017). A detailed heterogeneous agent model for a
-    single asset financial market with trading via an order book. PLoS ONE, 12(2),
-    e0170766.
+    References:
+        Mota Navarro, R., & Larralde, H. (2017). A detailed heterogeneous agent model
+        for a single asset financial market with trading via an order book. PLoS ONE,
+        12(2), e0170766.
     """
 
     __slots__ = (
@@ -176,30 +163,27 @@ class FundamentalAgent(Agent):
         stats: "SimulationStats",
     ) -> OrderBase | None:
         """
-        Make a trading decision based on the agent's estimated fundamental price of the
-        asset and the best bid and best asks. Also updates agent's estimated
-        fundamental price based on any news events and herding behaviour.
+        Update `p_f` and choose an order via the four-step rule of Mota Navarro & Larralde (2017).
 
-        The four-step decision rule (Mota Navarro & Larralde, 2017):
-            1. News update — adjust p_f by a Gaussian-jittered shock if a news event
-               fired this tick.
-            2. Activity gate — the agent is active with probability p_active;
-               otherwise it skips this tick entirely.
-            3. Herding — if p_f has drifted further than x_opinion from the mid-price,
-               pull it back toward the market consensus.
-            4. Threshold classification — compare p_f against best_ask, best_bid, and
-               the x_market band to pick MARKET_BUY / LIMIT_BUY / ABSTAIN /
-               LIMIT_SELL / MARKET_SELL.
+        Steps:
+            1. News update: if news fired this tick, shift `p_f` by a noisy draw around
+               the news value.
+            2. Activity gate: become active with probability `p_active`; otherwise skip
+               this tick.
+            3. Herding: if `p_f` is further than `x_opinion` from the spread midpoint,
+               pull it back towards the midpoint.
+            4. Order choice: compare `p_f` against `best_ask`, `best_bid`, and the
+               `x_market` thresholds to pick MARKET_BUY, LIMIT_BUY, ABSTAIN,
+               LIMIT_SELL, or MARKET_SELL.
         """
 
-        # Update agent's current estimate of stock's intrinsic value
+        # Update agent's current estimate of the stock's intrinsic value
         if news is not None:
             news_impact = random.gauss(mu=news.value, sigma=self.sigma_delta_p_f)
             self.p_f += Money(news_impact)
 
-        # Decide if the agent is active. Inactive ticks are not recorded as
-        # decisions at all — only the active branch below contributes to
-        # `stats.decision_counts`.
+        # Decide whether the agent is active; inactive ticks are not recorded in
+        # stats.decision_counts.
         if not random.random() < self.p_active:
             return None
 
@@ -250,7 +234,7 @@ class FundamentalAgent(Agent):
                 }
             )
 
-        if current_estimate > best_ask:  # BUY order
+        if current_estimate > best_ask:
             if current_estimate > best_ask * (1 + self.x_market):
                 stats.record_decision(agent_class, "MARKET_BUY")
                 return MarketOrder(
@@ -270,7 +254,7 @@ class FundamentalAgent(Agent):
                     timestamp=market_data.now,
                     agent_id=self.id,
                 )
-        elif current_estimate < best_bid:  # SELL order
+        elif current_estimate < best_bid:
             if current_estimate < best_bid * (1 - self.x_market):
                 stats.record_decision(agent_class, "MARKET_SELL")
                 return MarketOrder(
@@ -292,4 +276,4 @@ class FundamentalAgent(Agent):
                 )
         else:
             stats.record_decision(agent_class, "ABSTAIN")
-            return None  # Abstain
+            return None

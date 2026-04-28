@@ -45,9 +45,9 @@ class OrderBase(ABC, Generic[TView]):
 
     def fill(self, qty: int) -> None:
         """
-        Fills part (or all) of the order by reducing the remaining size by `qty`.
+        Reduce the remaining order size by `qty`.
 
-        Raises a ValueError if `qty` is non-positive or exceed the current order size.
+        Raises ValueError if `qty` is non-positive or exceeds the remaining size.
         """
         if qty <= 0:
             raise ValueError(

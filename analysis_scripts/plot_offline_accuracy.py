@@ -1,7 +1,8 @@
-"""Headline figure: per-model accuracy across offline prompt variants.
+"""
+Plot per-model offline classifier accuracy across prompt variants.
 
 Reads the offline classifier response CSVs and writes
-results/phase3/offline_eval/accuracy_line_chart.png.
+`results/phase3/offline_eval/accuracy_line_chart.png`.
 """
 
 from pathlib import Path
@@ -27,8 +28,8 @@ PROMPT_VARIANTS = [
     ("E4", "experiment4", "E4\nabstract"),
 ]
 
-# (display_name, csv_name, family, colour) — colour families: Qwen=blues, Gemma=greens,
-# Llama=oranges, Phi=purple. Gemini handled separately as the control.
+# (display_name, csv_name, family, colour): Qwen=blues, Gemma=greens,
+# Llama=oranges, Phi=purple. Gemini is plotted separately as the control.
 FAMILY_MARKERS = {"Gemma": "^", "Llama": "D", "Phi": "X", "Qwen": "o"}
 
 SLM_STYLES = [
@@ -94,7 +95,6 @@ def main() -> None:
         va="center", ha="left", fontsize=8, color="grey",
     )
 
-    # SLM lines, grouped by family colour and marker shape.
     for display_name, csv_name, family, colour in SLM_STYLES:
         if csv_name not in pivot.columns:
             continue
@@ -104,8 +104,7 @@ def main() -> None:
             color=colour, label=display_name, zorder=2,
         )
 
-    # Gemini control: thicker, dashed, distinct dark colour. Sits in the legend
-    # alongside the SLMs but its style makes it visually separable.
+    # Plot Gemini separately as a thicker dashed reference line.
     if GEMINI in pivot.columns:
         gemini_vals = pivot[GEMINI].values
         ax.plot(

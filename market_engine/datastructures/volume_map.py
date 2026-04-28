@@ -10,38 +10,26 @@ from utils.models.side import Side
 type VolumeMapView = list[tuple[Money, VolumeStats]]
 
 
-# -----------------------------
-# Internal (mutable) stats
-# -----------------------------
 @dataclass(slots=True)
 class _MutableVolumeStats:
     """
-    Internal mutable volume details for a single price level.
+    Internal mutable volume and order count for a single price level.
 
-    Used by VolumeMap to store and update volume and order counts.
-
-    Attributes:
-        total_volume (int): Cumulative volume at this price level.
-        order_count (int): Number of orders at this price level.
+    Used by VolumeMap to update depth in place as orders are placed, filled, or
+    cancelled in OrderBook.
     """
 
     total_volume: int = 0
     order_count: int = 0
 
 
-# -----------------------------
-# External (immutable) stats
-# -----------------------------
 @dataclass(frozen=True, slots=True)
 class VolumeStats:
     """
-    Immutable volume details for a single price level.
+    Immutable volume and order count for a single price level.
 
-    Used in read-only snapshots of VolumeMap.
-
-    Attributes:
-        total_volume (int): Cumulative volume at this price level.
-        order_count (int): Number of orders at this price level.
+    Used in read-only snapshots returned by `VolumeMap.to_view()` and published
+    to MarketData.
     """
 
     total_volume: int
@@ -49,10 +37,11 @@ class VolumeStats:
 
 
 class VolumeMap:
+    """Aggregates resting volume and order counts per price level, ordered best-first."""
+
     __slots__ = ("_volume_map", "_side")
 
     def __init__(self, side: Side) -> None:
-        """Create a volume map for a specific market side."""
         self._volume_map: SortedDict[Money, _MutableVolumeStats] = SortedDict(
             lambda x: -x.amount if side == Side.BUY else x.amount
         )
@@ -90,9 +79,10 @@ class VolumeMap:
 
     def to_view(self) -> VolumeMapView:
         """
-        Returns a read-only, immutable snapshot:
-        - mapping cannot be mutated
-        - values are immutable VolumeStats
+        Return a read-only snapshot of the top `VOLUME_MAP_VIEW_DEPTH` price levels.
+
+        Each entry is a `(price, VolumeStats)` pair with immutable stats detached
+        from the internal map, so callers cannot mutate the underlying depth.
         """
         return list(islice(
             (

@@ -6,7 +6,6 @@ from typing import Any
 
 from config import settings
 
-# sensible default precision for money
 getcontext().prec = settings.MONEY_DECIMAL_PRECISION
 
 TWO_PLACES = settings.MONEY_QUANTIZATION_TEMPLATE
@@ -15,30 +14,18 @@ TWO_PLACES = settings.MONEY_QUANTIZATION_TEMPLATE
 @dataclass(frozen=True, slots=True)
 class Money:
     """
-    Immutable value object used to represent a monetary amount.
+    Immutable monetary value backed by `Decimal`.
 
-    Internally uses Decimal for exact arithmetic and predictable behaviour.
-    Values are always stored quantized to two decimal places; intermediate
-    arithmetic is carried out at full Decimal precision before the result
-    is quantized on construction.
-
-    Supports comparison, addition, subtraction, and multiplication (by scalars).
-
-    Attributes:
-        amount (Decimal): The monetary value, always quantized to 2 d.p.
+    Values are stored quantised to two decimal places using banker's rounding
+    (`ROUND_HALF_EVEN`); intermediate arithmetic runs at full `Decimal`
+    precision before the result is quantised on construction. Supports
+    comparison, addition, subtraction, and scalar multiplication/division.
     """
 
     amount: Decimal
 
     def __post_init__(self) -> None:
-        """
-        Normalises, validates, and quantizes the monetary amount after
-        initialisation.
-
-        Ensures the provided value is converted to a `Decimal`, rejects NaN
-        and infinite values, and rounds to two decimal places using
-        banker's rounding (ROUND_HALF_EVEN).
-        """
+        """Convert `amount` to a finite `Decimal` and round to two decimal places."""
         amount = self.amount
 
         if isinstance(amount, bool):
@@ -56,8 +43,6 @@ class Money:
         object.__setattr__(
             self, "amount", amount.quantize(TWO_PLACES, rounding=ROUND_HALF_EVEN)
         )
-
-    # --- comparison -----------------------------------------------------------
 
     def __eq__(self, other: Any) -> bool:
         if type(other) is Money:
@@ -83,8 +68,6 @@ class Money:
         if type(other) is Money:
             return self.amount >= other.amount
         return NotImplemented
-
-    # --- arithmetic -----------------------------------------------------------
 
     def __add__(self, other: Money) -> Money:
         if type(other) is Money:
@@ -124,7 +107,7 @@ class Money:
         if isinstance(other, bool):
             return NotImplemented
         if type(other) is Money:
-            # ratio – full precision, not Money
+            # Ratio of two Money values returns a full-precision Decimal, not Money.
             return self.amount / other.amount
         if isinstance(other, (int, Decimal, float)):
             divisor = (
@@ -132,8 +115,6 @@ class Money:
             )
             return Money(self.amount / divisor)
         return NotImplemented
-
-    # --- display --------------------------------------------------------------
 
     def __str__(self) -> str:
         return f"${self.amount}"

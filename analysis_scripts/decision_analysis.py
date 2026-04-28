@@ -51,9 +51,11 @@ ORDER_TYPES = ["MarketBuy", "LimitBuy", "MarketSell", "LimitSell"]
 
 
 def parse_decisions(filepath: Path) -> dict[str, int] | None:
-    """Parse an aggregated decisions markdown file.
-    Returns dict with keys MarketBuy, LimitBuy, MarketSell, LimitSell, Abstain
-    for the LLMFundamentalAgent row, or None if file missing / no LLM row.
+    """
+    Parse an aggregated decisions markdown file for the `LLMFundamentalAgent` row.
+
+    Returns a dict with keys `MarketBuy`, `LimitBuy`, `MarketSell`, `LimitSell`,
+    and `Abstain`, or None if the file or row is missing.
     """
     if not filepath.exists():
         print(f"  WARNING: {filepath} not found")
@@ -63,7 +65,6 @@ def parse_decisions(filepath: Path) -> dict[str, int] | None:
     for line in text.splitlines():
         if "LLMFundamentalAgent" not in line:
             continue
-        # Extract numbers from the table row
         nums = [int(x) for x in re.findall(r"\d+", line)]
         # Expected: MarketBuy, LimitBuy, MarketSell, LimitSell, Abstain, Total
         if len(nums) < 6:
@@ -88,17 +89,20 @@ def compute_proportions(counts: dict[str, int]) -> dict[str, float]:
 
 
 def gather_data():
-    """Return structured data: {experiment: {"gemini": proportions, "slm_avg": proportions, "slm_individual": {model: proportions}}}"""
+    """
+    Load aggregated decision proportions for Gemini and each local SLM across experiments.
+
+    Returns:
+        Mapping of experiment name to `{"gemini", "slm_avg", "slm_individual"}`.
+    """
     data = {}
     for exp_name, exp_cfg in EXPERIMENTS.items():
         exp_dir = LIVE_DIR / exp_cfg["folder"]
 
-        # Gemini
         gemini_path = exp_dir / exp_cfg["gemini"] / "decisions_aggregated.md"
         gemini_counts = parse_decisions(gemini_path)
         gemini_props = compute_proportions(gemini_counts) if gemini_counts else None
 
-        # SLMs
         slm_props_list = []
         slm_individual = {}
         for model in exp_cfg["slm"]:
@@ -109,7 +113,6 @@ def gather_data():
                 slm_props_list.append(props)
                 slm_individual[model] = props
 
-        # Average SLM proportions
         if slm_props_list:
             slm_avg = {}
             for k in ORDER_TYPES:
@@ -127,7 +130,7 @@ def gather_data():
 
 
 def plot_4_order_types(data: dict):
-    """Bar chart: 4 order types, SLM avg vs Gemini, one subplot per experiment."""
+    """Plot a four-panel bar chart comparing SLM-average and Gemini order-type proportions."""
     fig, axes = plt.subplots(1, 4, figsize=(20, 5.5), sharey=True)
     fig.suptitle(
         "Order Type Proportions: SLM Average vs Gemini 3.1 Flash Lite Preview",
@@ -146,7 +149,6 @@ def plot_4_order_types(data: dict):
         bars1 = ax.bar(x - bar_width / 2, slm_vals, bar_width, label="SLM Average", color="#5B9BD5", edgecolor="white")
         bars2 = ax.bar(x + bar_width / 2, gem_vals, bar_width, label="Gemini 3.1 Flash\nLite Preview", color="#ED7D31", edgecolor="white")
 
-        # Value labels on bars
         for bars in [bars1, bars2]:
             for bar in bars:
                 h = bar.get_height()
@@ -170,7 +172,7 @@ def plot_4_order_types(data: dict):
 
 
 def plot_buy_vs_sell(data: dict):
-    """Bar chart: Buy vs Sell, SLM avg vs Gemini, one subplot per experiment."""
+    """Plot a four-panel bar chart comparing SLM-average and Gemini buy vs sell proportions."""
     fig, axes = plt.subplots(1, 4, figsize=(18, 5.5), sharey=True)
     fig.suptitle(
         "Buy vs Sell Proportions: SLM Average vs Gemini 3.1 Flash Lite Preview",
@@ -215,7 +217,6 @@ def plot_buy_vs_sell(data: dict):
 
 
 def print_summary(data: dict):
-    """Print a text summary of the proportions."""
     for exp_name, exp in data.items():
         print(f"\n{'='*60}")
         print(f"  {exp_name}")

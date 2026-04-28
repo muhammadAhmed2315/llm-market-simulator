@@ -17,9 +17,6 @@ from utils.models.trade_signal import TradeSignal
 type MarketContext = tuple[OrderBook, MarketData]
 
 
-# ==============================
-# HELPER FUNCTIONS
-# ==============================
 def build_cum_sums(trades: list[Trade]) -> list[Decimal]:
     values = [trade.price.amount for trade in trades]
     return [*accumulate(values)]
@@ -48,14 +45,11 @@ def mao_signals(
     return signals
 
 
-# ==============================
-# FIXTURES
-# ==============================
 @pytest.fixture
 def market_context(monkeypatch: pytest.MonkeyPatch) -> MarketContext:
-    """Creates a fresh OrderBook and MarketData instance for each test (limit orders only)."""
-    # Depth publication is gated off by default for performance; enable it so
-    # MarketData receives VolumeUpdated events on place_order, not just cancel_order.
+    """Create a fresh OrderBook and MarketData pair with depth publishing enabled."""
+    # Depth publication is disabled by default for performance; enable it so
+    # MarketData receives VolumeUpdated events.
     monkeypatch.setattr(
         "market_engine.api.order_book.settings",
         replace(_settings, PUBLISH_ORDER_BOOK_DEPTH=True),
@@ -66,13 +60,7 @@ def market_context(monkeypatch: pytest.MonkeyPatch) -> MarketContext:
     return market, market_data
 
 
-# ==============================
-# LIMIT ORDERS
-# ==============================
 def test_cancel_single_limit_orders(market_context: MarketContext) -> None:
-    """
-    Verify that cancelling a single limit order from the order book updates the depth map.
-    """
     market, market_data = market_context
     buy_order = LimitOrder(100, Money(50), Side.BUY, 0, 0)
     sell_order = LimitOrder(100, Money(50), Side.SELL, 0, 1)
@@ -104,9 +92,6 @@ def test_cancel_single_limit_orders(market_context: MarketContext) -> None:
 def test_cancel_multiple_limit_orders(
     market_context: MarketContext, side: Side, depth_attr: str
 ) -> None:
-    """
-    Verify that cancelling multiple limit orders from the order book updates the depth map.
-    """
     market, market_data = market_context
     depth = dict(getattr(market_data, depth_attr))
     assert len(depth) == 0
@@ -147,9 +132,6 @@ def test_cancel_multiple_limit_orders(
 def test_single_limit_order_depth(
     market_context: MarketContext, side: Side, price: int, depth_attr: str
 ) -> None:
-    """
-    Verify that placing a single limit order on the order book updates the depth map.
-    """
     market, market_data = market_context
 
     order = LimitOrder(100, Money(price), side, 0, 0)
@@ -163,9 +145,6 @@ def test_single_limit_order_depth(
 
 
 def test_limit_order_trades_history(market_context: MarketContext) -> None:
-    """
-    Verify that the trades history is updated when a limit order trade is executed.
-    """
     market, market_data = market_context
     assert len(market_data._trades) == 0
 
@@ -185,9 +164,6 @@ def test_limit_order_trades_history(market_context: MarketContext) -> None:
 
 
 def test_best_bids_limit_orders(market_context: MarketContext) -> None:
-    """
-    Verify that the best bid is updated when a new buy limit order is placed.
-    """
     market, market_data = market_context
     assert market_data.best_bid is None
     assert market_data.best_ask is None
@@ -209,9 +185,6 @@ def test_best_bids_limit_orders(market_context: MarketContext) -> None:
 
 
 def test_best_asks_limit_orders(market_context: MarketContext) -> None:
-    """
-    Verify that the best ask is updated when a new sell limit order is placed.
-    """
     market, market_data = market_context
     assert market_data.best_bid is None
     assert market_data.best_ask is None
@@ -232,16 +205,9 @@ def test_best_asks_limit_orders(market_context: MarketContext) -> None:
     assert market_data.best_bid is None
 
 
-# ==============================
-# MARKET ORDERS
-# ==============================
 def test_market_order_immediate_execution_buy(market_context: MarketContext) -> None:
-    """
-    Verify that a buy market order executes immediately against existing sell limit orders.
-    """
     market, market_data = market_context
 
-    # Place sell limit orders at different prices
     sell_orders = [
         LimitOrder(50, Money(100), Side.SELL, 0, 0),
         LimitOrder(30, Money(101), Side.SELL, 0, 1),
@@ -254,7 +220,6 @@ def test_market_order_immediate_execution_buy(market_context: MarketContext) -> 
     assert ask_depth[Money(100)].total_volume == 50
     assert ask_depth[Money(101)].total_volume == 30
 
-    # Place buy market order that should match against best ask
     market_order = MarketOrder(40, Side.BUY, 0, 2)
     market.place_order(market_order)
 
@@ -265,12 +230,8 @@ def test_market_order_immediate_execution_buy(market_context: MarketContext) -> 
 
 
 def test_market_order_immediate_execution_sell(market_context: MarketContext) -> None:
-    """
-    Verify that a sell market order executes immediately against existing buy limit orders.
-    """
     market, market_data = market_context
 
-    # Place buy limit orders at different prices
     buy_orders = [
         LimitOrder(60, Money(99), Side.BUY, 0, 0),
         LimitOrder(40, Money(98), Side.BUY, 0, 1),
@@ -283,7 +244,6 @@ def test_market_order_immediate_execution_sell(market_context: MarketContext) ->
     assert bid_depth[Money(99)].total_volume == 60
     assert bid_depth[Money(98)].total_volume == 40
 
-    # Place sell market order that should match against best bid
     market_order = MarketOrder(50, Side.SELL, 0, 2)
     market.place_order(market_order)
 
@@ -294,12 +254,8 @@ def test_market_order_immediate_execution_sell(market_context: MarketContext) ->
 
 
 def test_market_order_multiple_price_levels_buy(market_context: MarketContext) -> None:
-    """
-    Verify that a buy market order walks through multiple price levels when needed.
-    """
     market, market_data = market_context
 
-    # Place sell limit orders at different prices
     sell_orders = [
         LimitOrder(30, Money(100), Side.SELL, 0, 0),
         LimitOrder(40, Money(101), Side.SELL, 0, 1),
@@ -308,7 +264,6 @@ def test_market_order_multiple_price_levels_buy(market_context: MarketContext) -
     for order in sell_orders:
         market.place_order(order)
 
-    # Place buy market order that consumes multiple levels
     market_order = MarketOrder(80, Side.BUY, 0, 3)
     market.place_order(market_order)
 
@@ -327,12 +282,8 @@ def test_market_order_multiple_price_levels_buy(market_context: MarketContext) -
 
 
 def test_market_order_multiple_price_levels_sell(market_context: MarketContext) -> None:
-    """
-    Verify that a sell market order walks through multiple price levels when needed.
-    """
     market, market_data = market_context
 
-    # Place buy limit orders at different prices
     buy_orders = [
         LimitOrder(25, Money(100), Side.BUY, 0, 0),
         LimitOrder(35, Money(99), Side.BUY, 0, 1),
@@ -341,7 +292,6 @@ def test_market_order_multiple_price_levels_sell(market_context: MarketContext) 
     for order in buy_orders:
         market.place_order(order)
 
-    # Place sell market order that consumes multiple levels
     market_order = MarketOrder(70, Side.SELL, 0, 3)
     market.place_order(market_order)
 
@@ -360,9 +310,6 @@ def test_market_order_multiple_price_levels_sell(market_context: MarketContext) 
 
 
 def test_market_order_partial_fill_at_level(market_context: MarketContext) -> None:
-    """
-    Verify that a market order can partially fill a limit order at a price level.
-    """
     market, market_data = market_context
 
     market.place_order(LimitOrder(100, Money(50), Side.SELL, 0, 0))
@@ -376,28 +323,15 @@ def test_market_order_partial_fill_at_level(market_context: MarketContext) -> No
 
 
 def test_market_order_no_liquidity(market_context: MarketContext) -> None:
-    """
-    Verify behavior when a market order is placed with no opposing liquidity.
-    This test may need adjustment based on your engine's handling of unfilled market orders.
-    """
     market, market_data = market_context
 
-    # Place a buy market order with no sell orders in the book
     market_order = MarketOrder(100, Side.BUY, 0, 0)
     market.place_order(market_order)
 
-    # Depending on implementation, this might:
-    # - Remain unfilled (volume = 100)
-    # - Be rejected/cancelled
-    # - Generate an exception
-    # Adjust assertions based on your actual behavior
     assert len(market_data._trades) == 0
 
 
 def test_market_order_exact_match(market_context: MarketContext) -> None:
-    """
-    Verify that a market order matching exactly one limit order's volume.
-    """
     market, market_data = market_context
 
     sell_order = LimitOrder(75, Money(50), Side.SELL, 0, 0)
@@ -414,12 +348,8 @@ def test_market_order_exact_match(market_context: MarketContext) -> None:
 def test_market_order_against_multiple_orders_same_price(
     market_context: MarketContext,
 ) -> None:
-    """
-    Verify that a market order executes against multiple limit orders at the same price level.
-    """
     market, market_data = market_context
 
-    # Place multiple sell orders at the same price
     sell_order1 = LimitOrder(30, Money(50), Side.SELL, 0, 0)
     sell_order2 = LimitOrder(40, Money(50), Side.SELL, 0, 1)
     sell_order3 = LimitOrder(50, Money(50), Side.SELL, 0, 2)
@@ -447,11 +377,7 @@ def test_market_order_against_multiple_orders_same_price(
 def test_limit_order_taker_updates_depth(
     market_context: MarketContext, resting_side: Side, depth_name: str
 ) -> None:
-    """
-    Verify that a crossing limit order leaves the correct volume and order count at
-    the level it trades against, when it fills one resting order completely and the
-    next one partially.
-    """
+    """Crossing limit order fills one resting order completely and the next partially."""
     market, market_data = market_context
     taker_side = Side.BUY if resting_side == Side.SELL else Side.SELL
     market.place_order(LimitOrder(5, Money(50), resting_side, 0, 0))
@@ -470,10 +396,6 @@ def test_limit_order_taker_updates_depth(
 def test_limit_order_takers_clear_level_from_depth(
     market_context: MarketContext, resting_side: Side, depth_name: str
 ) -> None:
-    """
-    Verify that when crossing limit orders fill every resting order at a price, the
-    level is removed from the depth map rather than left behind with zero volume.
-    """
     market, market_data = market_context
     taker_side = Side.BUY if resting_side == Side.SELL else Side.SELL
     market.place_order(LimitOrder(1, Money(50), resting_side, 0, 0))
@@ -486,9 +408,6 @@ def test_limit_order_takers_clear_level_from_depth(
 
 
 def test_market_order_updates_best_bid_ask(market_context: MarketContext) -> None:
-    """
-    Verify that executing a market order updates the best bid/ask appropriately.
-    """
     market, market_data = market_context
 
     sell_order1 = LimitOrder(50, Money(100), Side.SELL, 0, 0)
@@ -498,11 +417,9 @@ def test_market_order_updates_best_bid_ask(market_context: MarketContext) -> Non
 
     assert market_data.best_ask.price == Money(100)
 
-    # Market order consumes entire first level
     market_order = MarketOrder(50, Side.BUY, 0, 2)
     market.place_order(market_order)
 
-    # Best ask should now be the next level
     assert market_data.best_ask.price == Money(101)
 
 
@@ -521,12 +438,8 @@ def test_market_order_parametrized(
     limit_volumes: list[int],
     expected_trades: int,
 ) -> None:
-    """
-    Parametrized test for various market order execution scenarios.
-    """
     market, market_data = market_context
 
-    # Place sell limit orders
     for i, volume in enumerate(limit_volumes):
         sell_order = LimitOrder(volume, Money(100 + i), Side.SELL, 0, 0)
         market.place_order(sell_order)
@@ -538,13 +451,10 @@ def test_market_order_parametrized(
     assert sum(trade.volume for trade in market_data._trades) <= market_volume
 
 
-# ==============================
-# MOVING AVERAGE OSCILLATORS
-# ==============================
 def test_mao_not_enough_historical_prices(market_context: MarketContext) -> None:
     """
-    Verify that moving_average_oscillator returns NONE when there is insufficient
-    price history to compute either of the averages.
+    Verify that moving_average_oscillator returns NONE with no price history and
+    during warm-up on a rising sequence before the long window is full.
     """
     _, market_data = market_context
     dummy = [0, 0, 0, 0, 0, 0, Side.BUY, Side.SELL]
@@ -628,10 +538,6 @@ CHOPPY = trades_at(
 
 @pytest.mark.parametrize("fast, slow", [(i, i * 2) for i in range(1, 6)])
 def test_mao_uptrend(market_context: MarketContext, fast: int, slow: int) -> None:
-    """
-    Verify that moving_average_oscillator emits only NONE signals during a
-    sustained upward trend, as the short average stays above the long one.
-    """
     _, market_data = market_context
 
     assert mao_signals(market_data, UPTREND, fast, slow) == [NONE] * 10
@@ -639,20 +545,12 @@ def test_mao_uptrend(market_context: MarketContext, fast: int, slow: int) -> Non
 
 @pytest.mark.parametrize("fast, slow", [(i, i * 2) for i in range(1, 6)])
 def test_mao_downtrend(market_context: MarketContext, fast: int, slow: int) -> None:
-    """
-    Verify that moving_average_oscillator emits only NONE signals during a
-    sustained downward trend, avoiding premature SELL signals.
-    """
     _, market_data = market_context
 
     assert mao_signals(market_data, DOWNTREND, fast, slow) == [NONE] * 10
 
 
 def test_mao_bull_trap(market_context: MarketContext) -> None:
-    """
-    Verify that moving_average_oscillator detects a bull trap by issuing a SELL
-    signal after a failed upward breakout.
-    """
     _, market_data = market_context
     bull_trap = trades_at(
         49.20, 49.82, 50.48, 51.22, 52.10, 52.45, 51.85, 50.98, 50.15, 49.25
@@ -676,20 +574,13 @@ def test_mao_bull_trap(market_context: MarketContext) -> None:
 def test_mao_choppy(
     market_context: MarketContext, fast: int, slow: int, expected: list[TradeSignal]
 ) -> None:
-    """
-    Verify that moving_average_oscillator suppresses signals in choppy market
-    conditions when using longer window lengths, apart from warm-up crossovers.
-    """
+    """Longer windows suppress signals in choppy prices, aside from warm-up crossovers."""
     _, market_data = market_context
 
     assert mao_signals(market_data, CHOPPY, fast, slow) == expected
 
 
 def test_mao_choppy_short_windows(market_context: MarketContext) -> None:
-    """
-    Verify that moving_average_oscillator produces frequent BUY and SELL signals
-    in choppy markets when using very short window lengths.
-    """
     _, market_data = market_context
 
     expected = [NONE, NONE, SELL, BUY, SELL, BUY, SELL, BUY, SELL, BUY]
@@ -697,10 +588,6 @@ def test_mao_choppy_short_windows(market_context: MarketContext) -> None:
 
 
 def test_mao_v_recovery(market_context: MarketContext) -> None:
-    """
-    Verify that moving_average_oscillator issues a BUY signal during a sharp
-    V-shaped recovery after a sustained decline.
-    """
     _, market_data = market_context
     v_recovery = trades_at(
         55.80, 54.68, 53.42, 52.15, 51.78, 52.88, 54.68, 56.78, 59.85, 62.38
@@ -711,10 +598,6 @@ def test_mao_v_recovery(market_context: MarketContext) -> None:
 
 
 def test_mao_sideways(market_context: MarketContext) -> None:
-    """
-    Verify that moving_average_oscillator produces mostly NONE signals in a
-    sideways market, with occasional BUY and SELL signals from minor crossovers.
-    """
     _, market_data = market_context
     # fmt: off
     sideways = trades_at(

@@ -22,16 +22,15 @@ if TYPE_CHECKING:
 
 class LLMFundamentalAgent(Agent):
     """
-    Hybrid fundamental agent used in the Phase 3 ablations.
+    Hybrid fundamental agent that delegates step-4 order classification to an LLM.
 
-    The news update, activity gate, and herding adjustment in `decide` are kept
-    identical to the rule-based `FundamentalAgent`; only the final five-way
-    classification (MARKET_BUY / LIMIT_BUY / ABSTAIN / LIMIT_SELL / MARKET_SELL)
-    is delegated to the LLM, so any deviation from the rule-based baseline is
-    attributable to the model rather than to a different decision pipeline.
+    The news update, activity gate, and herding adjustment in `decide()` match the
+    rule-based `FundamentalAgent`; only the final five-way classification
+    (MARKET_BUY, LIMIT_BUY, ABSTAIN, LIMIT_SELL, MARKET_SELL) is delegated to the
+    LLM so any divergence from the baseline is attributable to the model.
 
-    `prompt_variant` names the prompt used (see `simulation/agents/llm_prompts.py`);
-    each Phase 3 experiment used a different one.
+    `prompt_variant` selects the prompt template and response schema from
+    `simulation/agents/llm_prompts.py`.
     """
 
     __slots__ = (
@@ -115,18 +114,20 @@ class LLMFundamentalAgent(Agent):
         stats: "SimulationStats",
     ) -> OrderBase | None:
         """
-        Make a trading decision based on the agent's estimated fundamental price of the
-        asset and the best bid and best asks. Also updates agent's estimated
-        fundamental price based on any news events and herding behaviour.
+        Update `p_f` via news and herding, then ask the LLM to classify the order action.
+
+        Follows the same news, activity-gate, and herding steps as `FundamentalAgent`,
+        but queries `_llm_client` for the five-way action instead of applying the
+        threshold rules directly.
         """
 
-        # Update agent's current estimate of stock's intrinsic value
+        # Update agent's current estimate of the stock's intrinsic value
         if news is not None:
             news_impact = random.gauss(mu=news.value, sigma=self.sigma_delta_p_f)
             self.p_f += Money(news_impact)
 
-        # Decide if the agent is active. Inactive ticks are not recorded as
-        # decisions — only the active branch below contributes.
+        # Decide whether the agent is active; inactive ticks are not recorded in
+        # stats.decision_counts.
         if not random.random() < self.p_active:
             return None
 
@@ -134,7 +135,7 @@ class LLMFundamentalAgent(Agent):
 
         quotes = resolve_best_quotes(market_data)
         if quotes is None:
-            # Active but unable to act (empty side, no trade yet) — counts as an abstain.
+            # Active but unable to act (empty side, no trade yet): counts as an abstain.
             stats.record_decision(agent_class, "ABSTAIN")
             return None
         best_ask, best_bid = quotes
@@ -170,15 +171,14 @@ class LLMFundamentalAgent(Agent):
         # so re-runs send byte-identical prompts.
         prompt = self._prompt_variant.render(state) + "\n"
 
-        # Query the LLM
         response = self._llm_client.generate(
             prompt=prompt, schema=self._prompt_variant.schema
         )
 
         if not response:
-            # No usable answer after the client's retries: active but no trade placed.
-            # Still recorded as ABSTAIN, as in the saved runs, and also counted as a
-            # failure so the two can be told apart.
+            # No usable answer after retries: recorded as ABSTAIN in decision_counts
+            # and separately counted in llm_failures so failures and deliberate
+            # abstentions can be told apart.
             stats.record_decision(agent_class, "ABSTAIN")
             stats.record_llm_failure(market_data.now)
             return

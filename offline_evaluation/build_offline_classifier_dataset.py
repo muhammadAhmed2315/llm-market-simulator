@@ -61,12 +61,7 @@ FIELDNAMES = [
 
 @dataclass(frozen=True)
 class TechnicalWindow:
-    """
-    Moving-average window pair for one technical-agent group.
-
-    Each pair maps to a group of technical agents with the same short and long
-    MAO windows, matching the way the baseline experiments split the population.
-    """
+    """Moving-average window pair (short, long) for a group of technical agents."""
 
     short: int
     long: int
@@ -77,9 +72,9 @@ class StateLoggingConfig:
     """
     Configuration for both stages of the dataset build.
 
-    The first group of fields controls the simulation that produces raw.csv.
-    The balanced-sample fields control the smaller 500.csv created afterwards.
-    Editing this object should be enough for normal offline-evaluation runs.
+    The first group of fields controls the simulation that produces the raw output CSV.
+    The balanced-sample fields control the smaller balanced CSV created afterwards.
+    Editing this object should be enough for normal dataset-build runs.
     """
 
     # Main run settings.
@@ -93,7 +88,7 @@ class StateLoggingConfig:
     )
     progress_every: int = 100
 
-    # Fundamental-agent parameter draws. These mirror the baseline experiment setup.
+    # Fundamental-agent parameter bounds (matching the baseline experiment).
     fundamental_p_active: Decimal = Decimal("0.15")
     initial_p_f_min: float = 20.0
     initial_p_f_max: float = 25.0
@@ -112,7 +107,7 @@ class StateLoggingConfig:
     technical_gamma: float = 0.01
     technical_max_t_wait: int = 50
 
-    # `raw.csv` is usually imbalanced, so this creates the handier evaluation set.
+    # Balanced sample drawn from the raw output (which is imbalanced across actions).
     balanced_sample_size_per_action: int = 200
     balanced_sample_output_name: str = "val_1_000.csv"
     balanced_sample_seed_offset: int = 10_000
@@ -123,22 +118,13 @@ CONFIG = StateLoggingConfig()
 
 def write_config(config: StateLoggingConfig) -> Path:
     """
-    Write `<raw output name>.config.json` next to the raw output file (e.g.
-    raw_1_000.config.json), so several datasets can share one directory.
+    Write `<output>.config.json` next to the raw output file and return its path.
 
-    This is called before the simulation starts, so even a crashed run still
-    leaves behind the settings it was started with. The path to the written file
-    is returned for the final status message.
+    Called before the simulation starts so an interrupted run still records its settings.
     """
 
     def jsonable(value: object) -> str:
-        """
-        Convert the values json cannot encode itself (json calls this only for those).
-
-        Decimals are written as strings, so their precision is not changed by a float
-        conversion. Paths are written relative to the repo root, so the config stays
-        valid if the repo moves.
-        """
+        """Serialise Decimals as strings (preserving precision) and repo Paths as relative."""
         if isinstance(value, Decimal):
             return str(value)
         if isinstance(value, Path):
@@ -157,18 +143,14 @@ def write_config(config: StateLoggingConfig) -> Path:
 
 def create_balanced_sample_csv(config: StateLoggingConfig) -> Path:
     """
-    Create the balanced evaluation CSV from the completed raw-state file.
+    Sample an equal number of rows per action from `config.output` into a shuffled CSV.
 
-    The raw file is grouped by correct_action, then a fixed number of rows is
-    sampled from each group and shuffled into one output file. If any action has
-    too few rows, the function raises an error rather than writing a misleading
-    partial 500.csv.
+    Raises ValueError if any action has fewer than `balanced_sample_size_per_action` rows.
     """
 
     output_path = config.output.parent / config.balanced_sample_output_name
     rows_by_action = {action: [] for action in CORRECT_ACTIONS}
 
-    # Bucket the full raw dataset by the rule-based action label.
     with config.output.open(newline="") as f:
         reader = csv.DictReader(f)
         if reader.fieldnames is None:
@@ -193,13 +175,12 @@ def create_balanced_sample_csv(config: StateLoggingConfig) -> Path:
         shortage_text = ", ".join(
             f"{action}={count}" for action, count in shortages.items()
         )
-        # A smaller file named 500.csv would be easy to miss, so fail loudly.
         raise ValueError(
             f"Cannot create {output_path}: need {rows_per_action} rows for each "
             f"action, but found {shortage_text}"
         )
 
-    # Use a separate deterministic seed so the sample is stable but independent.
+    # Independent deterministic seed so sampling is reproducible without touching the simulation RNG.
     sampler = random.Random(
         config.seed_base + config.run_id + config.balanced_sample_seed_offset
     )
@@ -218,23 +199,13 @@ def create_balanced_sample_csv(config: StateLoggingConfig) -> Path:
 
 class StateCsvLogger:
     """
-    Thread-safe CSV writer used by the fundamental-agent logging hook.
+    Thread-safe CSV writer passed as `FundamentalAgent`'s state-logging hook.
 
-    FundamentalAgent calls this object whenever it has a classifier state to log.
-    Writes are guarded by a lock in case decide() ever runs in worker threads (as it
-    does when LLM agents are present), and the file is flushed regularly enough to
-    watch long runs progress.
+    Flushes every row so progress can be monitored during long runs.
     """
 
     def __init__(self, path: Path, run_id: int, progress_every: int):
-        """
-        Open the target CSV and prepare it for state rows.
-
-        The run_id is not supplied by the agent, so the logger stores it and adds
-        it to every row. progress_every controls the lightweight progress print;
-        set it to 0 in the config to keep the run quiet.
-        """
-
+        """Open `path`, write the CSV header, and print progress every `progress_every` rows (0 disables)."""
         self.path = path
         self.run_id = run_id
         self.progress_every = progress_every
@@ -245,26 +216,10 @@ class StateCsvLogger:
         self._writer.writeheader()
 
     def close(self) -> None:
-        """
-        Close the underlying CSV file.
-
-        main() calls this in a finally block so the raw file is closed before the
-        balanced sample step tries to read it back in.
-        """
-
         self._file.close()
 
     def __call__(self, row: dict[str, str]) -> None:
-        """
-        Append one classifier-state row from an active fundamental agent.
-
-        The row already contains the tick, market state, thresholds, and label.
-        This method adds run_id, writes the row, flushes it, and optionally emits
-        a progress message.
-        """
-
         with self._lock:
-            # decide() may run in worker threads, so writes need a lock.
             self._writer.writerow({"run_id": self.run_id, **row})
             self.rows_written += 1
             self._file.flush()
@@ -276,14 +231,7 @@ def build_simulation(
     config: StateLoggingConfig,
     state_logger: StateCsvLogger,
 ) -> Simulation:
-    """
-    Build the baseline-style simulation used to collect classifier states.
-
-    The function seeds Python and NumPy, configures the same news process used by
-    the simulator, adds fundamental agents with the logger attached, and adds the
-    technical agents needed to keep the order book dynamics realistic. It returns
-    the configured Simulation without running it.
-    """
+    """Seed RNGs and construct the simulation with `state_logger` attached to fundamental agents."""
 
     # Match the main simulator's convention: run_id shifts the base seed.
     random.seed(config.seed_base + config.run_id)
@@ -300,7 +248,6 @@ def build_simulation(
         )
     )
 
-    # These are the agents whose classifier states are logged.
     for _ in range(config.n_fundamental):
         simulation.add_agent(
             FundamentalAgent(
@@ -320,7 +267,6 @@ def build_simulation(
             )
         )
 
-    # Split technical agents evenly across the moving-average window groups.
     n_per_group = config.n_technical // len(config.technical_windows)
     for window in config.technical_windows:
         for _ in range(n_per_group):
@@ -338,14 +284,9 @@ def build_simulation(
 
 def main(config: StateLoggingConfig = CONFIG, overwrite: bool = False) -> None:
     """
-    Run the full offline dataset build.
+    Run the simulation, log fundamental-agent states, and write the balanced sample CSV.
 
-    This creates the output directory, writes the run config, runs the simulation
-    to produce the raw states file, closes the logger, builds the balanced sample,
-    and prints a short summary of what was written.
-
-    The committed datasets back the dissertation's results, so the build refuses
-    to replace existing output files unless `overwrite` is True.
+    Refuses to overwrite existing output files unless `overwrite` is True.
     """
 
     outputs = [
@@ -361,7 +302,6 @@ def main(config: StateLoggingConfig = CONFIG, overwrite: bool = False) -> None:
         )
 
     config.output.parent.mkdir(parents=True, exist_ok=True)
-    # Write this before the run so a crashed run still leaves its settings behind.
     config_path = write_config(config)
 
     expected_states = int(
@@ -378,7 +318,6 @@ def main(config: StateLoggingConfig = CONFIG, overwrite: bool = False) -> None:
         config.output, run_id=config.run_id, progress_every=config.progress_every
     )
     try:
-        # `state_logger` is called from FundamentalAgent.decide().
         simulation = build_simulation(
             config=config,
             state_logger=logger,
@@ -389,7 +328,6 @@ def main(config: StateLoggingConfig = CONFIG, overwrite: bool = False) -> None:
     finally:
         logger.close()
 
-    # Build the smaller balanced file once raw.csv is complete and closed.
     balanced_sample_path = create_balanced_sample_csv(config)
 
     print(f"Wrote classifier states to {config.output}")

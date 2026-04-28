@@ -18,11 +18,7 @@ def run(index: int) -> tuple[list, dict, dict]:
 
 
 def test_rule_based_run_is_reproducible_from_its_seed() -> None:
-    """
-    Verify that a rule-based run with the same seed gives exactly the same prices,
-    decisions and volumes, which is what lets a rule-based run be repeated exactly from
-    its seed.
-    """
+    """Verify that repeating a rule-based run with the same seed reproduces identical prices, decisions and volumes."""
     assert run(index=0) == run(index=0)
 
 

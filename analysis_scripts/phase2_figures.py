@@ -1,5 +1,5 @@
 """
-Phase 2 figures: the rule-based replication of Mota-Navarro & Larralde (2017).
+Phase 2 figures: the rule-based replication of Mota Navarro & Larralde (2017).
 
 Reads run data from results/phase2/data/ and saves figures to
 results/phase2/figures/. Paths passed to the functions below are relative to
@@ -41,7 +41,7 @@ def load_data(filepath: str) -> pd.DataFrame:
 
 
 def figure_21() -> None:
-    """Mean kurtosis + std across all folders"""
+    """Reproduce Figure 21 of Mota Navarro & Larralde (2017): mean excess kurtosis (± std) across folders."""
     stats_dir = os.path.join(PHASE2_DATA, FIGURE_21)
     folder_names = list(range(300, 1800, 100))
 
@@ -109,7 +109,7 @@ def figure_21() -> None:
 
 
 def figure_5(results_dir: str = None, n_runs: int = 10) -> None:
-    """Plot 10 randomly sampled runs for each T/F ratio"""
+    """Plot `n_runs` randomly sampled closing-price trajectories for each folder in `results_dir`."""
 
     def load_run(path: str) -> np.ndarray:
         df = pd.read_csv(path)
@@ -167,10 +167,11 @@ def figure_5(results_dir: str = None, n_runs: int = 10) -> None:
 
 
 def figure_7(filepath: str) -> None:
-    """Reproduce Figure 7 from Mota-Navarro (2017).
+    """
+    Reproduce Figure 7 of Mota Navarro & Larralde (2017).
 
     Main plot: autocorrelation of log returns (τ=1) for lags 0–200.
-    Inset:     log return time series computed with τ=50.
+    Inset:     autocorrelation of log returns (τ=50) for lags 0–20,000.
     """
     filepath = os.path.join(PHASE2_DATA, filepath)
 
@@ -214,7 +215,6 @@ def figure_7(filepath: str) -> None:
     ax.grid(True, alpha=0.3)
     ax.set_facecolor("white")
 
-    # Inset: ACF of τ=50 returns, lags 0–20,000
     ax_inset = ax.inset_axes([0.45, 0.45, 0.52, 0.48])
     ax_inset.plot(lags_50, acf_50, color="blue", linewidth=0.5)
     ax_inset.axhline(0, color="black", linewidth=0.6, linestyle="--")
@@ -231,18 +231,12 @@ def figure_7(filepath: str) -> None:
 
 
 def figure_8a(filepath: str) -> None:
-    """Reproduce Figure 8a from Mota-Navarro (2017).
+    """
+    Reproduce Figure 8a of Mota Navarro & Larralde (2017).
 
-    Plots the ACF of log returns (blue) and ACF of absolute log returns (red)
-    for lags 0–200 on the same axes.
-
-    Log returns show absence of autocorrelation in returns, meaning that raw returns
-    are essentially uncorrelated over time.
-
-    Absolute log returns show volatility clustering, since there is higher
-    autocorrelation in shorter lags than there is for longer lags, which shows that
-    returns are correlated over a short period of time, but not over longer periods of
-    time
+    Plots the ACF of log returns (blue) and absolute log returns (red) for lags
+    2–200: raw returns are uncorrelated over time, while decaying positive
+    autocorrelation in absolute returns indicates volatility clustering.
     """
     filepath = os.path.join(PHASE2_DATA, filepath)
 
@@ -288,10 +282,11 @@ def figure_8a(filepath: str) -> None:
 
 
 def figure_9a(filepath: str) -> None:
-    """Reproduce Figure 9a from Mota-Navarro (2017).
+    """
+    Reproduce Figure 9a of Mota Navarro & Larralde (2017).
 
-    Plots the probability density function (PDF) of normalised log returns
-    on a semi-log scale alongside a Gaussian curve to show fat tails.
+    Plots the empirical PDF of log returns on a semi-log scale alongside a
+    Gaussian reference with the same mean and standard deviation.
     """
     filepath = os.path.join(PHASE2_DATA, filepath)
 
@@ -307,7 +302,6 @@ def figure_9a(filepath: str) -> None:
 
     fig, ax = plt.subplots(figsize=(10, 6))
 
-    # Empirical PDF via histogram
     lo, hi = returns.min(), returns.max()
     bins = np.linspace(lo, hi, 101)
     counts, bin_edges = np.histogram(returns, bins=bins, density=True)
@@ -351,12 +345,11 @@ def figure_9a(filepath: str) -> None:
 
 
 def figure_10a(filepath: str) -> None:
-    """Reproduce Figure 10a from Mota-Navarro (2017).
+    """
+    Reproduce Figure 10a of Mota Navarro & Larralde (2017).
 
-    Plots the complementary CDF (1 - P(return < |r|)) of positive returns,
-    negative returns, and a Gaussian reference on log-log axes. The left tail
-    (negative returns, red) being heavier than the right tail (positive returns,
-    blue) shows the negative skewness of the distribution.
+    Plots the complementary CDF `1 - P(return < |r|)` of positive (blue) and
+    negative (red) log returns on log-log axes to compare tail asymmetry.
     """
     filepath = os.path.join(PHASE2_DATA, filepath)
 
@@ -412,7 +405,6 @@ def plot_trading_volume(
     ax.grid(True, alpha=0.3)
     ax.set_facecolor("white")
 
-    # Inset: histogram of trading volume (top-right)
     ax_inset = ax.inset_axes([0.65, 0.55, 0.32, 0.38])
     ax_inset.hist(df["volume"], bins=30, histtype="step", color="blue", linewidth=0.8)
     ax_inset.set_title("Trading Volume Distribution", fontsize=7)
@@ -429,7 +421,7 @@ def plot_trading_volume(
 
 
 def plot_all_runs(results_dir: str = None) -> None:
-    """Plot all {number}.csv files from results_dir on a single graph."""
+    """Plot all `{n}.csv` closing-price trajectories from `results_dir` and save as Figure 5."""
     if results_dir is None:
         results_dir = os.path.join(PHASE2_DATA, RUNS_200K)
 
@@ -466,13 +458,14 @@ def plot_all_runs(results_dir: str = None) -> None:
 def plot_log_returns_with_technical_activity(
     run: int, folder: str = RUNS_200K, start_chunk: int = 0
 ) -> None:
-    """Plot log returns with vertical lines at technical agent active timesteps.
+    """
+    Plot log returns with vertical lines at technical-agent active timesteps.
 
     Args:
-        run: The run number (e.g. 0 loads <folder>/0.csv and
-            <folder>/0_technical_agent_activity.csv).
-        folder: Folder under results/phase2/data/ containing the run CSVs.
-        start_chunk: First chunk index to render (skips earlier chunks).
+        run: Run index (e.g. 0 loads `<folder>/0.csv` and
+            `<folder>/0_technical_agent_activity.csv`).
+        folder: Subfolder under `results/phase2/data/` containing the run CSVs.
+        start_chunk: First 10,000-tick chunk index to render.
     """
     results_dir = os.path.join(PHASE2_DATA, folder)
     prices_path = os.path.join(results_dir, f"{run}.csv")
@@ -529,8 +522,9 @@ def plot_log_returns_with_technical_activity(
 def plot_most_active_chunk(
     n_runs: int = 10, chunk_size: int = 10_000, stride: int = 5_000
 ) -> None:
-    """Across all runs 0..n_runs-1, find the longest sustained period of
-    consecutive technical-agent-active timesteps and plot a chunk centred on it.
+    """
+    Find the stride window with the longest consecutive streak of active
+    technical-agent ticks across `n_runs` and save it as Figure 6a.
     """
     results_dir = os.path.join(PHASE2_DATA, RUNS_200K)
 
@@ -594,9 +588,8 @@ def plot_most_active_chunk(
     plt.close(fig)
 
 
-# For the MAO buy and sell signals plot
 def plot_price_with_mao_signals(folder: str, run: int) -> None:
-    """Graph 1: Closing price with MAO buy/sell signal markers overlaid."""
+    """Plot the 50-tick rolling mean closing price with MAO buy/sell signal markers overlaid."""
     base = os.path.join(PHASE2_DATA, folder)
 
     df = load_data(os.path.join(base, f"{run}.csv"))
@@ -653,7 +646,6 @@ def plot_price_with_mao_signals(folder: str, run: int) -> None:
 
 
 if __name__ == "__main__":
-    # Regenerate every saved Phase 2 figure from its data.
     plot_all_runs()  # Figure 5
     plot_most_active_chunk()  # Figure 6a
     figure_7(f"{RUNS_200K}/5.csv")

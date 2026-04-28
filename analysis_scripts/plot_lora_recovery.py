@@ -1,17 +1,15 @@
-"""Viva-slide chart: LoRA recovery of classifier accuracy for two SLMs.
+"""
+Plot classifier accuracy before and after LoRA fine-tuning for two SLMs.
 
-Slope plot: each model is a line from "Before LoRA" to "After LoRA". Two
-horizontal references anchor the y-axis: random baseline (20%, 5-class
-chance) and Gemini-3.1-flash-lite on the same E1 prompt (81.0%, frontier
-ceiling). Both LoRA-fine-tuned SLMs land above the frontier line, which is
-the argument that the failure boundary is learned behaviour, not capacity.
+Slope chart comparing off-the-shelf Experiment 1 accuracy against 1-epoch LoRA
+fine-tuning, with horizontal reference lines for 5-class random chance (20%)
+and Gemini 3.1 Flash Lite on the same prompt (81.0%).
 
 Sources:
-- Before LoRA: results/phase3/offline_eval/six_variant_report.md §2.1
-  (Experiment 1 column, llama3.2:3b and qwen3:8b rows; Gemini row for the
-  ceiling reference).
-- After LoRA: results/phase3/lora/offline_eval/
-  llama3_2_3b_exp1_rule_sft_1epoch.summary.md and the qwen sibling.
+    - Before LoRA: `results/phase3/offline_eval/six_variant_report.md` (§2.1,
+      Experiment 1 column for `llama3.2:3b`, `qwen3:8b`, and Gemini).
+    - After LoRA: `results/phase3/lora/offline_eval/llama3_2_3b_exp1_rule_sft_1epoch.summary.md`
+      and `qwen3_8b_exp1_rule_sft_1epoch.summary.md`.
 """
 
 from pathlib import Path

@@ -139,8 +139,9 @@ def main() -> None:
     validate_jsonl(args.train_jsonl)
     validate_jsonl(args.val_jsonl)
 
-    # Import the training stack lazily so `py_compile` still works on machines
-    # where the cloud-only fine-tuning dependencies are not installed.
+    # Import the training stack lazily so `--help` and module imports work without
+    # the GPU fine-tuning dependencies installed. Unsloth is imported before
+    # Transformers so its runtime patches apply.
     from unsloth import FastLanguageModel
 
     import torch

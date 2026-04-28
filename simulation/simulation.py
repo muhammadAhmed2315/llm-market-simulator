@@ -32,14 +32,11 @@ from utils.models.trade_signal import TradeSignal
 @dataclass
 class NewsConfig:
     """
-    Configuration class for news generation.
+    Generators for exogenous news events.
 
-    Attributes
-    ----------
-    event_generator : Callable[..., float]
-        Function that generates the numeric value/impact of a news event.
-    timing_generator : Callable[..., int]
-        Function that returns the number of timesteps until the next event.
+    Attributes:
+        event_generator: Returns the signed impact value of a news shock.
+        timing_generator: Returns the number of ticks until the next shock.
     """
 
     event_generator: Callable[..., float]
@@ -64,29 +61,17 @@ class Simulation:
         self.news: NewsConfig | None = None
         self.stats = SimulationStats()
 
-        # Subscribe to relevant market events to keep state in sync
         self.event_bus.subscribe(TradeExecuted, self._on_trade)
 
-    # ================
-    # == PUBLIC API ==
-    # ================
     def add_agent(self, agent: Agent) -> None:
-        """Add a single agent instance to the simulation."""
+        """Add an agent to the simulation and notify MarketData for technical agents."""
         if isinstance(agent, TechnicalAgent):
-            # Emit an event to the MarketData and OrderBook classes
             self.event_bus.publish(AgentAdded(agent))
 
         self.agents[agent.id] = agent
 
     def configure_news(self, config: NewsConfig) -> None:
-        """
-        Attach a news configuration to the simulation.
-
-        Parameters
-        ----------
-        config : NewsConfig
-            Specifies how event times and values are generated.
-        """
+        """Attach a `NewsConfig` specifying how news shock times and magnitudes are generated."""
         self.news = config
 
     def run(self, steps: int) -> None:
@@ -119,11 +104,9 @@ class Simulation:
         The main loop of run(). `executor` is the thread pool for decide() calls, or
         None to call decide() sequentially.
         """
-        # Shuffle list of agents
         shuffled_agents = list(self.agents.values())
         random.shuffle(shuffled_agents)
 
-        # Orders submitted this tick: shuffled, then executed in that order
         order_queue: list[OrderBase] = []
 
         # Unique (short, long) MAO windows in use across the technical agent population
@@ -135,7 +118,6 @@ class Simulation:
             }
         )
 
-        # Generate news events
         if self.news is not None:
             news_events = self._generate_news_events(steps)
             news_pointer = 0
@@ -157,7 +139,6 @@ class Simulation:
             if i % 500 == 0:
                 print(f"*** {i}/{steps} ***")
 
-            # Get the news event
             news = None
             if self.news is not None:
                 if (
@@ -196,7 +177,6 @@ class Simulation:
                 order_requests = [decide(agent) for agent in shuffled_agents]
             order_queue.extend(r for r in order_requests if r is not None)
 
-            # Shuffle the order queue
             random.shuffle(order_queue)
 
             for order in order_queue:
@@ -227,16 +207,11 @@ class Simulation:
             order_queue.clear()
             self.clock += 1
 
-            # Publish an event to let MarketData know that the simulation has moved to
-            # the next timestep
             self.event_bus.publish(TimestepTick(step=self.clock))
 
         self.stats.print_decision_summary()
         print("Done")
 
-    # =================
-    # == PRIVATE API ==
-    # =================
     def _initialise_order_book(self) -> None:
         offset = settings.INITIAL_ORDER_BOOK_SPREAD
 
@@ -271,10 +246,7 @@ class Simulation:
                 agent._resting_order_id = order.id
 
     def _generate_news_times(self, steps: int) -> list[int]:
-        """
-        Given a simulation running for `steps` steps, this function returns a list of
-        timestamps at which news events will occur.
-        """
+        """Return the tick indices in `[0, steps)` at which news events occur."""
         curr_time = 0
         news_times = []
 
@@ -287,11 +259,7 @@ class Simulation:
         return news_times
 
     def _generate_news_events(self, steps: int) -> list[NewsEvent]:
-        """
-        Given a simulation running for `steps` steps, this function returns a list of
-        `NewsEvent` objects, returning the timestamp and impact value of each news
-        event.
-        """
+        """Generate the scheduled `NewsEvent` instances for a run of `steps` ticks."""
         news_times = self._generate_news_times(steps)
         res = []
         for news_time in news_times:
@@ -299,9 +267,6 @@ class Simulation:
             res.append(NewsEvent(news_time, value))
         return res
 
-    # ====================
-    # == EVENT HANDLERS ==
-    # ====================
     def _on_trade(self, event: TradeExecuted) -> None:
         trade = event.trade
         if trade.maker_side == Side.BUY:
@@ -311,11 +276,9 @@ class Simulation:
             buyer = self.agents[trade.taker_agent_id]
             seller = self.agents[trade.maker_agent_id]
 
-        # Update buyer + seller's portfolios
         buyer.portfolio += trade.volume
         seller.portfolio -= trade.volume
 
-        # Update buyer + seller's cash reserves
         trade_value = trade.price * trade.volume
         buyer.cash -= trade_value
         seller.cash += trade_value

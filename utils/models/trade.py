@@ -7,14 +7,7 @@ from .money import Money
 
 @dataclass(frozen=True, slots=True)
 class TradeView:
-    """
-    Immutable, read-only snapshot of a Trade, to be exposed to all agents.
-
-    Attributes:
-         price: The price at which the trade executed.
-         volume: The quantity of the asset traded.
-         timestamp: timestamp of when the trade was made.
-    """
+    """Immutable, read-only snapshot of a Trade exposed to all agents."""
 
     price: Money
     volume: int
@@ -23,15 +16,7 @@ class TradeView:
 
 @dataclass(frozen=True, slots=True)
 class AgentTradeView:
-    """
-    Immutable, read-only snapshot of a Trade, to be exposed to the agent who took part
-    in that trade.
-
-    Attributes:
-         price: The price at which the trade executed.
-         volume: The quantity of the asset traded.
-         timestamp: timestamp of when the trade was made.
-    """
+    """Immutable, read-only snapshot of a Trade exposed to a participating agent, including their side."""
 
     price: Money
     volume: int
@@ -44,14 +29,8 @@ class Trade:
     """
     Immutable record of a single executed trade.
 
-    Attributes:
-        price: The price at which the trade executed.
-        volume: The quantity of the asset traded.
-        timestamp: timestamp of when the trade was made.
-        maker_order_id: ID of the maker (liquidity-providing) order.
-        taker_order_id: ID of the taker (liquidity-consuming) order.
-        maker_agent_id: ID of the agent who placed the maker order.
-        taker_agent_id: ID of the agent who placed the taker order.
+    Maker refers to the resting (liquidity-providing) order; taker refers to the
+    incoming (liquidity-consuming) order.
     """
 
     id: int

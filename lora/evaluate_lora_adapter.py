@@ -1,10 +1,9 @@
 """
-Evaluate a trained LoRA adapter on the untouched 500-state offline panel.
+Evaluate a trained LoRA adapter on the held-out 500-state offline panel.
 
-This is the first post-training check for the LoRA pilot. It loads the adapter
-with Unsloth, renders the Phase 3 Experiment 1 financial prompt for each state,
-generates a JSON action, and writes an offline-evaluation CSV plus a short
-Markdown summary.
+Loads the adapter with Unsloth, renders the Phase 3 Experiment 1 financial
+prompt for each state, generates a JSON action, and writes an offline-evaluation
+CSV plus a Markdown summary.
 """
 
 from __future__ import annotations

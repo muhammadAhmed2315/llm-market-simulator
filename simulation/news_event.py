@@ -13,12 +13,10 @@ class NewsEvent:
     by its own Gaussian noise before applying it to p_f, so agents disagree on the
     interpretation of the same headline.
 
-    Attributes
-    ----------
-    time : int
-        Simulation timestep at which the news occurs.
-    value : float
-        Signed magnitude of the shock; positive pushes p_f up, negative pushes it down.
+    Attributes:
+        time: Simulation timestep at which the news occurs.
+        value: Signed magnitude of the shock; positive pushes `p_f` up, negative
+            pushes it down.
     """
 
     time: int

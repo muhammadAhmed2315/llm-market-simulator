@@ -15,34 +15,24 @@ if TYPE_CHECKING:
 
 class TechnicalAgent(Agent):
     """
-    Technical trading agent that uses Moving Average Oscillator (MAO) strategy, can
-    engage in profit-taking.
+    Technical trading agent from Mota Navarro & Larralde (2017).
 
-    This is an implementation of the technical agent described in Mota Navarro &
-    Larralde (2017).
+    Trades using a Moving Average Oscillator (MAO) crossover strategy with
+    profit-taking after buys. Only ever issues market orders or abstains.
 
-    Note that the agent is only capable of issuing market orders or abstaining (no
-    limit orders).
+    Args:
+        short_window: Fast moving-average window (in ticks) for short-term trends.
+        long_window: Slow moving-average window (in ticks) for long-term trends.
+        gamma: Profit-taking threshold (`γ`). After a buy fills, the agent sells
+            immediately if the price rises by more than `gamma` above its last
+            trade price.
+        max_t_wait: Maximum delay (in ticks) between an MAO signal and order
+            execution; the actual delay is sampled uniformly from `[0, max_t_wait]`.
 
-    Parameters
-    ----------
-    short_window : int
-        Window size for the fast moving average; captures short-term trends.
-    long_window : int
-        Window size for the slow moving average; captures long-term trends.
-    gamma (γ) : float
-        Profit taking threshold. Used to compute whether an agent should engage in
-        profit taking or not.
-    max_t_wait : int
-        Maximum waiting time (in time steps) before executing an order after receiving a
-        signal from the MAO indicator. The actual wait time is sampled from [0, max_t_wait].
-        This delay allows the price to move in the predicted direction.
-
-    References
-    ----------
-    Mota Navarro, R., & Larralde, H. (2017). A detailed heterogeneous agent model for a
-    single asset financial market with trading via an order book. PLoS ONE, 12(2),
-    e0170766.
+    References:
+        Mota Navarro, R., & Larralde, H. (2017). A detailed heterogeneous agent model
+        for a single asset financial market with trading via an order book. PLoS ONE,
+        12(2), e0170766.
     """
 
     __slots__ = (
@@ -92,23 +82,19 @@ class TechnicalAgent(Agent):
         stats: "SimulationStats",
     ) -> OrderBase | None:
         """
-        Make a trading decision based on the Moving Average Oscillator strategy and
-        profit-taking logic.
+        Decide whether to submit a market order based on MAO signals and profit-taking.
 
         Two paths can fire on a given tick:
-            - MAO scheduling: a fresh BUY/SELL signal does not place an order
-              immediately; it schedules a market order to be sent after a uniform
-              [0, max_t_wait]-tick delay, mimicking the heterogeneous reaction times
-              in Mota Navarro & Larralde (2017).
-            - Profit-taking: after a scheduled BUY has executed, the agent watches
-              its last fill and emits an immediate market sell once the price has
-              risen by more than gamma — even if the original MAO signal has not
-              flipped.
+            - MAO scheduling: a fresh BUY/SELL crossover schedules a market order
+              after a uniform `[0, max_t_wait]`-tick delay, modelling the varying
+              reaction times in Mota Navarro & Larralde (2017).
+            - Profit-taking: after a scheduled buy executes, the agent watches its
+              last fill and sends an immediate market sell once the price rises by
+              more than `gamma`, even if the MAO signal has not flipped.
 
         Technical agents only ever issue market orders or abstain.
         """
 
-        # Get the MAO signal and current market state
         signal = market_data.moving_average_oscillator(
             self._short_window, self._long_window
         )
@@ -117,8 +103,7 @@ class TechnicalAgent(Agent):
         current_price = market_data.current_price
         agent_class = type(self).__name__
 
-        # When the MAO indicator generates a signal, schedule an order for execution
-        # after a random delay up to max_t_wait time steps
+        # Schedule a delayed market order when the MAO generates a crossover signal
         if signal == TradeSignal.BUY or signal == TradeSignal.SELL:
             self._mao_pending = True
             delay = random.randint(0, self._max_t_wait)
@@ -126,13 +111,11 @@ class TechnicalAgent(Agent):
             self._mao_order_type = signal
             self._profit_taking_active = False
 
-        # Check if profit-taking conditions are met (only active after a buy order)
+        # Profit-taking (only active after a scheduled buy executes)
         if self._profit_taking_active:
             my_trades = market_data.get_personal_trades(self.id)
             last_trade_price = my_trades[-1].price if my_trades else None
 
-            # If price has risen by more than gamma threshold, sell immediately to
-            # secure profit
             if (
                 last_trade_price is not None
                 and current_price > (1 + self._gamma) * last_trade_price
@@ -148,7 +131,7 @@ class TechnicalAgent(Agent):
                     agent_id=self.id,
                 )
 
-        # Execute pending order if the waiting time has elapsed
+        # Execute the scheduled order once the wait time has elapsed
         if self._mao_pending and current_time >= self._mao_execution_time:
             self._profit_taking_active = self._mao_order_type == TradeSignal.BUY
             self._mao_pending = False
@@ -170,8 +153,7 @@ class TechnicalAgent(Agent):
                     agent_id=self.id,
                 )
 
-        # Else no action is required at this time step. Technical agents have no
-        # probabilistic activity gate, so every tick where decide() is called
-        # counts as active — an untraded tick is an abstain.
+        # Technical agents have no probabilistic activity gate, so every tick where
+        # decide() is called counts as active: an untraded tick is recorded as ABSTAIN.
         stats.record_decision(agent_class, "ABSTAIN")
         return None
