@@ -28,7 +28,7 @@ Each tick, every agent decides from the same snapshot of the market, the orders 
 
 ### Testing
 
-148 pytest tests. They cover order book matching and cancellation, `MarketData`, `Money`, both LLM clients (with the backends mocked), the LLM agent, thread-pool behaviour, batch validation in `app.py`, and the overwrite guards. `tests/simulation/test_reproducibility.py` checks that two seeded rule-based runs produce identical output.
+151 pytest tests. They cover order book matching and cancellation, `MarketData`, `Money`, both LLM clients (with the backends mocked), the LLM agent, thread-pool behaviour, batch validation in `app.py`, and the overwrite guards. `tests/simulation/test_reproducibility.py` checks that two seeded rule-based runs produce identical output.
 
 ## Layout
 
@@ -70,7 +70,23 @@ Direct dependencies are pinned to the versions the results were produced with. T
 .venv/bin/python -m pytest      # tests
 ```
 
-Runs are configured in the `BATCHES` list in `app.py`. Each batch saves its settings as `config.json` next to its results, so any saved experiment can be re-run by copying its `config.json` back into `BATCHES`. Each run writes CSVs of closing prices, trading volume and signals, plus a Markdown table of agent decisions.
+Runs are configured in the `BATCHES` list in `app.py` (run `python app.py --help` for quick-run CLI flags). Each batch saves its settings as `config.json` next to its results, so any saved experiment can be re-run by copying its `config.json` back into `BATCHES`. The default quick run clears and overwrites `results/scratch/quick_run/` on each run; other configs skip finished runs so interrupted batches can resume.
+
+### Output files
+
+Each quick run writes the following into `results/scratch/quick_run/` (indexed by run number `<i>`, starting at `0`):
+
+- `<i>.csv` — closing price at each tick for run `i`.
+- `<i>_trading_volume.csv` — total shares traded on each tick for run `i`.
+- `<i>_technical_agent_activity.csv` — number of technical agents that submitted an order on each tick.
+- `<i>_mao_buy_signals.csv` / `<i>_mao_sell_signals.csv` — ticks where moving-average crossover buy/sell signals fired.
+- `<i>_decisions.md` — per-run table of agent decisions by type (market/limit buy/sell, abstain).
+- `decisions_aggregated.md` — agent decision counts summed across all runs in the batch.
+- `config.json` — exact batch settings used to produce the folder.
+- `price.png` — chart of closing price per tick across all runs.
+- `returns.png` — histogram of tick-to-tick log returns (pooled) with a fitted normal curve.
+
+(LLM runs also write `<i>_llm_failures.csv` with per-tick counts of calls that returned no usable answer.)
 
 For LLM runs, set `n_llm_fundamental`, `llm_client_type`, `llm_model` and `prompt_variant`. There's deliberately no default prompt variant:
 

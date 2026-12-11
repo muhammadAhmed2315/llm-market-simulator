@@ -74,7 +74,7 @@ class Simulation:
         """Attach a `NewsConfig` specifying how news shock times and magnitudes are generated."""
         self.news = config
 
-    def run(self, steps: int) -> None:
+    def run(self, steps: int, verbose: bool = True) -> None:
         """
         Execute the simulation for a fixed number of timesteps.
 
@@ -94,12 +94,17 @@ class Simulation:
             else None
         )
         try:
-            self._run_steps(steps, executor)
+            self._run_steps(steps, executor, verbose=verbose)
         finally:
             if executor is not None:
                 executor.shutdown()
 
-    def _run_steps(self, steps: int, executor: ThreadPoolExecutor | None) -> None:
+    def _run_steps(
+        self,
+        steps: int,
+        executor: ThreadPoolExecutor | None,
+        verbose: bool = True,
+    ) -> None:
         """
         The main loop of run(). `executor` is the thread pool for decide() calls, or
         None to call decide() sequentially.
@@ -136,7 +141,7 @@ class Simulation:
         #      fundamental agent's previous resting order), record the closing price,
         #      and advance the clock.
         for i in range(steps):
-            if i % 500 == 0:
+            if verbose and i % 500 == 0:
                 print(f"*** {i}/{steps} ***")
 
             news = None
@@ -209,8 +214,9 @@ class Simulation:
 
             self.event_bus.publish(TimestepTick(step=self.clock))
 
-        self.stats.print_decision_summary()
-        print("Done")
+        if verbose:
+            self.stats.print_decision_summary()
+            print("Done")
 
     def _initialise_order_book(self) -> None:
         offset = settings.INITIAL_ORDER_BOOK_SPREAD

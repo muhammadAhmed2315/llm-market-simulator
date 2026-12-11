@@ -82,3 +82,52 @@ def test_run_writes_trading_volume_csv(tmp_path) -> None:
     lines = (tmp_path / "0_trading_volume.csv").read_text().splitlines()
     assert lines[0] == "tick,volume"
     assert [int(line.split(",")[0]) for line in lines[1:]] == list(range(300))
+
+
+def test_prepare_batch_dir_clears_only_quick_run_dir(monkeypatch, tmp_path) -> None:
+    quick_dir = tmp_path / "quick_run"
+    other_dir = tmp_path / "experiment_1"
+    quick_dir.mkdir()
+    other_dir.mkdir()
+    (quick_dir / "0.csv").write_text("stale")
+    (other_dir / "0.csv").write_text("keep")
+
+    monkeypatch.setattr(app, "QUICK_RUN_DIR", str(quick_dir))
+
+    app.prepare_batch_dir({"base_dir": str(quick_dir), "n_technical": 150})
+    app.prepare_batch_dir({"base_dir": str(other_dir), "n_technical": 150})
+
+    assert not quick_dir.exists()
+    assert (other_dir / "0.csv").read_text() == "keep"
+
+
+def test_save_price_chart_and_summary(tmp_path) -> None:
+    batch = {**QUICK_BATCH, "n_runs": 1, "base_dir": str(tmp_path)}
+    app.main(batch)
+
+    chart_path = app.save_price_chart(str(tmp_path), n_runs=1, base_seed=42)
+    returns_path = app.save_returns_chart(str(tmp_path), n_runs=1)
+    assert chart_path is not None
+    assert returns_path is not None
+    assert (tmp_path / "price.png").stat().st_size > 0
+    assert (tmp_path / "returns.png").stat().st_size > 0
+
+    summary = app.format_batch_summary(batch, str(tmp_path), 1.23, chart_path, returns_path)
+    assert len(summary.splitlines()) <= 8
+    assert "100 fundamental, 150 technical, 0 LLM" in summary
+    assert "Excess kurtosis:" in summary
+    assert "price.png" in summary
+    assert "returns.png" in summary
+
+
+def test_quick_run_suppresses_per_tick_and_table_output(monkeypatch, tmp_path, capsys) -> None:
+    quick_dir = tmp_path / "quick_run"
+    monkeypatch.setattr(app, "QUICK_RUN_DIR", str(quick_dir))
+    batch = {**QUICK_BATCH, "n_runs": 1, "base_dir": str(quick_dir)}
+
+    app.run_with_retries(batch)
+
+    captured = capsys.readouterr().out
+    assert "***" not in captured
+    assert "DECISION SUMMARY" not in captured
+    assert "Took " not in captured
