@@ -1,3 +1,4 @@
-GIT COMMIT = c23ad6d54c895cf0d1cf544db8d9023b02e1b50d
+# Figure 21 Data
 
-Code was run for 100_000 timesteps @ 50 iterations @ 0.3 ... 1.7 T/F ratios
+Raw closing-price series used to generate `results/phase2/figures/Figure 21.png` via `analysis_scripts/phase2_figures.py`.
+Each numbered subfolder (`300`–`1700`, step `100`) holds 50 independent rule-based runs (`0.csv`–`49.csv`) of 100,000 ticks each, sweeping the technical-to-fundamental agent ratio from `0.3` to `1.7` (1,000 fundamental agents; folder name = technical agent count).
