@@ -221,3 +221,6 @@ lora/adapters/
 .codex/
 .gemini/
 .DS_Store
+
+# Presentation slides
+slides/

@@ -10,6 +10,8 @@ The short answer: out of the box, mostly not. After LoRA fine-tuning, yes. The a
 
 ## How it works
 
+![Architecture](docs/architecture.drawio.svg)
+
 Each tick, every agent decides from the same snapshot of the market, the orders are shuffled, and then they're matched one at a time against the book. The main pieces:
 
 - **Order book** (`market_engine/api/order_book.py`): price-time priority matching. Each side is a `SortedDict` of price levels, each level is a custom doubly linked list FIFO queue (`TimePriorityQueue`), and a map from order ID to queue node makes cancels O(1). If an order would trade with the same agent's resting order, the new order is cancelled.
@@ -76,15 +78,15 @@ Runs are configured in the `BATCHES` list in `app.py` (run `python app.py --help
 
 Each quick run writes the following into `results/scratch/quick_run/` (indexed by run number `<i>`, starting at `0`):
 
-- `<i>.csv` — closing price at each tick for run `i`.
-- `<i>_trading_volume.csv` — total shares traded on each tick for run `i`.
-- `<i>_technical_agent_activity.csv` — number of technical agents that submitted an order on each tick.
-- `<i>_mao_buy_signals.csv` / `<i>_mao_sell_signals.csv` — ticks where moving-average crossover buy/sell signals fired.
-- `<i>_decisions.md` — per-run table of agent decisions by type (market/limit buy/sell, abstain).
-- `decisions_aggregated.md` — agent decision counts summed across all runs in the batch.
-- `config.json` — exact batch settings used to produce the folder.
-- `price.png` — chart of closing price per tick across all runs.
-- `returns.png` — histogram of tick-to-tick log returns (pooled) with a fitted normal curve.
+- `<i>.csv`: closing price at each tick for run `i`.
+- `<i>_trading_volume.csv`: total shares traded on each tick for run `i`.
+- `<i>_technical_agent_activity.csv`: number of technical agents that submitted an order on each tick.
+- `<i>_mao_buy_signals.csv` / `<i>_mao_sell_signals.csv`: ticks where moving-average crossover buy/sell signals fired.
+- `<i>_decisions.md`: per-run table of agent decisions by type (market/limit buy/sell, abstain).
+- `decisions_aggregated.md`: agent decision counts summed across all runs in the batch.
+- `config.json`: exact batch settings used to produce the folder.
+- `price.png`: chart of closing price per tick across all runs.
+- `returns.png`: histogram of tick-to-tick log returns (pooled) with a fitted normal curve.
 
 (LLM runs also write `<i>_llm_failures.csv` with per-tick counts of calls that returned no usable answer.)
 
