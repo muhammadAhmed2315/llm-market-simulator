@@ -2,6 +2,8 @@
 
 This is a short summary of the experiments and what they found. For the codebase, setup and engineering notes, see the main [`README.md`](../README.md).
 
+![Research pipeline](../docs/research-pipeline.drawio.svg)
+
 ## Phases 1–2: Validating the rule-based market
 
 Before touching LLMs, I replicated the order-book model from Mota Navarro & Larralde (2017) with rule-based fundamental and technical agents, and checked that it reproduces the paper's stylised facts: fat-tailed returns, volatility clustering, no autocorrelation in returns, and the effect of technical-to-fundamental ratio on excess kurtosis and trading volume.
