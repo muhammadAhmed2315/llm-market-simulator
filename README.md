@@ -87,6 +87,7 @@ Each quick run writes the following into `results/scratch/quick_run/` (indexed b
 - `config.json`: exact batch settings used to produce the folder.
 - `price.png`: chart of closing price per tick across all runs.
 - `returns.png`: histogram of tick-to-tick log returns (pooled) with a fitted normal curve.
+- `<i>_price_with_mao_signals.png`: per-run 50-tick rolling-average closing price with MAO buy/sell signal markers overlaid.
 
 (LLM runs also write `<i>_llm_failures.csv` with per-tick counts of calls that returned no usable answer.)
 

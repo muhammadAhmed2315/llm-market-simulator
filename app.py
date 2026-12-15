@@ -253,6 +253,17 @@ def _read_run_trades(volume_path: str) -> int:
     return total
 
 
+def _read_signal_ticks(csv_path: str) -> list[int]:
+    ticks: list[int] = []
+    with open(csv_path, newline="") as f:
+        reader = csv.DictReader(f)
+        for row in reader:
+            raw = row["tick"].strip()
+            if raw:
+                ticks.append(int(raw))
+    return ticks
+
+
 def save_price_chart(base_dir: str, n_runs: int, base_seed: int = 42) -> str | None:
     """Plot closing price per tick (one line per run) and save to `<base_dir>/price.png`."""
     import matplotlib
@@ -367,12 +378,107 @@ def save_returns_chart(base_dir: str, n_runs: int) -> str | None:
     return chart_path
 
 
+def save_price_mao_signals_charts(
+    base_dir: str,
+    n_runs: int,
+    base_seed: int = 42,
+    rolling_window: int = 50,
+) -> list[str]:
+    """
+    Plot each run's rolling-mean closing price with MAO buy/sell signal markers
+    to `<base_dir>/<i>_price_with_mao_signals.png` (matching
+    `analysis_scripts/phase2_figures.py::plot_price_with_mao_signals`).
+    """
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    chart_paths: list[str] = []
+    for i in range(n_runs):
+        csv_path = f"{base_dir}/{i}.csv"
+        if not os.path.exists(csv_path):
+            continue
+        ticks, prices, _ = _read_run_prices(csv_path)
+        if not ticks:
+            continue
+
+        ticks_arr = np.asarray(ticks, dtype=float)
+        prices_arr = np.asarray(prices, dtype=float)
+        if len(prices_arr) >= rolling_window:
+            rolling_avg = np.full(len(prices_arr), np.nan, dtype=float)
+            cumsum = np.concatenate(([0.0], np.cumsum(prices_arr)))
+            rolling_avg[rolling_window - 1 :] = (
+                cumsum[rolling_window:] - cumsum[:-rolling_window]
+            ) / rolling_window
+            price_label = f"Price (MA-{rolling_window})"
+        else:
+            rolling_avg = prices_arr
+            price_label = "Price"
+
+        fig, ax = plt.subplots(figsize=(14, 6))
+        ax.plot(
+            ticks_arr,
+            rolling_avg,
+            color="darkred",
+            linewidth=0.8,
+            label=price_label,
+        )
+
+        buy_path = f"{base_dir}/{i}_mao_buy_signals.csv"
+        if os.path.exists(buy_path):
+            buy_ticks = np.asarray(_read_signal_ticks(buy_path), dtype=float)
+            buy_prices = np.interp(buy_ticks, ticks_arr, rolling_avg)
+            ax.scatter(
+                buy_ticks,
+                buy_prices,
+                color="green",
+                marker="^",
+                s=30,
+                alpha=0.7,
+                zorder=4,
+                label="MAO Buy Signal",
+            )
+
+        sell_path = f"{base_dir}/{i}_mao_sell_signals.csv"
+        if os.path.exists(sell_path):
+            sell_ticks = np.asarray(_read_signal_ticks(sell_path), dtype=float)
+            sell_prices = np.interp(sell_ticks, ticks_arr, rolling_avg)
+            ax.scatter(
+                sell_ticks,
+                sell_prices,
+                color="red",
+                marker="v",
+                s=30,
+                alpha=0.7,
+                zorder=4,
+                label="MAO Sell Signal",
+            )
+
+        ax.set_title(f"Price with MAO Signals — Run {i + 1} (seed {base_seed + i})")
+        ax.set_xlabel("Time Step")
+        ax.set_ylabel("Price ($)")
+        ax.legend(fontsize=8)
+        ax.grid(True, alpha=0.3)
+        ax.set_facecolor("white")
+        fig.set_facecolor("white")
+        fig.tight_layout()
+
+        chart_path = f"{base_dir}/{i}_price_with_mao_signals.png"
+        fig.savefig(chart_path, dpi=150)
+        plt.close(fig)
+        chart_paths.append(chart_path)
+
+    return chart_paths
+
+
 def format_batch_summary(
     batch: dict,
     base_dir: str,
     elapsed_seconds: float,
     chart_path: str | None,
     returns_chart_path: str | None = None,
+    mao_chart_paths: list[str] | None = None,
 ) -> str:
     """Format a compact end-of-run summary (<= 8 lines for the default quick run)."""
     base_seed = batch.get("seed", 42)
@@ -413,7 +519,9 @@ def format_batch_summary(
         lines.append(f"Excess kurtosis: {', '.join(kurtosis_parts)}")
     lines.append(f"Elapsed: {elapsed_seconds:.1f}s")
     lines.append(f"Output: {base_dir.rstrip('/')}/")
-    charts = [p for p in (chart_path, returns_chart_path) if p]
+    charts = [p for p in (chart_path, returns_chart_path) if p] + list(
+        mao_chart_paths or []
+    )
     if charts:
         label = "Chart: " if len(charts) == 1 else "Charts:"
         lines.append(f"{label} {', '.join(charts)}")
@@ -574,8 +682,20 @@ if __name__ == "__main__":
             if is_quick_run_dir(base_dir)
             else None
         )
+        mao_chart_paths = (
+            save_price_mao_signals_charts(
+                base_dir, batch["n_runs"], base_seed=batch.get("seed", 42)
+            )
+            if is_quick_run_dir(base_dir)
+            else []
+        )
         print(
             format_batch_summary(
-                batch, base_dir, wall_elapsed, chart_path, returns_chart_path
+                batch,
+                base_dir,
+                wall_elapsed,
+                chart_path,
+                returns_chart_path,
+                mao_chart_paths,
             )
         )
