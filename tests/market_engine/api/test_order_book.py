@@ -473,3 +473,121 @@ def test_str_empty_book(market: OrderBook) -> None:
 
     assert "Buy Orders" in text
     assert "Sell Orders" in text
+
+
+@pytest.mark.parametrize(
+    "resting_side, incoming_side, resting_price, incoming_price",
+    [
+        (Side.SELL, Side.BUY, Money(50), Money(55)),
+        (Side.BUY, Side.SELL, Money(55), Money(50)),
+    ],
+)
+def test_self_trade_limit_order_cancels_newest_and_keeps_resting(
+    market: OrderBook,
+    resting_side: Side,
+    incoming_side: Side,
+    resting_price: Money,
+    incoming_price: Money,
+) -> None:
+    """Cancel Newest: a crossing limit order produces no trade, does not rest, and leaves the resting order intact."""
+    resting = LimitOrder(100, resting_price, resting_side, 0, 1)
+    incoming = LimitOrder(150, incoming_price, incoming_side, 0, 1)
+
+    assert market.place_order(resting) == []
+    assert market.place_order(incoming) == []
+
+    # Incoming order was cancelled rather than posted to the book
+    assert market.place_order(MarketOrder(150, resting_side, 0, 2)) == []
+
+    # Original resting order remains completely intact and matchable by another agent
+    trades = market.place_order(MarketOrder(150, incoming_side, 0, 2))
+    assert len(trades) == 1
+    assert trades[0].price == resting_price
+    assert trades[0].volume == 100
+    assert trades[0].maker_order_id == resting.id
+    assert trades[0].maker_agent_id == 1
+    assert trades[0].taker_agent_id == 2
+
+
+def test_self_trade_market_order_cancels_newest_and_keeps_resting(
+    market: OrderBook,
+) -> None:
+    resting = LimitOrder(100, Money(50), Side.SELL, 0, 1)
+    incoming = MarketOrder(100, Side.BUY, 0, 1)
+
+    assert market.place_order(resting) == []
+    assert market.place_order(incoming) == []
+
+    trades = market.place_order(MarketOrder(100, Side.BUY, 0, 2))
+    assert len(trades) == 1
+    assert trades[0].price == Money(50)
+    assert trades[0].volume == 100
+    assert trades[0].maker_order_id == resting.id
+
+
+def test_self_trade_after_partial_fill_stops_without_skipping(
+    market: OrderBook,
+) -> None:
+    """Matching stops at the agent's own level without skipping to deeper levels or posting the remainder."""
+    level1_other = LimitOrder(40, Money(50), Side.SELL, 0, 2)
+    level2_own = LimitOrder(50, Money(51), Side.SELL, 0, 1)
+    level3_other = LimitOrder(60, Money(52), Side.SELL, 0, 3)
+    market.place_order(level1_other)
+    market.place_order(level2_own)
+    market.place_order(level3_other)
+
+    trades = market.place_order(LimitOrder(150, Money(52), Side.BUY, 0, 1))
+    assert len(trades) == 1
+    assert trades[0].price == Money(50)
+    assert trades[0].volume == 40
+    assert trades[0].maker_order_id == level1_other.id
+
+    # Remaining 110 was cancelled rather than posted as a bid
+    assert market.place_order(MarketOrder(200, Side.SELL, 0, 4)) == []
+
+    # Both level 2 (own) and level 3 (other) remain intact on the ask book
+    followup = market.place_order(MarketOrder(200, Side.BUY, 0, 4))
+    assert len(followup) == 2
+    assert followup[0].maker_order_id == level2_own.id and followup[0].volume == 50
+    assert followup[1].maker_order_id == level3_other.id and followup[1].volume == 60
+
+
+def test_same_agent_uncrossed_limit_orders_do_not_trigger_self_trade(
+    market: OrderBook,
+) -> None:
+    resting_ask = LimitOrder(50, Money(55), Side.SELL, 0, 1)
+    resting_bid = LimitOrder(60, Money(50), Side.BUY, 0, 1)
+
+    assert market.place_order(resting_ask) == []
+    assert market.place_order(resting_bid) == []
+
+    ask_fills = market.place_order(MarketOrder(100, Side.BUY, 0, 2))
+    assert len(ask_fills) == 1
+    assert ask_fills[0].maker_order_id == resting_ask.id
+    assert ask_fills[0].volume == 50
+
+    bid_fills = market.place_order(MarketOrder(100, Side.SELL, 0, 2))
+    assert len(bid_fills) == 1
+    assert bid_fills[0].maker_order_id == resting_bid.id
+    assert bid_fills[0].volume == 60
+
+
+def test_incoming_order_fully_filled_before_own_resting_order_succeeds(
+    market: OrderBook,
+) -> None:
+    other_ask = LimitOrder(50, Money(50), Side.SELL, 0, 2)
+    own_ask = LimitOrder(50, Money(51), Side.SELL, 0, 1)
+    market.place_order(other_ask)
+    market.place_order(own_ask)
+
+    trades = market.place_order(LimitOrder(50, Money(51), Side.BUY, 0, 1))
+    assert len(trades) == 1
+    assert trades[0].maker_order_id == other_ask.id
+    assert trades[0].price == Money(50)
+    assert trades[0].volume == 50
+
+    assert market.place_order(MarketOrder(50, Side.SELL, 0, 3)) == []
+    followup = market.place_order(MarketOrder(50, Side.BUY, 0, 3))
+    assert len(followup) == 1
+    assert followup[0].maker_order_id == own_ask.id
+    assert followup[0].volume == 50

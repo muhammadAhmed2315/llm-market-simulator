@@ -451,6 +451,68 @@ def test_market_order_parametrized(
     assert sum(trade.volume for trade in market_data._trades) <= market_volume
 
 
+def test_self_trade_leaves_market_data_quotes_depth_and_trades_unchanged(
+    market_context: MarketContext,
+) -> None:
+    market, market_data = market_context
+
+    existing_bid = LimitOrder(25, Money(48), Side.BUY, 0, 2)
+    own_ask = LimitOrder(100, Money(50), Side.SELL, 0, 1)
+    market.place_order(existing_bid)
+    market.place_order(own_ask)
+
+    market.place_order(LimitOrder(150, Money(50), Side.BUY, 0, 1))
+
+    assert market_data.all_trades == []
+    assert market_data.current_price is None
+    assert market_data.get_personal_trades(1) == []
+    assert market_data.best_ask == own_ask.to_view()
+    assert market_data.best_bid == existing_bid.to_view()
+
+    ask_depth = dict(market_data.ask_depth)
+    assert list(ask_depth.keys()) == [Money(50)]
+    assert ask_depth[Money(50)].total_volume == 100
+    assert ask_depth[Money(50)].order_count == 1
+
+    bid_depth = dict(market_data.bid_depth)
+    assert list(bid_depth.keys()) == [Money(48)]
+    assert bid_depth[Money(48)].total_volume == 25
+    assert bid_depth[Money(48)].order_count == 1
+
+
+def test_self_trade_after_partial_fill_updates_market_data_without_resting_remainder(
+    market_context: MarketContext,
+) -> None:
+    """Records only the fill before the self-trade and leaves the cancelled remainder out of depth and BBA."""
+    market, market_data = market_context
+
+    other_ask = LimitOrder(40, Money(50), Side.SELL, 0, 2)
+    own_ask = LimitOrder(60, Money(51), Side.SELL, 0, 1)
+    market.place_order(other_ask)
+    market.place_order(own_ask)
+
+    market.place_order(LimitOrder(100, Money(51), Side.BUY, 0, 1))
+
+    assert len(market_data.all_trades) == 1
+    assert market_data.all_trades[0].price == Money(50)
+    assert market_data.all_trades[0].volume == 40
+    assert market_data.current_price == Money(50)
+
+    agent1_trades = market_data.get_personal_trades(1)
+    agent2_trades = market_data.get_personal_trades(2)
+    assert len(agent1_trades) == 1 and agent1_trades[0].side == Side.BUY
+    assert len(agent2_trades) == 1 and agent2_trades[0].side == Side.SELL
+
+    assert market_data.best_ask == own_ask.to_view()
+    assert market_data.best_bid is None
+
+    ask_depth = dict(market_data.ask_depth)
+    assert Money(50) not in ask_depth
+    assert ask_depth[Money(51)].total_volume == 60
+    assert ask_depth[Money(51)].order_count == 1
+    assert dict(market_data.bid_depth) == {}
+
+
 def test_mao_not_enough_historical_prices(market_context: MarketContext) -> None:
     """
     Verify that moving_average_oscillator returns NONE with no price history and
